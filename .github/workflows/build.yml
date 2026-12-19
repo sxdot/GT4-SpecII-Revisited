@@ -214,9 +214,9 @@ jobs:
           key: ${{ steps.ccache.outputs.cache-primary-key }}
       - name: Unit tests (no disc image)
         run: ctest --test-dir build -C Release --output-on-failure --verbose # (the tests run, skipped and failed, at the end)
-      # ReSpecII's Linux test build is available for local smoke testing; it contains binaries only, never game data.
+      # ReSpecII's Linux test build (and a manual run's) is available for local smoke testing; it contains binaries only, never game data.
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/ReSpecII' && runner.os == 'Linux'
+        if: (github.ref == 'refs/heads/ReSpecII' || github.event_name == 'workflow_dispatch') && runner.os == 'Linux'
         with:
           name: gt4r-linux-test-${{ github.sha }}
           path: |
