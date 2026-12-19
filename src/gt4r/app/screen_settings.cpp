@@ -769,17 +769,18 @@ private:
         // (screen_race.cpp gt3_physics_asked: Gran Turismo 3's vehicle step in Arcade's races, the time trial and the free run;
         // docs/specs/gt3-physics.md)
         rows_.heading("Physics");
-        {
+        const auto physics_row = [this, &app](const char* label, const char* key, const char* where, const char* tag) {
             App* a = &app;
-            std::string now = gt3r::to_lower(app.config().get("race", "physics").value_or("gt4"));
+            std::string now = gt3r::to_lower(app.config().get("race", key).value_or("gt4"));
             if (now != "gt3") now = "gt4";
-            rows_.pick("Arcade physics", {{"gt4", "GT4 (the game's)"}, {"gt3", "GT3 (experimental): Arcade races, Time Trial, Free Run"}}, now,
-                       [a](const std::string& v) {
-                           a->config().set("race", "physics", v);
-                           a->save_config();
-                       });
-            rows_.rows.back().tag = "GT Mode, licenses and online races stay GT4";
-        }
+            rows_.pick(label, {{"gt4", "GT4 (the game's)"}, {"gt3", std::string("GT3 (experimental): ") + where}}, now, [a, key](const std::string& v) {
+                a->config().set("race", key, v);
+                a->save_config();
+            });
+            rows_.rows.back().tag = tag;
+        };
+        physics_row("Arcade physics", "physics", "races, Time Trial, Free Run", "online races stay GT4");
+        physics_row("GT Mode physics", "gt_mode_physics", "races, championships, practice", "licenses and missions stay GT4");
     }
 
     // --- Your cameras (engine race/custom_cameras.h): the change-view button comes to them after the built-in views, in the

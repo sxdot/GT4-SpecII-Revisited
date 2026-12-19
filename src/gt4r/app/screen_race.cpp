@@ -385,13 +385,16 @@ std::string paint_set(db::SpecDb* db, const std::string& car) {
 // mode's practice): the player's car alone, no number of laps (its virtual 37 answers 0).
 bool free_run(const std::string& sequence) { return sequence == "time_trial" || sequence == "freerun" || sequence == "practice"; }
 
-// The Settings page's Physics (config [race] physics = gt3): Gran Turismo 3's vehicle step in an arcade single race, the time
-// trial and the free run (docs/specs/gt3-physics.md); every other race, an online race, a demonstration and Prologue's, Gran
-// Turismo 4's. A saved replay's race keeps the physics it was run with (its record's).
+// The Settings page's Physics: Gran Turismo 3's vehicle step (docs/specs/gt3-physics.md) in Arcade's races, the time trial and the
+// free run (config [race] physics = gt3), and in Gran Turismo mode's races, championships and their practice ([race]
+// gt_mode_physics = gt3). The licenses, the missions, the machine test, an online race, a demonstration and Prologue's: Gran
+// Turismo 4's (their targets are its). A saved replay's race keeps the physics it was run with (its record's).
 bool gt3_physics_asked(App& app, const std::string& sequence, bool online, bool demo) {
     if (online || demo || !app.db() || app.db()->prologue()) return false;
-    if (sequence != "single_race" && sequence != "time_trial" && sequence != "freerun") return false;
-    return gt3r::to_lower(app.config().get("race", "physics").value_or("gt4")) == "gt3";
+    const char* key = sequence == "single_race" || sequence == "time_trial" || sequence == "freerun" ? "physics"
+                      : sequence == "solo_event" || sequence == "championship" || sequence == "practice" ? "gt_mode_physics"
+                                                                                                         : nullptr;
+    return key && gt3r::to_lower(app.config().get("race", key).value_or("gt4")) == "gt3";
 }
 // A free practice (RaceFreePractice, its conductor DynamicsConductorFreePractice): the practice (0x1181C8) and a championship's
 // Free Qualify (0x119310). No hold (vf10 0x3F4EF0: start type 3); the player's car a pit start in its box (vf30 0x3F4F10:

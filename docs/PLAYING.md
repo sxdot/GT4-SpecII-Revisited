@@ -190,7 +190,8 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   (below); in replays the heat haze, the vignette, the motion trail and the depth of field. A race takes these as it starts
   and as its pause closes.
   *Arcade physics*: GT4 (the game's) or GT3 (experimental), Gran Turismo 3's handling on Gran Turismo 4's cars, in Arcade's
-  races, Time Trial and Free Run. GT Mode, the licenses and online races stay GT4; a GT3 run is not offered to the online
+  races, Time Trial and Free Run; *GT Mode physics* the same in Gran Turismo mode's races, championships and their practice.
+  The licenses, the missions and online races stay GT4; a GT3 run is not offered to the online
   scoreboard; a race with a car GT3 has no rules for (a hybrid, a gearbox without steps, the DN-X's motors, an electric car)
   runs GT4 and says so. A replay plays with the physics it was run with.
 - *Disc & saves*: the disc in use, whether its files are a tested release's own and whether the image is complete; the

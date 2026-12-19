@@ -55,7 +55,8 @@ step 2 .. 8 % less distance in the minute. The Prius and the DN-X are refused un
 
 ## Not done yet
 
-- The menus' option, replays' physics byte, online lobbies and the scoreboard (later branches).
+- The Settings page's *Arcade physics* and *GT Mode physics* (screen_race.cpp `gt3_physics_asked`; licenses, missions and
+  online races stay GT4); a race's record keeps its physics. Online lobbies and the scoreboard: later branches.
 - The computer drivers are Gran Turismo 4's, tuned to its grip.
 - The steering wheel's slip aid and the active steering are not run.
 - `gt4tool drive <disc> <car> <course> [seconds] [straight | careful] --gt3` drives a car under it.
