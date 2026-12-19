@@ -15,6 +15,7 @@
 #include "gt4r/formats/course/course_file.h"
 #include "gt4r/formats/course/runway_gtrw.h"
 #include "gt4r/sim/exact_bridge.h"
+#include "gt4r/sim/session_internal.h"
 #include "sim/exact/build_math.h"
 #include "sim/exact/car_fields.h"
 #include "sim/exact/race_flow.h"
@@ -69,6 +70,8 @@ void level_steep(ex::Ground& g) {
 }
 
 } // namespace
+
+void session_fill_ground(ex::Ground& g, bool hit, const GroundHit& h) { fill(g, hit, h); }
 
 Session::~Session() = default;
 Session::Session(const Session&) = default;
@@ -160,6 +163,8 @@ Session::Session(db::SpecDb& db, const Program& program, std::shared_ptr<const c
     gt4_ready_ = program.known();
     gt4_rules_ = gt4_ready_;
     if (gt4_ready_) tables_ = rules::tables(program, race_.statics), tables_.pad = rules::pad_tables(program, course_road_);
+    // Gran Turismo 3's step in place of Gran Turismo 4's routines (session_gt3.cpp): a Gran Turismo 4 disc's only.
+    if (gt4_ready_ && options && options->physics == Physics::Gt3) gt3_start(entries, category);
     // (the active steering aims along the driving line, 0x4649F0 on the computer drivers' line object: it runs for a car only
     // while its caller gives the line's heading, set_line_heading)
     active_on_ = tables_.pad.active_on;
@@ -235,6 +240,8 @@ Session::Session(db::SpecDb& db, const Program& program, std::shared_ptr<const c
             rules::step_params(specs_[i], r); // (the step's own routines' words of the parameter block)
             gx_[i] = r.x;
             layouts_[i] = r.layout;
+            if (gt3_ && !gt3_can_race(r.x.drive.d))
+                throw std::runtime_error("session: this car's driveline has no Gran Turismo 3 rules (a gearbox without steps, a one-speed or kind 4 box, motors or an electric car)");
             speed_tables_[i] = rules::speed_tables(program, r.x.steer.lean_row);
         } else { // Prologue's own spec and converter (rules_prologue.h build_car)
             prologue::Block block{};
@@ -280,6 +287,7 @@ Session::Session(db::SpecDb& db, const Program& program, std::shared_ptr<const c
         if (e.line_start) at.pos = {e.line_start->x.host(), e.line_start->z.host(), -e.line_start->y.host()}, at.heading = (e.line_start->heading - kPi).host();
         if (gt4_rules_) setup(i, at, kind, e.start_speed, e.fuel, e.line_start ? &*e.line_start : nullptr, e.control, e.driver, e.line_start ? e.line_start->open_throttle : e.open_throttle);
         else place(i, at, !e.line_start, e.line_start ? e.line_start->hint : -1, e.line_start ? &e.line_start->heading : nullptr);
+        if (gt3_) gt3_settle(i, spec, e.start_speed > 0 || (e.line_start && e.line_start->speed > 0));
         publish(i);
     }
     // The collision bodies (0x45B978: an octagon from the body's extents, the mass and the yaw inertia).
@@ -428,7 +436,8 @@ void Session::place_standing(size_t car, F x, F y, F z, F heading) {
     rules::pose(c, g, layouts_[car], start_tables_, pose_hooks(), c.road_seg, x, y, z, heading);
     rules::clear_view_lags(c);
     rules::view_start(c, g.feel.view);
-    rules::standing_start(c, g, layouts_[car]);
+    if (gt3_) ex::standing_start(c);
+    else rules::standing_start(c, g, layouts_[car]);
     hold_heading_[car] = heading;
     for (size_t w = 0; w < 4; ++w) extra_[car].kinds[w] = c.g[w].miss ? 0 : c.g[w].flags, extra_[car].materials[w] = c.g[w].miss ? 0 : c.g[w].material;
     publish(car);
@@ -446,7 +455,8 @@ void Session::load_moment(size_t i, const ex::Car& c, const sim::Extra& x) {
 
 void Session::stop_in_box(size_t car, F heading) {
     if (car >= cars_.size() || !gt4_rules_) return;
-    rules::standing_start(cars_[car], gx_[car], layouts_[car]);
+    if (gt3_) ex::standing_start(cars_[car]);
+    else rules::standing_start(cars_[car], gx_[car], layouts_[car]);
     hold_heading_[car] = heading;
 }
 
@@ -479,7 +489,7 @@ void Session::set_pit_hold(size_t car, u16 steps) {
 void Session::set_wear_rules(const u8* rule_block, bool second_on, const Program& program) {
     const auto b = rules::wear_rules_block(rule_block, second_on, program);
     tables_.wear = rules::wear_rules(b.data());
-    if (steps_ == 0 && gt4_ready_) // (before the start: the cars' set-up fits new tires by the rules, 0x362E58)
+    if (steps_ == 0 && gt4_ready_ && !gt3_) // (before the start: the cars' set-up fits new tires by the rules, 0x362E58)
         for (size_t i = 0; i < cars_.size(); ++i)
             for (int w = 0; w < 4; ++w) rules::new_tire(cars_[i], gx_[i].wear, w, tables_.wear);
 }
@@ -509,17 +519,30 @@ int Session::gear_for_speed(size_t i, gt3r::ee::F speed) const {
 }
 
 void Session::new_tire(size_t i, int wheel) {
-    if (i < cars_.size() && wheel >= 0 && wheel < 4) rules::new_tire(cars_[i], gx_[i].wear, wheel, tables_.wear);
+    if (i >= cars_.size() || wheel < 0 || wheel >= 4) return;
+    if (gt3_) { // (Gran Turismo 3's tire records: the wheel's wear back to new, as the engine's race start fits them)
+        const ex::Car was = cars_[i];
+        ex::tyres_start(cars_[i], gt3_->race.prep.wear);
+        for (int w = 0; w < 4; ++w)
+            if (w != wheel) cars_[i].w[size_t(w)] = was.w[size_t(w)], cars_[i].t[size_t(w)] = was.t[size_t(w)];
+        return;
+    }
+    rules::new_tire(cars_[i], gx_[i].wear, wheel, tables_.wear);
 }
 
 void Session::change_tires(size_t car, const Spec& spec, const Program& program, u32 axles) {
     if (car >= cars_.size() || !gt4_ready_) return;
+    if (gt3_) { // (Gran Turismo 3's block keeps its compound: new tires on the changed axles)
+        for (int w = 0; w < 4; ++w)
+            if (axles & (1u << (w >> 1))) new_tire(car, w);
+        return;
+    }
     convert_tire_records(spec, program, blocks_[car], axles); // (0x361570)
     reload_tires(car, program);
 }
 
 void Session::retune_tires(size_t car, const Program& program, u32 axles) {
-    if (car >= cars_.size() || !gt4_ready_) return;
+    if (car >= cars_.size() || !gt4_ready_ || gt3_) return;
     convert_base_grips(program, blocks_[car], axles); // (0x361798)
     reload_tires(car, program);
 }
@@ -836,6 +859,10 @@ void Session::collide() {
 }
 
 void Session::step_once(std::span<const race::CarInput> inputs, const Decider& decide, const std::function<void()>& near_pass) {
+    if (gt3_) {
+        gt3_step_once(inputs, decide, near_pass);
+        return;
+    }
     const u8 course_kind = race_.aids.course_category == 0xFF ? 0 : race_.aids.course_category; // (the course's category, 0xFF none)
     // The race's countdown (the race information's +0xBC; 0x34C210): the cars held while it runs.
     const bool countdown = holding_ || countdown_ > 0;
@@ -1347,6 +1374,7 @@ std::unique_ptr<Session> Session::solo(size_t car) const {
     s->tables_ = tables_, s->start_tables_ = start_tables_;
     s->start_counters_ = {start_counters_[car]};
     s->pace_kmh_ = {pace_kmh_[car]};
+    s->gt3_ = gt3_;
     s->gt4_ready_ = gt4_ready_, s->gt4_rules_ = gt4_rules_, s->japan_ = japan_, s->simplified_chinese_ = simplified_chinese_, s->pit_rule_ = pit_rule_;
     s->specs_ = {specs_[car]}, s->equipment_ = {equipment_[car]}, s->blocks_ = {blocks_[car]};
     s->states_ = {states_[car]};

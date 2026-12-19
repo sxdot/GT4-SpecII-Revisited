@@ -169,7 +169,17 @@ int cmd_road(Disc& disc, const Args& a) {
     return 0;
 }
 
-int cmd_drive(Disc& disc, const Args& a) {
+int cmd_drive(Disc& disc, const Args& given) {
+    // (--gt3: the session steps the car with the engine's Gran Turismo 3 step, Session::Physics::Gt3)
+    Args a;
+    bool gt3 = false;
+    for (const std::string& s : given)
+        if (s == "--gt3") gt3 = true;
+        else a.push_back(s);
+    if (a.size() < 2) {
+        std::printf("drive: <car label> <course> [seconds] [straight | careful] [--gt3]\n");
+        return 1;
+    }
     db::SpecDb sdb = open_db(disc);
     const sim::Program program = sim::Program::load(disc);
     std::optional<course::Runway> road = open_road(disc, a[1]);
@@ -184,8 +194,12 @@ int cmd_drive(Disc& disc, const Args& a) {
     }
     const double seconds = a.size() > 2 ? std::atof(a[2].c_str()) : 30.0;
     const bool no_steer = a.size() > 3 && a[3] == "straight", careful = a.size() > 3 && a[3] == "careful";
-    sim::Session session(sdb, program, std::make_shared<const course::Runway>(std::move(*road)), std::span<const sim::Entry>(&entry, 1), sim::course_row(sdb, a[1]));
+    sim::Session::Options options;
+    if (gt3) options.physics = sim::Session::Physics::Gt3;
+    sim::Session session(sdb, program, std::make_shared<const course::Runway>(std::move(*road)), std::span<const sim::Entry>(&entry, 1), sim::course_row(sdb, a[1]),
+                         gt3 ? &options : nullptr);
     for (const std::string& n : session.notes()) std::printf("note: %s\n", n.c_str());
+    if (session.physics() == sim::Session::Physics::Gt3) std::printf("physics: Gran Turismo 3's step\n");
     print_figures(sdb, program, a[0]);
     std::printf("%s course, lap %.1f m\n", session.loose() ? "loose" : "paved", double(session.ground().road().length));
     std::printf("%7s %9s %8s %9s %9s %7s %6s %4s %8s\n", "time", "x", "y", "z", "along", "km/h", "rpm", "gear", "driven m");
@@ -251,7 +265,7 @@ struct Command {
 const Command kCommands[] = {
     {"car", "<disc> [car label]", 0, cmd_car},
     {"road", "<disc> [course]", 0, cmd_road},
-    {"drive", "<disc> <car label> <course> [seconds] [straight | careful]", 2, cmd_drive},
+    {"drive", "<disc> <car label> <course> [seconds] [straight | careful] [--gt3]", 2, cmd_drive},
 };
 
 } // namespace

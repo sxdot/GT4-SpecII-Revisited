@@ -19,6 +19,7 @@
 #include "gt4r/sim/rules_prologue.h"
 #include "gt4r/sim/rules_step.h"
 #include "sim/exact/course_query.h"
+#include "sim/exact/params_build.h"
 #include "sim/exact/tick.h"
 
 #include <functional>
@@ -94,10 +95,18 @@ public:
     inline static bool skip_hold = false; // (gt4r_diff's comparison of the set-up: the constructor without its hold)
     static constexpr int kHoldSteps = 120; // a standing start's countdown before the session's time 0 (the constructor's)
     // Further settings of a session.
+    // The vehicle step a session runs: Gran Turismo 4's own routines (the game as it is), or the shared engine's Gran Turismo 3
+    // step (docs/specs/gt3-physics.md) on Gran Turismo 4's cars, road and collisions. A Prologue disc always runs its own.
+    enum class Physics : u8 { Gt4, Gt3 };
     struct Options {
         int hold_steps = kHoldSteps; // the constructor's countdown (0: the caller's own hold, from the set-up's state)
         std::array<u8, 0x80> rules{}; // the race's rule block (race::event_rule_block: the computer cars' axle grips)
+        Physics physics = Physics::Gt4;
     };
+    // Whether a car can race under Gran Turismo 3's step: not one whose driveline Gran Turismo 3 has no rules for (the gearboxes
+    // without steps, a hybrid's one-speed box, the kind 4 box, layout 7's motors, an electric car: where the car works its own
+    // clutch, rules::clutch_pedal_works). A session under Physics::Gt3 refuses such a car (std::runtime_error).
+    static bool gt3_can_race(const rules::DrivelineBlock& d) { return rules::clutch_pedal_works(d); }
 
     // `course`: the course's row; without it the kind is guessed (dirt when the first start place is on a loose surface).
     // Throws std::runtime_error for a session that cannot be set up (no entries, a course without a
@@ -135,7 +144,10 @@ public:
     // The race's class grips (the rule block's +0x18 .. +0x1B, conductor + 0xF830: a computer-driven car's extra grip per
     // drive class, percent). The session starts with a single race's (0x353570: 20 for each the event leaves 0); the
     // other conductors (a license test's, ...) keep the event's bytes as they are.
-    void set_class_grip(const std::array<gt3r::s8, 4>& grip) { tables_.class_grip = grip, race_.class_grip = grip; } // (Prologue's step reads race_'s)
+    void set_class_grip(const std::array<gt3r::s8, 4>& grip) {
+        tables_.class_grip = grip, race_.class_grip = grip;
+        if (gt3_) gt3_->race.class_grip = race_.class_grip;
+    } // (Prologue's step reads race_'s)
     u32 countdown() const { return countdown_; }
     // A car's crossings of the line as its race counts them (F + 0x4AC: the rolling start's pace and the pad's lap read it).
     void set_crossings(size_t car, int n);
@@ -204,6 +216,8 @@ public:
     // SCCS-60002 v1.00's: cars that are not near each other let go of each other (rules::proximity).
     bool simplified_chinese() const { return simplified_chinese_; }
     bool gt4_rules() const { return gt4_rules_; }
+    // The vehicle step this session runs (Options::physics; Gt4 on a Prologue disc).
+    Physics physics() const { return gt3_ ? Physics::Gt3 : Physics::Gt4; }
     // Whether the session runs Gran Turismo 4 Prologue's own step (its program recognized; rules_prologue.h).
     bool prologue_rules() const { return prologue_.has_value(); }
     // The driver's kind F +0x467 (Prologue's +0x538) as its driver has it after the car's run (ai::Field::kind; 8 parked).
@@ -493,6 +507,21 @@ private:
     };
     std::vector<Pose> poses_;
     void take_pose(size_t car);
+    // Gran Turismo 3's step (Options::physics Gt3, session_gt3.cpp): its program data (Gran Turismo 3's own tables, from the
+    // engine's source), the race's inputs made from them, phase 11's pair tables. The rest of the session (the set-up's pose, the
+    // road, the collision step, the distance along the course, publish) stays Gran Turismo 4's; each car's parameter block is
+    // the engine's converter's from the car's spec (core_spec), in place of Gran Turismo 4's.
+    struct Gt3Step {
+        std::shared_ptr<const gt3r::sim::exact::ProgramData> data;
+        gt3r::sim::exact::RaceInputs race;
+        gt3r::sim::exact::Proximity near{};
+    };
+    std::optional<Gt3Step> gt3_;
+    void gt3_start(std::span<const Entry> entries, u8 category);
+    void gt3_settle(size_t i, gt3r::sim::exact::Spec& spec, bool moving);
+    void gt3_step_once(std::span<const race::CarInput> inputs, const Decider& decide, const std::function<void()>& near_pass);
+    void gt3_chassis(size_t i);
+    void gt3_ground_contact(size_t i);
 };
 
 struct Session::Memory {
