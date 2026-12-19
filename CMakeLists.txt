@@ -24,8 +24,8 @@ if(NOT EXISTS ${GT3R_DIR}/CMakeLists.txt)
   message(FATAL_ERROR "engine/gt3r is missing. Run: git submodule update --init")
 endif()
 
-# SpecII's patches to the shared engine (patches/engine): the internet-lobby browser row on the lobby's start page, and
-# the host letting go of a departed player's relay channel.
+# SpecII's patches to the shared engine (patches/engine): the internet-lobby browser row on the lobby's start page, the
+# host letting go of a departed player's relay channel, and recomplauncher.json at the AppImage's root.
 include(cmake/ApplyGt3rPatches.cmake)
 
 if(IOS)

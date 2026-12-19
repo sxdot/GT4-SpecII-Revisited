@@ -1,5 +1,7 @@
 # GT4 SpecII Revisited
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 GT4 SpecII Revisited is a Spec II edition built from this project's `ReSpecII` branch, based on the
 NTSC Gran Turismo 4 Online Public Beta. It requires your own compatible disc image, read at runtime;
 the repository contains no game data or assets.

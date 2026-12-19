@@ -431,7 +431,8 @@ platforms=windows` builds the Windows and PC VR packages.
 
 Launchers that install and update games from their GitHub releases (RecompLauncher) read
 `recomplauncher.json` at the top of each desktop package: job `package` copies
-`packaging/recomplauncher.json` there, beside the program (`gt4r.exe`, `gt4r.app`, `bin/gt4r`). It
+`packaging/recomplauncher.json` there, beside the program (`gt4r.exe`, `gt4r.app`, `bin/gt4r`), and each AppImage carries it
+at its root (`/recomplauncher.json`, from the engine patch `patches/engine/appimage-recomplauncher.patch`). It
 asks for the player's disc image (`.iso` or `.chd`; the serials of the tested discs), starts the game
 with it, and names the save folders and files in the data folder. Such a launcher starts the game
 with `RECOMPLAUNCHER=1`, and the game then offers no update (the launcher installs every release

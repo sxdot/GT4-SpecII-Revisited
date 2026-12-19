@@ -12,9 +12,66 @@
     }
   ],
   "start": {
-    "program": ["gt4r.exe", "gt4r.app", "bin/gt4r"],
+    "program": ["gt4r.exe", "gt4r.app", "bin/gt4r", "gt4r-specii-linux-x86_64.AppImage"],
     "args": ["{input:game}"]
   },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{data}/config.ini" }]
+    }
+  ],
+  "settings": [
+    {
+      "id": "fullscreen", "label": "Display", "group": "Display",
+      "help": "A window, or the whole screen.",
+      "choices": [
+        { "label": "Window", "set": { "video/fullscreen": "off" } },
+        { "label": "Full screen", "set": { "video/fullscreen": "on" } }
+      ],
+      "defaults": { "video/fullscreen": "off" }
+    },
+    {
+      "id": "aspect", "label": "Aspect ratio", "group": "Display",
+      "help": "Fill the screen, or keep the picture at 16:9 or 4:3 with bars at the sides.",
+      "choices": [
+        { "label": "Fill the screen", "set": { "video/aspect": "fill" } },
+        { "label": "16:9", "set": { "video/aspect": "16:9" } },
+        { "label": "4:3", "set": { "video/aspect": "4:3" } }
+      ],
+      "defaults": { "video/aspect": "fill" }
+    },
+    {
+      "id": "vsync", "label": "VSync", "group": "Display",
+      "help": "No tearing, or the lowest input delay.",
+      "choices": [
+        { "label": "No tearing", "set": { "video/vsync": "on" } },
+        { "label": "Lowest input delay", "set": { "video/vsync": "off" } }
+      ],
+      "defaults": { "video/vsync": "on" }
+    },
+    {
+      "id": "frame_rate", "label": "Frame rate", "group": "Display",
+      "help": "The display's refresh rate, or about 60 frames a second on a faster display.",
+      "choices": [
+        { "label": "The display's", "set": { "video/limit_60fps": "off" } },
+        { "label": "About 60 fps", "set": { "video/limit_60fps": "on" } }
+      ],
+      "defaults": { "video/limit_60fps": "off" }
+    },
+    {
+      "id": "msaa", "label": "Anti-aliasing", "group": "Display",
+      "help": "Smoother edges. Higher costs more of the GPU.",
+      "choices": [
+        { "label": "None", "set": { "video/msaa": "1" } },
+        { "label": "2x MSAA", "set": { "video/msaa": "2" } },
+        { "label": "4x MSAA", "set": { "video/msaa": "4" } },
+        { "label": "8x MSAA", "set": { "video/msaa": "8" } }
+      ],
+      "defaults": { "video/msaa": "4" }
+    }
+  ],
   "saves": [
     "{data}/games",
     "{data}/memorycard",
@@ -24,7 +81,8 @@
   "folders": {
     "saves": [{ "path": "{data}/games" }],
     "mods": [{ "path": "{data}/mods" }],
-    "screenshots": [{ "path": "{data}/screenshots" }]
+    "screenshots": [{ "path": "{data}/screenshots" }],
+    "logs": [{ "path": "{data}" }]
   },
   "actions": [
     { "id": "mods", "label": "Mods", "help": "Mods: each in a folder of its own with its mod.ini.", "open": "mods" },

@@ -1,0 +1,16 @@
+For matt-pulsipher/GT3-revisited: its AppImage carries the package's recomplauncher.json at its root. Drop this patch once the engine includes it.
+
+diff --git a/tools/release/appimage.sh b/tools/release/appimage.sh
+index da87cc1..dd69dda 100755
+--- a/tools/release/appimage.sh
++++ b/tools/release/appimage.sh
+@@ -58,6 +58,9 @@ cp "$PKG/share/applications/$GAME.desktop" "$APPDIR/$GAME.desktop"
+ cp "$PKG"/share/icons/hicolor/*/apps/"$GAME.png" "$APPDIR/$GAME.png"
+ printf '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/bin/%s" "$@"\n' "$GAME" > "$APPDIR/AppRun"
+ chmod +x "$APPDIR/AppRun"
++# recomplauncher.json at the AppImage's root, when the package has one at its top: a launcher that installs releases reads it
++# from inside the image (and plays the AppImage unpacked, from AppRun).
++if [ -f "$PKG/recomplauncher.json" ]; then cp "$PKG/recomplauncher.json" "$APPDIR/"; fi
+ 
+ rm -f "$OUT"
+ APPIMAGE_EXTRACT_AND_RUN=1 ARCH=$ARCH "$CACHE/appimagetool-$ARCH.AppImage" --no-appstream \
