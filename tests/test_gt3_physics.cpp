@@ -86,7 +86,7 @@ TEST(gt3_physics_drives_a_lap_of_tsukuba) {
         return;
     }
     db::SpecDb db = disc_db(*disc);
-    for (const char* car : {"impreza_wrx_sti_04", "nsx_r_02", "rx7_spirit_r_a_02"}) {
+    for (const char* car : {"impreza_wrx_sti_c_04", "nsx_r_02", "rx7_spiritr_a_02"}) {
         std::unique_ptr<sim::Session> s = gt3_session(*disc, db, car, "tsukuba", sim::Session::Physics::Gt3);
         if (!s) {
             std::printf("  (no car %s)\n", car);
