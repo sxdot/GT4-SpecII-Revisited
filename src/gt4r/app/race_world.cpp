@@ -684,8 +684,17 @@ void RaceWorld::build_simulation() {
             if (setup_.own_hold) options.hold_steps = 0;
             options.rules = race::event_rule_block(setup_.event_row);
             if (!setup_.event_row.empty()) options.rules[0x40] = u8(entries.size() - 1); // (the cars on the grid less one: 5 of six, 1 of two in the original's states)
-            session_ = std::make_unique<sim::Session>(*app_.db(), program, std::make_shared<const course::Runway>(course_->road()), entries,
-                                                      sim::course_row(*app_.db(), setup_.course), &options);
+            options.physics = setup_.physics == 1 ? sim::Session::Physics::Gt3 : sim::Session::Physics::Gt4;
+            const auto road = std::make_shared<const course::Runway>(course_->road());
+            try {
+                session_ = std::make_unique<sim::Session>(*app_.db(), program, road, entries, sim::course_row(*app_.db(), setup_.course), &options);
+            } catch (const sim::Gt3Refused& e) { // (a car Gran Turismo 3's step cannot take: the race under Gran Turismo 4's, and kept so)
+                LOG_INFO("Drive: GT3 physics: %s; the race runs GT4's", e.what());
+                options.physics = sim::Session::Physics::Gt4;
+                setup_.physics = 0, start_.setup.physics = 0, physics_fell_back_ = true;
+                session_ = std::make_unique<sim::Session>(*app_.db(), program, road, entries, sim::course_row(*app_.db(), setup_.course), &options);
+            }
+            if (session_->physics() == sim::Session::Physics::Gt3) LOG_INFO("Drive: GT3 physics");
             if (!noted_)
                 for (const std::string& note : session_->notes()) LOG_INFO("Drive: %s", note.c_str());
             sim_ = session_.get();

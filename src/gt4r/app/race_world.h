@@ -77,6 +77,9 @@ struct WorldSetup {
     bool reflection = true;
     bool drivers = true; // the drivers in their cars
     bool rail = false; // the stand-in simulation instead of the game's
+    // The race's vehicle step (sim::Session::Physics): 0 Gran Turismo 4's, 1 Gran Turismo 3's (the Settings page's Physics, in an
+    // arcade race, time trial or free run; docs/specs/gt3-physics.md). A race whose cars it cannot take runs 0 (physics_fell_back).
+    u8 physics = 0;
     sim::ai::Pace pace; // the computer drivers' (the event's)
     // The event's class grips as they are (a license test's, training's, mission's and practice's conductor); else a byte the
     // event leaves 0 is 20 (a single race's and the free run's: 0x353570).
@@ -644,6 +647,9 @@ public:
     bool simulated() const { return session_ != nullptr; }
     bool night() const { return night_; }
     const WorldSetup& setup() const { return setup_; }
+    // The race asked for Gran Turismo 3's physics, and one of its cars has a driveline that has no rules there: it runs Gran
+    // Turismo 4's (setup().physics 0).
+    bool physics_fell_back() const { return physics_fell_back_; }
     // The game's simulation (null: the stand-in runs), and its entries as the race was set up with them.
     const sim::Session* session() const { return session_.get(); }
     sim::Session* session() { return session_.get(); }
@@ -710,6 +716,7 @@ private:
 
     App& app_;
     WorldSetup setup_;
+    bool physics_fell_back_ = false;
     std::unique_ptr<race::CourseScene> course_;
     std::vector<race::CarVisual*> car_visuals_;
     std::vector<std::string> names_, short_names_;

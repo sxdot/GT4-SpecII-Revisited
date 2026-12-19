@@ -241,7 +241,7 @@ Session::Session(db::SpecDb& db, const Program& program, std::shared_ptr<const c
             gx_[i] = r.x;
             layouts_[i] = r.layout;
             if (gt3_ && !gt3_can_race(r.x.drive.d))
-                throw std::runtime_error("session: this car's driveline has no Gran Turismo 3 rules (a gearbox without steps, a one-speed or kind 4 box, motors or an electric car)");
+                throw Gt3Refused("session: this car's driveline has no Gran Turismo 3 rules (a gearbox without steps, a one-speed or kind 4 box, motors or an electric car)");
             speed_tables_[i] = rules::speed_tables(program, r.x.steer.lean_row);
         } else { // Prologue's own spec and converter (rules_prologue.h build_car)
             prologue::Block block{};

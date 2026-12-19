@@ -180,6 +180,7 @@ Bytes WorldRecord::encode() const {
     w.u32v(u32(end.size()));
     for (const race::Vec3& v : end) put_vec(w, v);
     w.u32v(u32(log.size())), w.bytes(log);
+    w.u8v(setup.physics); // (after the log: a record without it reads as Gran Turismo 4's physics)
     ByteWriter out;
     for (const char* c = kMagic; *c; ++c) out.u8v(u8(*c));
     out.u32v(kVersion);
@@ -225,6 +226,7 @@ WorldRecord WorldRecord::decode(ByteSpan b) {
     const u32 log = r.u32v();
     const ByteSpan lb = r.bytes(log);
     w.log.assign(lb.begin(), lb.end());
+    if (!r.done()) w.setup.physics = r.u8v() == 1 ? 1 : 0;
     return w;
 }
 

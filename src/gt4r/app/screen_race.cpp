@@ -1,7 +1,7 @@
 // Drive: pick a car and a course, then a race on the course's road: the first car driven with
 // the pad, the others by a simple driver, all on the simulation behind race/simulation.h.
 //
-// GT4R_RACE="course=tsukuba,car=<label>,cars=6,view=chase,drive=auto,skip=600,paint=1,wing=p001,wheel=bbs_001w,hud=1,sim=rail"
+// GT4R_RACE="course=tsukuba,car=<label>,cars=6,view=chase,drive=auto,skip=600,paint=1,wing=p001,wheel=bbs_001w,hud=1,sim=rail,physics=gt3"
 // sets it up without the lists, for pictures: `course` a course file's name, `car` a car's label
 // (or its model's name), `cars` how many on the grid, `view` in | chase | roof | back, `drive`
 // auto (the computer drivers take the first car too; `ai=1` the same), line or line:<pace> (the simple driver along the
@@ -192,6 +192,7 @@ struct Setup {
     bool smoke = true;
     bool drivers = true;
     bool reflection = true;
+    int physics = -1;      // `physics=gt3` / `gt4`: the race's vehicle step (WorldSetup::physics); -1 by the Settings page's
     bool rail = false;     // the stand-in simulation instead of the game's
     bool scripted = false; // from GT4R_RACE: no lists
     race::StartType start = race::StartType::Ten;
@@ -335,6 +336,7 @@ Setup setup_from_env() {
         else if (k == "driver") s.drivers = v != "0";
         else if (k == "reflection") s.reflection = v != "0";
         else if (k == "sim") s.rail = v == "rail";
+        else if (k == "physics") s.physics = v == "gt3" ? 1 : 0; // (docs/specs/gt3-physics.md)
         else if (k == "laps") s.laps = std::clamp(std::atoi(v.c_str()), 1, 99);
         else if (k == "limit") s.limit_seconds = std::max(0, std::atoi(v.c_str()));
         else if (k == "qualify") s.qualify = v != "0", s.laps = 0, s.start = race::StartType::None, s.start_given = true;
@@ -382,6 +384,15 @@ std::string paint_set(db::SpecDb* db, const std::string& car) {
 // The sequences the free run's conductor runs (DynamicsConductorFreeRun: the arcade's time trial, the free run, Gran Turismo
 // mode's practice): the player's car alone, no number of laps (its virtual 37 answers 0).
 bool free_run(const std::string& sequence) { return sequence == "time_trial" || sequence == "freerun" || sequence == "practice"; }
+
+// The Settings page's Physics (config [race] physics = gt3): Gran Turismo 3's vehicle step in an arcade single race, the time
+// trial and the free run (docs/specs/gt3-physics.md); every other race, an online race, a demonstration and Prologue's, Gran
+// Turismo 4's. A saved replay's race keeps the physics it was run with (its record's).
+bool gt3_physics_asked(App& app, const std::string& sequence, bool online, bool demo) {
+    if (online || demo || !app.db() || app.db()->prologue()) return false;
+    if (sequence != "single_race" && sequence != "time_trial" && sequence != "freerun") return false;
+    return gt3r::to_lower(app.config().get("race", "physics").value_or("gt4")) == "gt3";
+}
 // A free practice (RaceFreePractice, its conductor DynamicsConductorFreePractice): the practice (0x1181C8) and a championship's
 // Free Qualify (0x119310). No hold (vf10 0x3F4EF0: start type 3); the player's car a pit start in its box (vf30 0x3F4F10:
 // kind 6), the others rolling in from behind the line; places by best laps (race::FlowSetup::practice_grid).
@@ -919,6 +930,7 @@ public:
             }
             ws.entries.push_back(e);
         }
+        ws.physics = setup.physics >= 0 ? u8(setup.physics) : gt3_physics_asked(app, setup.sequence, setup.online != nullptr, setup.demo_run != nullptr) ? 1 : 0;
         if (setup.world_record) { // (a saved replay's race as it was set up; the music this race's)
             std::shared_ptr<audio::RacePlaylist> playlist = ws.playlist;
             ws = setup.world_record->setup, ws.playlist = std::move(playlist);
@@ -1004,7 +1016,12 @@ public:
             for (int i = 0; i < setup.replay; ++i) step({}, true);
             start_replay();
         }
+        if (world_->setup().physics == 1) post_notice("GT3 physics");
+        else if (world_->physics_fell_back()) post_notice("GT4 physics: a car here has no GT3 rules");
     }
+    // The race runs Gran Turismo 3's physics (WorldSetup::physics): not a run for the online scoreboard, whose times are Gran
+    // Turismo 4's.
+    bool gt3_physics() const { return world_ && world_->setup().physics == 1; }
 
     // The cars on the grid and the start's hold from the beginning; `watched`: the computer drives the
     // player's car too (B-spec).
@@ -4106,7 +4123,7 @@ private:
         if (scoreboard_clock_ms_ < 0 || t < scoreboard_clock_ms_) {
             LOG_INFO("Scoreboard: a new run (race clock %lld after %lld), %zu laps before", (long long)t, (long long)scoreboard_clock_ms_, run_laps_.size());
             run_laps_.clear();
-            if (!setup_.auto_drive && !setup_.online && !world_->setup().entries.empty()) Scoreboard::start_run(*app_, setup_.course, entry(0).label);
+            if (!setup_.auto_drive && !setup_.online && !gt3_physics() && !world_->setup().entries.empty()) Scoreboard::start_run(*app_, setup_.course, entry(0).label);
         }
         scoreboard_clock_ms_ = t;
         if (ev.lap_done(0) && flow_.car(0).last_lap_ms > 0) run_laps_.push_back(u32(flow_.car(0).last_lap_ms));
@@ -7081,7 +7098,7 @@ private:
             r.order.push_back(std::move(f));
         }
         // (an earlier run's lap not asked about yet is kept while it is the faster one on the same course with the same car)
-        if (std::optional<net::BestLap> lap = setup_.auto_drive || setup_.online ? std::nullopt : Scoreboard::candidate(app_, sequence_, setup_.course, r, race_->run_laps()))
+        if (std::optional<net::BestLap> lap = setup_.auto_drive || setup_.online || race_->gt3_physics() ? std::nullopt : Scoreboard::candidate(app_, sequence_, setup_.course, r, race_->run_laps()))
             if (!best_lap_ || best_lap_->course != lap->course || best_lap_->car != lap->car || lap->time_ms < best_lap_->time_ms) best_lap_ = std::move(lap);
         try {
             const s64 prize = menus_->race_finished(r); // (the single race keeps its course's best A-spec score: 0x111E98)

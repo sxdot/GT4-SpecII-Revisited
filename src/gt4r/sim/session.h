@@ -25,6 +25,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,12 @@ class Disc;
 }
 
 namespace gt4r::sim {
+
+// A Physics::Gt3 session refused: one of its cars has a driveline Gran Turismo 3's step has no rules for
+// (Session::gt3_can_race). The race can be run under Physics::Gt4 instead.
+struct Gt3Refused : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
 
 // A car of the session.
 struct Entry {

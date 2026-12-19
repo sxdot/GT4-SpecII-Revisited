@@ -189,6 +189,10 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
 - *Views & replays*: the views the change-view control goes through and whether the in-car view shakes; your own cameras
   (below); in replays the heat haze, the vignette, the motion trail and the depth of field. A race takes these as it starts
   and as its pause closes.
+  *Arcade physics*: GT4 (the game's) or GT3 (experimental), Gran Turismo 3's handling on Gran Turismo 4's cars, in Arcade's
+  races, Time Trial and Free Run. GT Mode, the licenses and online races stay GT4; a GT3 run is not offered to the online
+  scoreboard; a race with a car GT3 has no rules for (a hybrid, a gearbox without steps, the DN-X's motors, an electric car)
+  runs GT4 and says so. A replay plays with the physics it was run with.
 - *Disc & saves*: the disc in use, whether its files are a tested release's own and whether the image is complete; the
   disc images opened before (Cross opens one, Square takes it off the list); the folder the games, replays and photos
   are kept in, such as one a sync app (Syncthing, a cloud drive) keeps the same on your other devices (a new one gets a copy of
