@@ -171,8 +171,8 @@ public:
         if (const CarCatalog::Car* car = cars_ ? cars_->find(c.label) : nullptr) {
             const CarPickerOptions::GarageCar* g = garage_car(c);
             if (car->year) out.emplace_back("Year", std::to_string(car->year));
-            const int ps = g && g->power_ps > 0 ? g->power_ps : cars_->display_ps(*car);
-            if (ps) out.emplace_back("Power", std::to_string(int(std::lround(ps * 0.98619f))) + " HP");
+            const float ps = g && g->power_ps > 0 ? g->power_ps : float(cars_->display_ps(*car));
+            if (ps > 0) out.emplace_back("Power", std::to_string(int(std::lround(ps * 0.98619f))) + " HP");
             const int kg = g && g->weight_kg > 0 ? g->weight_kg : car->weight_kg;
             if (kg) out.emplace_back("Weight", std::to_string(kg) + " kg");
             if (car->layout()[0]) out.emplace_back("Layout", car->layout());

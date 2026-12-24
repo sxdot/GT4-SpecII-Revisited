@@ -1725,24 +1725,27 @@ private:
     }
     // A car's power (PS) and weight (kg) as raced, worked out once per car (CarBuilder's figures
     // through the lobby's callbacks; the stock figures when those are not set).
-    std::pair<int, int> figures_of(const net::CarChoice& c) {
+    std::pair<float, int> figures_of(const net::CarChoice& c) {
         std::string key = c.label + (c.garage ? "/g" : "/d");
-        if (c.garage) key.append(reinterpret_cast<const char*>(c.equipment.bytes.data()), c.equipment.bytes.size());
+        if (c.garage) { // (its condition too: the engine's wear and oil change its power)
+            key.append(reinterpret_cast<const char*>(c.equipment.bytes.data()), c.equipment.bytes.size());
+            key.append(reinterpret_cast<const char*>(c.condition.data()), c.condition.size());
+        }
         if (const auto it = figures_.find(key); it != figures_.end()) return it->second;
         net::Lobby& l = net::lobby();
-        int power = l.power_of ? l.power_of(c) : 0; // as raced (a garage car's tuned figure): kept as is
+        float power = l.power_of ? l.power_of(c) : 0.0f; // as raced (a garage car's tuned figure): kept as is
         int weight = l.weight_of ? l.weight_of(c) : 0;
         if (c.garage && (!power || !weight)) // (once a car: the figures are kept)
-            LOG_WARN("Online: the garage car %s's figures as built could not be worked out (power %d, weight %d): the stock car's shown",
-                     c.label.c_str(), power, weight);
+            LOG_WARN("Online: the garage car %s's figures as built could not be worked out (power %.1f, weight %d): the stock car's shown",
+                     c.label.c_str(), double(power), weight);
         if ((!power || !weight) && cars_) {
             // Stock fallback: the catalogued figure the picker shows (display_ps), not the showroom
             // peak, which can differ sharply (CLK-LM: ~608 PS catalogued, 797 PS showroom). The
             // showroom figure only when the disc catalogues none (the 1886 cars).
-            if (!power) power = cars_->display_ps(c.label);
+            if (!power) power = float(cars_->display_ps(c.label));
             if (!power || !weight) {
                 const CarCatalog::Stats s = cars_->stats(c.label);
-                if (!power) power = int(std::lround(s.power_ps));
+                if (!power) power = s.power_ps;
                 if (!weight) weight = int(std::lround(s.weight_kg));
             }
         }
@@ -1980,7 +1983,7 @@ private:
         for (size_t k = 0; k < garage_.size(); ++k) {
             if (!net::lobby().patch_problem(garage_[k].choice.label).empty()) continue;
             if (limits.max_power) { // as raced, at or under the limit (<=)
-                const int power = figures_of(garage_[k].choice).first;
+                const int power = int(figures_of(garage_[k].choice).first); // (whole PS, as the rule's check takes it)
                 if (power <= 0 || power > int(limits.max_power)) continue;
             }
             out.push_back(int(k));
@@ -2237,7 +2240,7 @@ private:
     CarPreview3D grid_preview_; // the View cars cards' models
     std::array<CarIcon, 6> grid_icons_; // their fallback pictures
     TrackPreview track_; // course maps and lengths
-    std::map<std::string, std::pair<int, int>> figures_; // a car as raced: power PS, weight kg
+    std::map<std::string, std::pair<float, int>> figures_; // a car as raced: power PS, weight kg
     // Lobby chat (draw_chat).
     bool chat_open_ = false, chat_open_request_ = false;
     std::string chat_input_;

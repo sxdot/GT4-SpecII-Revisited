@@ -461,6 +461,10 @@ struct GameState {
 // (km/h, PS, kgf.m) is multiplied by, and the unit's name as the menus write it.
 GameState::Unit velocity_unit_of(const std::string& option);
 GameState::Unit power_unit_of(const std::string& option);
+// MCarGarage.getCurrentPower of a power x 100 (PS), half added and truncated. Gran Turismo 4 gives PS whatever the unit
+// (0x1412A8); Spec II's program (the Online Public Beta's, 0x1310A8 -> 0x133BF8) gives the player's unit, and has
+// getCurrentPowerUnitPS (0x131150) for PS.
+s32 current_power(u32 power100, const GameState::Unit& unit, bool specii);
 GameState::Unit torque_unit_of(const std::string& option);
 // The languages by number (0x6AE3F8: JP US GB FR DE IT ES PT KR CN TW DB); -1 for another name.
 int language_number(const std::string& name);

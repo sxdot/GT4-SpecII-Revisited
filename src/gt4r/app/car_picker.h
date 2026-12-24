@@ -133,7 +133,8 @@ struct CarPickerOptions {
         std::string note;
         int slot = -1; // its place in the save's garage: a favorite garage car is kept by slot, car and paint
         // Its figures as built (tuned parts), shown in place of the catalog's stock ones (0: unknown, the catalog's).
-        int power_ps = 0, weight_kg = 0;
+        float power_ps = 0; // (with its fraction: rounded once, in the unit shown)
+        int weight_kg = 0;
         float top_speed_kmh = 0;
     };
     std::vector<GarageCar> garage;

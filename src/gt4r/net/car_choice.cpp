@@ -256,10 +256,13 @@ static sim::F condition_factor(const sim::Program& program_, const CarChoice& c)
     return sim::engine_condition(program_, field(0x04), field(0x08), c.condition[0x14] != 0);
 }
 
-int CarBuilder::power(const CarChoice& c) const {
+int CarBuilder::power(const CarChoice& c) const { return int(power_ps(c)); }
+
+float CarBuilder::power_ps(const CarChoice& c) const {
     const std::optional<sim::Equipment> eq = raced(c, 0);
     const std::optional<sim::ShowroomFigures> f = eq ? showroom_->figures(*eq, condition_factor(program_, c)) : std::nullopt;
-    return f ? gt3r::ee::to_int(f->power) : 0;
+    // (hundredths, as the garage keeps it: menu car_figures)
+    return f ? float(gt3r::ee::to_int(f->power * sim::F(100.0f))) / 100.0f : 0.0f;
 }
 
 std::array<int, 2> CarBuilder::tires(const CarChoice& c) const {

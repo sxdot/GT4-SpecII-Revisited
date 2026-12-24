@@ -170,7 +170,7 @@ public:
     std::function<std::vector<int>(const CarChoice&)> tire_choices;
     // The car's figures as raced (CarBuilder's): power in PS and weight in kg, 0 when it cannot be
     // built. For the lobby's View cars page; nothing is sent.
-    std::function<int(const CarChoice&)> power_of;
+    std::function<float(const CarChoice&)> power_of; // PS with its fraction (the shown figure is rounded in the player's unit)
     std::function<int(const CarChoice&)> weight_of;
     std::function<int(const CarChoice&)> top_speed_of; // km/h as raced
     // Our Spec II disc, by whoever has it (before begin: our record carries it).

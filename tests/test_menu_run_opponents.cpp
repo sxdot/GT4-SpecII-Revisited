@@ -187,6 +187,17 @@ TEST(disc_menu_arcade_dirt_entries) {
         if (!race->entries[size_t(i)].empty()) CHECK(race->entry_enemies[size_t(i)] == "gt4sample_d_" + race->entries[size_t(i)]);
 }
 
+// getCurrentPower: PS in Gran Turismo 4 whatever the unit; in Spec II the player's unit (its garage page writes it with the
+// unit's name), getCurrentPowerUnitPS in PS. A 552.5 PS car is 545 HP, not 553.
+TEST(menu_current_power_unit) {
+    const menu::GameState::Unit hp = menu::power_unit_of("HP"), ps = menu::power_unit_of("PS"), kw = menu::power_unit_of("KW");
+    CHECK(menu::current_power(55250, hp, true) == 545);
+    CHECK(menu::current_power(55250, hp, false) == 553);
+    CHECK(menu::current_power(55250, ps, true) == 553);
+    CHECK(menu::current_power(55250, kw, true) == 406);
+    CHECK(menu::current_power(0, hp, true) == 0);
+}
+
 // A new car's figures (0x434E38 -> 0x440F78, 0x434FD0): run in, its showroom car's power; the never-driven
 // Panda Super i.e. '90 the original shows at 44 HP.
 TEST(disc_menu_new_car_power) {

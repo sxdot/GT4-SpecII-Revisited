@@ -2,6 +2,7 @@
 #include "gt4r/menu/race_natives.h"
 
 #include "gt4r/sim/equipment.h"
+#include "gt4r/sim/showroom.h"
 
 #include <bit>
 #include <cstdio>
@@ -162,6 +163,11 @@ GameState::Unit power_unit_of(const std::string& u) {
     if (u == "CV") return {1.0f, "CV"};
     if (u == "PF") return {1.0f, "PF"};
     return {1.0f, "PS"}; // (the program's text, 0x6AD370; Prologue's 0x578728)
+}
+
+s32 current_power(u32 power100, const GameState::Unit& unit, bool specii) {
+    const sim::F ps = gt3r::ee::int_to_f(s32(power100)) / sim::F(100.0f);
+    return gt3r::ee::to_int((specii ? ps * sim::F(unit.factor) : ps) + sim::F(0.5f));
 }
 
 GameState::Unit torque_unit_of(const std::string& u) {

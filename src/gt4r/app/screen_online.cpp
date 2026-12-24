@@ -108,7 +108,7 @@ bool online_setup(App& app) {
     };
     l.tires_of = [b](const net::CarChoice& c) { return b->tires(c); };
     l.tire_choices = [b](const net::CarChoice& c) { return b->tire_choices(c); };
-    l.power_of = [b](const net::CarChoice& c) { return b->power(c); };
+    l.power_of = [b](const net::CarChoice& c) { return b->power_ps(c); };
     l.weight_of = [b](const net::CarChoice& c) { return b->weight(c); };
     l.top_speed_of = [b](const net::CarChoice& c) { return b->top_speed(c); };
     online_mod_cars(app, l);
