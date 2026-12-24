@@ -1,0 +1,164 @@
+#include "gt4r/race/pause_suspend.h"
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <string_view>
+
+namespace gt4r::race {
+
+namespace {
+
+using Movie = StrobeMovie;
+
+constexpr int kMaxDepth = 6; // (sprites in sprites: a file that names itself ends here)
+
+bool holds_text(const Movie& m, size_t sprite, const std::string& words, int depth = 0) {
+    if (sprite >= m.sprites.size() || depth > kMaxDepth) return false;
+    for (const Movie::Track& t : m.sprites[sprite].tracks) {
+        if (t.kind == Movie::kText && t.index < m.texts.size() && m.texts[t.index].text == words) return true;
+        if (t.kind == Movie::kSprite && holds_text(m, t.index, words, depth + 1)) return true;
+        if (t.kind == Movie::kButton && t.index < m.buttons.size())
+            for (const u16 state : m.buttons[t.index].states)
+                if (holds_text(m, state, words, depth + 1)) return true;
+    }
+    return false;
+}
+
+// AVM1: EXIT_MENU("suspend"); stop().
+Bytes suspend_script() {
+    Bytes push{0x00};
+    auto chars = [&push](std::string_view s) {
+        for (const char c : s) push.push_back(u8(c));
+        push.push_back(0);
+    };
+    chars(kPauseSuspend);
+    for (const u8 b : {0x07, 0x01, 0x00, 0x00, 0x00, 0x00}) push.push_back(b); // one argument; the name's string follows
+    chars("EXIT_MENU");
+    Bytes out{0x96, u8(push.size()), 0x00};
+    out.insert(out.end(), push.begin(), push.end());
+    for (const u8 b : {0x3D, 0x17, 0x07, 0x00}) out.push_back(b); // CallFunction, Pop, Stop, End
+    return out;
+}
+
+// The EXIT row's sprites and buttons again, with other words.
+struct Copier {
+    Movie& m;
+    const std::string& words;
+    std::map<u16, u16> sprites, buttons;
+
+    u16 sprite(u16 from, int depth = 0) {
+        if (from >= m.sprites.size() || depth > kMaxDepth || !holds_text(m, from, "EXIT")) return from; // (shared: the light, the plate)
+        if (const auto it = sprites.find(from); it != sprites.end()) return it->second;
+        Movie::Sprite s = m.sprites[from];
+        for (Movie::Track& t : s.tracks) {
+            if (t.kind == Movie::kText && t.index < m.texts.size() && m.texts[t.index].text == "EXIT") {
+                Movie::TextField text = m.texts[t.index];
+                text.text = words;
+                m.texts.push_back(std::move(text));
+                t.index = u16(m.texts.size() - 1);
+            } else if (t.kind == Movie::kSprite) {
+                t.index = sprite(t.index, depth + 1);
+            } else if (t.kind == Movie::kButton && t.index < m.buttons.size()) {
+                t.index = button(t.index, depth + 1);
+            }
+        }
+        m.sprites.push_back(std::move(s));
+        return sprites[from] = u16(m.sprites.size() - 1);
+    }
+    u16 button(u16 from, int depth) {
+        if (const auto it = buttons.find(from); it != buttons.end()) return it->second;
+        Movie::Button b = m.buttons[from];
+        for (u16& state : b.states) state = sprite(state, depth + 1);
+        m.buttons.push_back(std::move(b));
+        return buttons[from] = u16(m.buttons.size() - 1);
+    }
+};
+
+struct Menu {
+    int first = 0, end = 0;                 // the state's frames
+    size_t exit = 0, last = 0, panel = 0;   // root tracks: the EXIT row, the lowest row, the panel's body
+    float step = 0, bottom = 0;             // a row's height; the panel's bottom on the canvas
+};
+
+bool find_menu(const Movie& m, const char* label, Menu& out) {
+    const Movie::Sprite& root = m.sprites[0];
+    out.first = root.label(label);
+    if (out.first < 0) return false;
+    bool exit = false, panel = false;
+    std::vector<float> rows;
+    float lowest = -1e30f;
+    for (size_t i = 0; i < root.tracks.size(); ++i) {
+        const Movie::Track& t = root.tracks[i];
+        if (t.keys.empty()) continue;
+        if (t.kind == Movie::kSprite && t.first == out.first + 1) { // (the rows come a frame after their panel)
+            const float y = t.keys.back().y;
+            rows.push_back(y);
+            if (y > lowest) lowest = y, out.last = i;
+            if (holds_text(m, t.index, "EXIT")) exit = true, out.exit = i;
+        } else if (t.kind != Movie::kText && t.kind != Movie::kSprite && t.kind != Movie::kButton && t.first == out.first && t.index < m.shapes.size()) {
+            panel = true, out.panel = i, out.end = t.end;
+            out.bottom = t.keys.back().y + m.shapes[t.index].y1;
+        }
+    }
+    if (!exit || !panel || rows.size() < 2) return false;
+    std::sort(rows.begin(), rows.end());
+    out.step = rows[rows.size() - 1] - rows[rows.size() - 2];
+    return out.step > 1 && out.end > out.first;
+}
+
+} // namespace
+
+bool add_suspend_row(StrobeMovie& pause, const std::string& words) {
+    if (pause.sprites.empty()) return false;
+    std::vector<Menu> menus;
+    for (const char* label : {"MENU_NORMAL", "MENU_RETRY"}) {
+        Menu menu;
+        if (!find_menu(pause, label, menu)) return false;
+        menus.push_back(menu);
+    }
+    const u16 exit_sprite = pause.sprites[0].tracks[menus[0].exit].index;
+    for (const Menu& menu : menus)
+        if (pause.sprites[0].tracks[menu.exit].index != exit_sprite) return false;
+
+    Copier copy{pause, words, {}, {}};
+    const u16 row = copy.sprite(exit_sprite);
+    pause.actions.push_back(suspend_script());
+    Movie::Sprite& s = pause.sprites[row];
+    if (s.frame_actions.empty()) return false;
+    const auto chosen = std::max_element(s.frame_actions.begin(), s.frame_actions.end()); // (the animation's last frame does the row's work)
+    chosen->second = int(pause.actions.size() - 1);
+
+    std::vector<Movie::Track>& tracks = pause.sprites[0].tracks;
+    std::vector<Movie::Track> rows;
+    for (const Menu& menu : menus) {
+        // The panel, a row taller.
+        Movie::Shape body = pause.shapes[tracks[menu.panel].index];
+        const float foot = body.y1;
+        for (Movie::Shape::Group& g : body.groups)
+            for (Movie::Point& p : g.triangles)
+                if (std::fabs(p.y - foot) < 0.5f) p.y += menu.step;
+        body.y1 += menu.step;
+        pause.shapes.push_back(std::move(body));
+        tracks[menu.panel].index = u16(pause.shapes.size() - 1);
+        // Its bottom corners, objects that stay through every state: down with it in this one's frames.
+        for (Movie::Track& t : tracks) {
+            if (t.first > menu.first || t.end < menu.end || t.keys.empty() || &t == &tracks[menu.panel]) continue;
+            if (t.kind == Movie::kText || t.kind == Movie::kSprite || t.kind == Movie::kButton) continue;
+            if (t.index >= pause.shapes.size() || std::fabs(t.key_at(menu.end - 1).y + pause.shapes[t.index].y1 - menu.bottom) > 0.5f) continue;
+            while (int(t.keys.size()) < menu.end - t.first + 1) t.keys.push_back(Movie::Key(t.keys.back()));
+            for (int f = menu.first; f < menu.end; ++f) t.keys[size_t(f - t.first)].y += menu.step;
+        }
+        // The row under the last one, coming and going as it does.
+        Movie::Track t = tracks[menu.last];
+        t.index = row, t.name.clear();
+        for (Movie::Key& k : t.keys) k.y += menu.step;
+        rows.push_back(std::move(t));
+    }
+    u32 depth = 0;
+    for (const Movie::Track& t : tracks) depth = std::max(depth, t.depth);
+    for (Movie::Track& t : rows) t.depth = ++depth, tracks.push_back(std::move(t));
+    return true;
+}
+
+} // namespace gt4r::race

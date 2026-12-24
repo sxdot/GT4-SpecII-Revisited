@@ -1140,10 +1140,13 @@ private:
         const bool under = b.right() <= x && b.bottom() + 14 <= Ui::kHeight;
         auto draw = [&](float dx, float dy) {
             const gt3r::UiRect d{b.x + dx, b.y + dy, b.w, b.h};
-            const bool game = draw_game_button(d, inside, !small);
-            if (!game) ui.button(d, small ? "" : inside > 0 ? "R-Spec Menu {Select}" : "R-Spec Menu", hover, false);
-            if (small) // (a menu's three lines)
-                for (int i = 0; i < 3; ++i) ui.fill(d.x + d.w / 2 - 5, d.y + d.h / 2 - 5 + float(i) * 4, 10, 2, game ? Color{24, 20, 10} : colors::kText);
+            const bool game = !small && draw_game_button(d, inside);
+            if (small) { // (ours: the disc's button has round ends, a circle at this width) a square with a menu's three lines
+                ui.fill_round(d.x, d.y, d.w, d.h, 2, Color{205, 205, 212, 235});
+                for (int i = 0; i < 3; ++i) ui.fill(d.x + d.w / 2 - 6, d.y + d.h / 2 - 6 + float(i) * 5, 12, 2, Color{24, 24, 30});
+            } else if (!game) {
+                ui.button(d, inside > 0 ? "R-Spec Menu {Select}" : "R-Spec Menu", hover, false);
+            }
             if (!prompt || (over && (!game || inside <= 0))) return;
             if (over) ui.text(d.right() - inside, d.y + 8, "{Select}", Color{24, 20, 10});
             else if (under) ui.text(std::max(d.x, d.x + (d.w - Ui::text_width("{Select}")) / 2), d.bottom() + 3, "{Select}", colors::kText);
@@ -1208,8 +1211,8 @@ private:
     }
     // Drawn at `d`, at its own height (a frame's corners need it: a lower one folds them over), its parts' rectangles as wide
     // as it, its lit face as lit as button_lit_, "R-Spec Menu" on it, narrowed to fit, with `free` UI units at its right left for
-    // the key's name; not `named`, without the words. False when the disc has no such button.
-    bool draw_game_button(const gt3r::UiRect& d, float free, bool named) {
+    // the key's name. False when the disc has no such button.
+    bool draw_game_button(const gt3r::UiRect& d, float free) {
         if (!live_drawer_ || !runtime_) return false;
         const std::optional<GameButton> g = game_button();
         if (!g) return false;
@@ -1233,7 +1236,6 @@ private:
             const menu::Rect r = part->data.rect("geometry").value_or(menu::Rect{0, 0, own.w, own.h});
             // (The label clear of the button's sides; Prologue's font draws a little wider than it measures.)
             const bool label = name == g->label;
-            if (label && !named) continue;
             const float part_x = label ? std::max(r.x, 6.0f) : r.x;
             const float part_w = label ? std::min(r.x + r.w + w - own.w, w - (runtime_->is_prologue() ? 12 : 6)) - part_x - free / scale : r.w + w - own.w;
             LiveWidget c = copy(*part, part_x, r.y, std::max(1.0f, part_w), std::max(1.0f, r.h + h - own.h), lit ? button_lit_ : 1);

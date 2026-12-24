@@ -225,7 +225,10 @@ public:
 
     // What the mouse did since the last frame (UI units), for the page on top.
     const std::vector<gt3r::PointerInput::Action>& pointer() const { return pointer_actions_; }
-    bool mouse_at(float& x, float& y) const { return !cursor_hidden_ && pointer_.hover_pos(x, y); }
+    bool mouse_at(float& x, float& y) const {
+        if (scripted_mouse_) return x = scripted_mouse_->x, y = scripted_mouse_->y, true; // (a script's "move:")
+        return !cursor_hidden_ && pointer_.hover_pos(x, y);
+    }
     SDL_Window* window() { return window_; }
     bool touch_ui() const { return touch_ui_; } // phones and tablets: a touch screen, the on-screen controls
     // The on-screen controls' settings ([touch], input/touch_controls.h), applied at once and kept in config.ini.
@@ -429,6 +432,7 @@ private:
     bool cursor_hidden_ = false, screenshot_wanted_ = false;
     gt3r::PointerInput pointer_;
     std::vector<gt3r::PointerInput::Action> pointer_actions_, scripted_pointer_;
+    std::optional<SDL_FPoint> scripted_mouse_;
     std::string dropped_mod_;
     // Phones and tablets (and GT4R_TOUCH=1 on a computer, for pictures): the on-screen controls, the display's cutout.
     bool touch_ui_ = false;

@@ -129,9 +129,11 @@ checkpoint is written only of a log that sweeps back to the state its writer is 
   - Launching a career-advancing race while a resumable suspended race exists opens `SuspendPrompt` (**Resume** /
     **Start new race** / **Cancel**), reading only `GLCH`
     (`read_launch_shell()`) so checking never inflates large chunks.
-- **Pause & lifecycle:** Pause **Exit** opens **Exit race?** (**SUSPEND & EXIT** / **EXIT** / **CANCEL**) in place of the
-  game's own Exit confirmation (`CONFIRMEXIT` answers 0 for a race that can be suspended), so Exit asks once, with a
-  **Replace your suspended race?** confirmation when `manual_holds_other()` is true. Manual saves write `zstd` level 3 to
+- **Pause & lifecycle:** the pause menu has a **Suspend & Exit** row under Screen Settings for a race that can be
+  suspended (`race/pause_suspend.*` adds it to the disc's movie in memory, a copy of its own EXIT row whose script calls
+  `EXIT_MENU("suspend")`; `MENU_NORMAL` and `MENU_RETRY`, their panel a row taller). It suspends at once, and asks
+  **Replace your suspended race?** only when `manual_holds_other()` is true. **Exit** is the game's own again: at once, or
+  its "Are you sure?" in Gran Turismo mode's races. Manual saves write `zstd` level 3 to
   the manual slot, clear the run's older background save, and exit without posting a result (staying paused on failure
   without touching any prior save). Backgrounding (`SDL_EVENT_WILL_ENTER_BACKGROUND` /
   `SDL_EVENT_DID_ENTER_BACKGROUND`) and desktop close (`SDL_EVENT_QUIT`) perform one quiet best-effort `zlib` level 1
@@ -155,8 +157,6 @@ close, backup `.bak` rotation, rename, read-back verification), with generation 
 Known limits of this version:
 
 - GT4 Prologue, online races, 2P split-screen, demos/attract playback, Replay Theater, and Analyzer remain excluded.
-- In GT Mode, the game's own Strobe pause exit confirmation runs before our **Exit race?** dialog (**SUSPEND & EXIT** /
-  **EXIT** / **CANCEL**).
 - Verified with `GT4R_DISC` on `SCUS_973.28 v1.01` and `SCUS_973.28 v2.00` (`suspend_live_capture_install` and
   `GT4R_SUSPEND_CHECK` plain, B-spec, start hold, and `pit=1` before/after first crossing all pass bit-for-bit);
   full menu-driven GT Mode/championship/license resume and Android lifecycle backgrounding remain pending.

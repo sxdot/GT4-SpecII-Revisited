@@ -389,7 +389,7 @@ bool App::pointer_token(const std::string& token) {
     const auto num = [&part](size_t i) { return i < part.size() ? float(std::atof(std::string(part[i]).c_str())) : 0.0f; };
     const std::string_view what = part.empty() ? std::string_view() : part[0];
     Action a;
-    if (what == "move" && part.size() == 3) a = {Action::Kind::Hover, num(1), num(2)};
+    if (what == "move" && part.size() == 3) a = {Action::Kind::Hover, num(1), num(2)}, scripted_mouse_ = SDL_FPoint{num(1), num(2)};
     else if (what == "click" && part.size() == 3) a = {Action::Kind::Click, num(1), num(2)};
     else if (what == "back" && part.size() == 3) a = {Action::Kind::Back, num(1), num(2)};
     else if (what == "wheel" && part.size() == 4) a = {Action::Kind::Wheel, num(2), num(3)}, a.wheel = num(1);
