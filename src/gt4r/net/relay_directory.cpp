@@ -141,7 +141,25 @@ void RelayDirectory::browse(const std::string& relay, const std::string& disc, u
     browse_body_ = std::move(body.data);
     browsing_ = true;
     found_.clear(), total_ = 0;
+    listed_ms_ = rv::now_ms();
+    error_.clear();
     send_browse();
+}
+
+void RelayDirectory::forget(const std::string& relay, const std::string& code) {
+    const std::string key = directory_relay(relay) + "|" + rv::normalize_code(code);
+    gone_.emplace_back(key, rv::now_ms());
+    drop_forgotten();
+}
+
+void RelayDirectory::drop_forgotten() {
+    const double now = rv::now_ms();
+    std::erase_if(gone_, [&](const auto& g) { return now - g.second >= kForgetMs; });
+    const size_t dropped = std::erase_if(found_, [&](const DirectoryLobby& l) {
+        const std::string key = directory_relay(l.relay) + "|" + rv::normalize_code(l.code);
+        return std::any_of(gone_.begin(), gone_.end(), [&](const auto& g) { return g.first == key; });
+    });
+    total_ = std::max(int(found_.size()), total_ - int(dropped));
 }
 
 void RelayDirectory::retry(u8 type) {
@@ -200,6 +218,8 @@ void RelayDirectory::receive() {
         }
         if (!r.ok()) continue;
         found_ = std::move(rows), total_ = std::max(0, total), offset_ = offset;
+        listed_ms_ = rv::now_ms();
+        drop_forgotten();
         error_.clear();
     }
 }
@@ -213,6 +233,11 @@ void RelayDirectory::poll() {
         asked_ms_ = -1;
         if (have_publish_) send_publish();
         if (browsing_) send_browse();
+    }
+    // (The requests go on: an answer brings the list back.)
+    if (browsing_ && rv::now_ms() - listed_ms_ >= kStaleMs) {
+        found_.clear(), total_ = 0;
+        error_ = "No answer from the public lobby list: trying again";
     }
 }
 

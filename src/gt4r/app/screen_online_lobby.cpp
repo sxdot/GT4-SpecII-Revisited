@@ -36,6 +36,7 @@
 #include <map>
 #include <cstdlib>
 #include <set>
+#include <utility>
 
 namespace gt4r {
 
@@ -287,6 +288,7 @@ private:
     }
     void open_lobby_browser() override {
         internet_offset_ = 0;
+        internet_note_.clear();
         internet_sel_ = 0;
         refresh_directory();
         open_page(Page::InternetLobbies);
@@ -1082,6 +1084,34 @@ private:
         return out;
     }
 
+    void join_listed(const net::DirectoryLobby& lobby) {
+        gt3r::LaunchSession session;
+        session.kind = gt3r::LaunchSession::Kind::Join;
+        session.code = lobby.code;
+        session.server = lobby.relay;
+        listed_join_ = lobby;
+        internet_note_.clear();
+        gt3r::request_launch_session(std::move(session));
+        open_page(kPageStart);
+    }
+
+    // The relay has no lobby with the code: one picked from the list closed since it was listed, so back to the list, without it
+    // and asked for anew. (The engine's own words, "The host refused: no session with that code", say neither.)
+    void on_session_event(const rv::Event& e) override {
+        using K = rv::Event::Kind;
+        if (e.kind != K::Rejected && e.kind != K::Disconnected && e.kind != K::Joined) return;
+        const std::optional<net::DirectoryLobby> listed = std::exchange(listed_join_, std::nullopt);
+        if (e.kind != K::Rejected || e.text != "no session with that code") return;
+        if (!listed) return status("No open lobby has that code: it may have closed", true);
+        LOG_INFO("Online: the listed lobby %s on %s has closed", listed->code.c_str(), listed->relay.c_str());
+        status("", false);
+        internet_offset_ = 0, internet_sel_ = 0;
+        refresh_directory();
+        net::relay_directory().forget(listed->relay, listed->code);
+        internet_note_ = (listed->name.empty() ? std::string("That lobby") : listed->name) + " has just closed. Choose another.";
+        open_page(Page::InternetLobbies);
+    }
+
     void update_internet_lobbies(MenuInput& m) {
         const std::vector<net::DirectoryLobby> lobbies = internet_lobbies();
         const bool more = internet_offset_ + net::RelayDirectory::kPageSize < net::relay_directory().total();
@@ -1098,12 +1128,7 @@ private:
             }
             if (!cross) return true;
             if (row >= 0 && row < int(lobbies.size())) {
-                gt3r::LaunchSession session;
-                session.kind = gt3r::LaunchSession::Kind::Join;
-                session.code = lobbies[size_t(row)].code;
-                session.server = lobbies[size_t(row)].relay;
-                gt3r::request_launch_session(std::move(session));
-                open_page(kPageStart);
+                join_listed(lobbies[size_t(row)]);
                 return false;
             }
             if (row == refresh_row) {
@@ -1123,12 +1148,7 @@ private:
         if (back || m.pressed(PadButton::Triangle) || m.pressed(PadButton::Circle)) return open_page(kPageStart);
         if (m.pressed(PadButton::Cross)) {
             if (internet_sel_ < int(lobbies.size())) {
-                gt3r::LaunchSession session;
-                session.kind = gt3r::LaunchSession::Kind::Join;
-                session.code = lobbies[size_t(internet_sel_)].code;
-                session.server = lobbies[size_t(internet_sel_)].relay;
-                gt3r::request_launch_session(std::move(session));
-                open_page(kPageStart);
+                join_listed(lobbies[size_t(internet_sel_)]);
             } else if (internet_sel_ == refresh_row) {
                 internet_offset_ = 0;
                 internet_sel_ = 0;
@@ -1183,6 +1203,7 @@ private:
                                                                                 : "Could not reach the public lobby directory.";
             ui.text(24, 84, message, colors::kDim);
         }
+        if (!internet_note_.empty()) ui.text(24, kListY + float(next + 1) * kListH + 26, Ui::clip(internet_note_, 590), colors::kBad);
         gt3r::footer_actions(ui, "{Up/Down}: choose   {Cross}: join or refresh", {{"{Triangle}: back", 0}}, hits_, kHitFooter,
                              pointer_);
     }
@@ -2138,6 +2159,8 @@ private:
     std::vector<net::FoundLobby> found_;
     u16 internet_offset_ = 0;
     int internet_sel_ = 0;
+    std::optional<net::DirectoryLobby> listed_join_; // the listed lobby being joined
+    std::string internet_note_;                      // the list's line about the last one tried
     bool directory_published_ = false;
     net::RaceRules rules_;
     net::LobbyLimits limits_;

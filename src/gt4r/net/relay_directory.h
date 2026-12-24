@@ -5,6 +5,7 @@
 #include "net/socket.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace gt4r::net {
@@ -35,7 +36,13 @@ public:
     void withdraw();
     void browse(const std::string& relay, const std::string& disc, u16 offset = 0);
     void stop_browsing() { browsing_ = false; browse_body_.clear(); found_.clear(); total_ = 0; }
+    // A lobby its relay did not have when we tried to join it: off the list at once, and kept off it for a while (the directory
+    // may go on listing it until it next asks the relay).
+    void forget(const std::string& relay, const std::string& code);
+    // No answer to the list's requests for kStaleMs: the lobbies found are dropped and error() says so (they may be long closed),
+    // until an answer comes.
     void poll();
+    static constexpr double kStaleMs = 20000, kForgetMs = 30000;
     const std::vector<DirectoryLobby>& found() const { return found_; }
     int total() const { return total_; }
     u16 offset() const { return offset_; }
@@ -50,6 +57,7 @@ private:
     void send_publish();
     void send_withdraw();
     void send_browse();
+    void drop_forgotten();
 
     gt3r::net::Address server_address_;
     gt3r::net::UdpSocket socket_;
@@ -58,6 +66,8 @@ private:
     std::vector<u8> publish_body_, withdraw_body_, browse_body_;
     std::string relay_filter_, disc_filter_, error_;
     double last_publish_ms_ = -1e9, last_browse_ms_ = -1e9;
+    double listed_ms_ = -1e9; // the last list's answer, or when the browsing began
+    std::vector<std::pair<std::string, double>> gone_; // forgotten lobbies (relay|code) and when
     double asked_ms_ = -1; // the oldest request without an answer yet (-1: none)
     u64 cookie_ = 0;
     int total_ = 0;
