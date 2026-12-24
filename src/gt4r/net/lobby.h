@@ -180,6 +180,7 @@ public:
     std::string patch_problem(const std::string& label) const;
     std::string cpu_problem() const; // the same of the host's CPU cars: the first that may not, named
     std::string car_problem(int index); // ("" : none, or it has no car yet)
+    std::string choice_problem(const CarChoice& c, const LobbyLimits& limits); // cached check_car (the check builds the car: never per frame)
     // A guest's sight of the host's CPU cars (ours): their cars as the host's session tells them, and the first that cannot
     // race here yet (its mod car's files on their way or refused, or no such car), named "CPU n's car: ..."; "" : none.
     std::vector<CarChoice> remote_cpu_cars() const;

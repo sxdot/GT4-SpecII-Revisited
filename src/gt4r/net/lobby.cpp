@@ -24,7 +24,8 @@ std::string limits_problem(const CarBuilder& builder, const CarChoice& c, const 
     if (const std::string why = builder.problem(c); !why.empty()) return why;
     if (limits.max_power) {
         const int ps = builder.power(c);
-        auto text = [&](int v) { return std::to_string(int(float(v) * unit)) + " " + unit_name; };
+        auto text = [&](int v) { return std::to_string(int(std::lround(float(v) * unit))) + " " + unit_name; }; // rounded, as the rules row shows it (173 HP, not 172)
+        // Less or equal (<=): a car exactly at the limit races.
         if (ps > int(limits.max_power)) return "the car has " + text(ps) + ": the host's limit is " + text(limits.max_power);
     }
     if ((limits.tires & kAllTires) != kAllTires) {
@@ -684,12 +685,18 @@ std::string Lobby::car_problem(int index) {
         if (const auto s = from_server_.find(p->first); s != from_server_.end()) return coming(s->second->received(), m.choice->package_size);
         if (const gt3r::net::Session::Download* d = session_.download(p->first); d && !d->done) return coming(d->received, d->total);
     }
+    return choice_problem(*m.choice, host_member().limits);
+}
+
+std::string Lobby::choice_problem(const CarChoice& c, const LobbyLimits& limits) {
+    if (!check_car) return {};
+    if (!(problems_for_ == limits)) problems_.clear(), problems_for_ = limits;
     gt3r::net::Writer w;
-    write_choice(w, *m.choice);
+    write_choice(w, c);
     const auto it = problems_.find(w.data);
     if (it != problems_.end()) return it->second;
     if (problems_.size() > 64) problems_.clear();
-    return problems_[w.data] = check_car(*m.choice, host_member().limits);
+    return problems_[w.data] = check_car(c, limits);
 }
 
 std::string Lobby::waiting_for() {

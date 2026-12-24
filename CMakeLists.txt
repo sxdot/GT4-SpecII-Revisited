@@ -151,7 +151,7 @@ add_library(gt4r_app_icon STATIC ${GT4R_APP_ICON_SRC})
 # game-independent part), and the online lobby without a game (its side is app/screen_online.cpp).
 set(GT3R_UI_SOURCES ${GT3R_DIR}/src/app/ui.cpp ${GT3R_DIR}/src/app/ui_font.cpp ${GT3R_DIR}/src/app/button_prompts.cpp ${GT3R_DIR}/src/app/text_keyboard.cpp
     ${GT3R_DIR}/src/app/screen_touch_overlay.cpp # (and the on-screen controls of phones and tablets)
-    ${GT3R_DIR}/src/app/menu_widgets.cpp ${GT3R_DIR}/src/app/online_lobby.cpp
+    ${GT3R_DIR}/src/app/menu_widgets.cpp ${GT3R_DIR}/src/app/online_lobby.cpp ${GT3R_DIR}/src/app/lobby_pickers.cpp # (v1 makers layer)
     ${GT3R_DIR}/src/app/camera_editor.cpp # (and the camera editor, Settings -> Cameras)
     ${GT3R_DIR}/src/app/replay_timeline.cpp ${GT3R_DIR}/src/app/replay_scrubber.cpp # (and the replays' timeline and scrubbing)
     ${GT3R_DIR}/src/app/video_export.cpp) # (and a replay's video export: its setup panel, renders and output)
@@ -206,11 +206,7 @@ else()
   add_executable(gt4r ${GT4R_APP_SOURCES} ${GT3R_UI_SOURCES})
 endif()
 target_link_libraries(gt4r PRIVATE gt4r_engine gt3r_ui_fonts gt4r_app_icon)
-# (Not with Xcode for iOS: the check's quoted program path keeps Xcode's ${EFFECTIVE_PLATFORM_NAME} unexpanded, so it cannot
-# find the app. The Ninja build of the same sources checks it.)
-if(NOT (IOS AND CMAKE_GENERATOR STREQUAL "Xcode"))
-  gt3r_check_build_info(gt4r)
-endif()
+gt3r_check_build_info(gt4r)
 target_include_directories(gt4r SYSTEM PRIVATE ${GT3R_DIR}/third_party/stb)
 # VR builds' OpenXR loader (the engine's Dependencies.cmake). Windows: next to gt4r.exe. Linux: in the
 # package's lib/ (cmake/Packaging.cmake), found by the run path; a build runs with the one it built.
