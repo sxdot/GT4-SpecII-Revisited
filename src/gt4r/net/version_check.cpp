@@ -33,7 +33,7 @@ std::string release_asset(RvPlatform platform, bool arm64, bool vr) {
     case RvPlatform::Linux: // x86_64: the flat build; arm64: the VR build, which also plays on a screen
         if (arm64) return "gt4r-specii-linux-arm64-vr.AppImage";
         return vr ? "" : "gt4r-specii-linux-x86_64.tar.gz";
-    case RvPlatform::Android: // one phone APK for arm64-v8a and x86_64; the Quest APK is arm64 only
+    case RvPlatform::Android: // one phone APK for arm64-v8a, armeabi-v7a and x86_64; the Quest APK is arm64 only
         if (vr) return arm64 ? "gt4r-specii-quest.apk" : "";
         return "gt4r-specii-android.apk";
     default: return "";
@@ -47,13 +47,13 @@ std::string this_release_asset() {
     constexpr bool vr = false;
 #endif
 #if defined(__aarch64__) || defined(_M_ARM64)
-    constexpr bool arm64 = true;
-#elif defined(__x86_64__) || defined(_M_X64)
-    constexpr bool arm64 = false;
+    return release_asset(rv::this_platform(), true, vr);
+#elif defined(__x86_64__) || defined(_M_X64) || (defined(__arm__) && defined(__ANDROID__))
+    // (32-bit ARM phones: the one phone APK carries armeabi-v7a too)
+    return release_asset(rv::this_platform(), false, vr);
 #else
     return "";
 #endif
-    return release_asset(rv::this_platform(), arm64, vr);
 }
 
 void VersionCheck::start(const std::string& server, const GameVersion& ours, RvPlatform platform, int timeout_ms) {
