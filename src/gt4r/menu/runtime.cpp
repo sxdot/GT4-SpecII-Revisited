@@ -10,6 +10,7 @@
 #include "gt4r/menu/game_settings.h"
 #include "gt4r/menu/photo_natives.h"
 #include "gt4r/menu/logger.h"
+#include "gt4r/menu/map_leaderboard.h"
 
 #include "gt4r/menu/no_card.h"
 #include "gt4r/menu/runtime_internal.h"
@@ -611,6 +612,7 @@ void Runtime::start_project(const std::string& asked, const std::string& languag
         }
     }
     answer_photo_destination(*root_widget_);
+    if (config_.map_leaderboard && name == "gtmode") add_map_leaderboard(*this, *root_widget_);
     // A new transition and cursor for each project: the scripts set theirs in onLoad.
     if (auto render = render_context_.as<Object>()) render->set("transition", Value{}), render->set("cursor_visible", Value::integer(1));
     // onLoad on every widget that has one, the children before their parent, the project

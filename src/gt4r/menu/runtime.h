@@ -162,6 +162,7 @@ struct RuntimeConfig {
     bool console_card = false;   // a console's memory card and its dialogs (the original's pages), instead of saves of their own (no_card.h)
     std::string new_card;        // the folder of a new game to make instead of the current one's (save/save_library.h)
     std::string gt3r_dir;        // GT3 Revisited's data folder, where the Status page's transfer looks for its saves ("": none; earlier_saves.h)
+    bool map_leaderboard = false;     // the online leaderboard has a place on Gran Turismo mode's map (map_leaderboard.h)
     bool choose_earlier_save = false; // the app offers the transfer's choice of a save (earlier_saves.h); else the first found is taken
 };
 
@@ -330,6 +331,9 @@ public:
     script::Value project_value() const { return widget_value(root_widget_); }
     // The player asked for the saved games' page (the title's Save Game, Prologue's save and load items): taken once.
     bool take_saves_asked() { return std::exchange(saves_asked_, false); }
+    // The online leaderboard's place on Gran Turismo mode's map (map_leaderboard.h) chosen: taken once.
+    void ask_leaderboard() { leaderboard_asked_ = true; }
+    bool take_leaderboard_asked() { return std::exchange(leaderboard_asked_, false); }
     // A race exited via manual suspend: close the enclosing menus back to Home without autosaving dirty state over disk.
     void request_suspend_exit() { suspend_exit_ = true; }
     bool take_suspend_exit() { return std::exchange(suspend_exit_, false); }
@@ -400,7 +404,7 @@ private:
 
     FileReader read_;
     Config config_;
-    bool saves_asked_ = false, autosave_due_ = false, suspend_exit_ = false;
+    bool saves_asked_ = false, leaderboard_asked_ = false, autosave_due_ = false, suspend_exit_ = false;
     std::string options_kept_; // (the options as last written or read: save_options)
     bool warmed_ = false; // warm_while_idle has nothing more to do
     std::unique_ptr<GameState> game_;

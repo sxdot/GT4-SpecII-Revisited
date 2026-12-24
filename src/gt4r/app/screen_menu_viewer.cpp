@@ -322,7 +322,7 @@ private:
             config.data_dir = app.save_dir();
             config.console_card = !card_.empty(); // (GT4R_MENU card=: the original's card pages)
             config.new_card = new_card_;
-            config.gt3r_dir = gt3r_data_dir(), config.choose_earlier_save = true; // (the Status page's transfer: screen_earlier_saves.cpp)
+            config.gt3r_dir = gt3r_data_dir(), config.choose_earlier_save = true, config.map_leaderboard = leaderboard_page_shown(app); // (the Status page's transfer: screen_earlier_saves.cpp)
             while (!config.data_dir.empty() && (config.data_dir.back() == '/' || config.data_dir.back() == '\\')) config.data_dir.pop_back();
             if (!projects_.empty()) config.language = projects_[size_t(std::clamp(project_sel_, 0, int(projects_.size()) - 1))].language;
             runtime_ = std::make_unique<menu::Runtime>([vfs](const std::string& path) { return vfs->read(path); }, config);
@@ -686,6 +686,10 @@ private:
                 hooks.load = [this](const std::string& card) { restart(card, {}); };
                 hooks.new_game = [this](const std::string& card) { restart({}, card); };
                 cover(app, make_saves_screen(app, hooks));
+                return;
+            }
+            if (runtime_->take_leaderboard_asked()) {
+                cover(app, make_leaderboard_screen(app));
                 return;
             }
             // The Status page's transfer asks which earlier game's save to take.
