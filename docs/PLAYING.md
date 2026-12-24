@@ -32,7 +32,7 @@ language, and the options' Language changes it.
    new one beside the others, delete one, *Export to PS2* (a memory card image the original loads) and *Import from a PS2
    memory card image*.
 4. GT4 Revisited's own menu, the home screen, is underneath the game: press **Select** on the title (on a keyboard Tab),
-   or click or tap the **GT4R menu** button beside it. The button and Select do the same on Gran Turismo mode's map. Leaving
+   or click or tap the **R-Spec Menu** button beside it. The button and Select do the same on Gran Turismo mode's map. Leaving
    saves the game first, as it saves itself (Options, Miscellaneous, Autosave). (On Prologue's board, while a sign has the
    focus Select is the board's and the button is hidden: Triangle first goes back to its menu.) The button is drawn as the
    game's own (Gran Turismo 4's dialog button, Prologue's option button): a small square that opens to its name under the
@@ -955,7 +955,7 @@ GT4R_DATA_DIR=<a scratch folder> GT4R_RACE="course=nurburgring,car=ford_gt_05,ca
 - The window, the frame loop, the screens, the scripted keys, the pictures, the sweeps and the recordings are the
   app's own (`src/gt4r/app/app.*`, `screen_sweep.cpp`, `src/gt4r/video/video_recorder.*`; which runs are scripted and what they do not read:
   `src/gt4r/settings/run_mode.h`); the home screen (its Developer tools too), the setup screen, the asset browser and the
-  GT4R menu button beside the title and Gran Turismo mode's map and the Controller Settings and Display Settings buttons
+  R-Spec Menu button beside the title and Gran Turismo mode's map and the Controller Settings and Display Settings buttons
   in place of the Options' controller and Screen pages (which pages: `menu/app_button.h`; `screen_menu_viewer.cpp`
   `draw_menu_button`, `hide_key_table`, `sync_wide_mode`; what they set: `app/game_options.*` into the game's own options)
   are this app's, not pages of the game. The
@@ -1036,7 +1036,7 @@ GT4R_DATA_DIR=<a scratch folder> GT4R_RACE="course=nurburgring,car=ford_gt_05,ca
   engine's (`platform/ios_files.*`, `music_folder.*`), called from ours (`App::show_open_dialog`, `FileWindow`,
   `App::init`). Ours: the data folder in Documents (`user_data_dir`), a file to write going into `exports/`, no Quit (the
   home screen, the disc-choice page), the game's keyboards without the system's screen keyboard unless a keyboard is
-  connected (`screen_menu_viewer.cpp` `typing_frame`), and GT4R menu beside the title and the map clear of the camera
+  connected (`screen_menu_viewer.cpp` `typing_frame`), and R-Spec Menu beside the title and the map clear of the camera
   housing (`menu_button_rect`, from the window's safe area). The touch controls are the shared engine's as on Android.
 - VR headsets ([VR.md](VR.md)): the OpenXR session, its canvas and eyes, the controllers' virtual pad and pointer are the shared
   engine's (`src/xr`); the frame loop's use of them is ours (`app_xr.cpp`), and so is the race in stereo (`race_vr.cpp`,

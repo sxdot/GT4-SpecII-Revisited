@@ -600,7 +600,7 @@ private:
         }
         // The developer's viewer: Select and Start together stop the running menus.
         if (!player_ && m.held(PadButton::Select) && m.pressed(PadButton::Start)) return stop();
-        // The game: the GT4R menu button beside the title or the map (a click or a tap) leaves it for GT4 SpecII Revisited's own menu underneath; the
+        // The game: the R-Spec Menu button beside the title or the map (a click or a tap) leaves it for GT4 SpecII Revisited's own menu underneath; the
         // Controller Settings button in place of the Options' button configurations and Display Settings in place of its Screen page
         // open ours over them.
         if (menu_button_.w > 0)
@@ -980,7 +980,7 @@ private:
         return false;
     }
 
-    // The pages with a button of ours (menu/app_button.h): the title and Gran Turismo mode's map (GT4R menu beside it: our menu
+    // The pages with a button of ours (menu/app_button.h): the title and Gran Turismo mode's map (R-Spec Menu beside it: our menu
     // underneath the game) and the Options' controller pages, the button configurations of every device and both players
     // (KeyconfigRoot), Vibration (ControllerRoot) and Steering (SteeringRoot): Controller Settings in place of their tables, our
     // Controls over the game, which shows and sets what those pages set (app/game_options.h). Their model is narrower than our
@@ -1141,7 +1141,7 @@ private:
         auto draw = [&](float dx, float dy) {
             const gt3r::UiRect d{b.x + dx, b.y + dy, b.w, b.h};
             const bool game = draw_game_button(d, inside, !small);
-            if (!game) ui.button(d, small ? "" : inside > 0 ? "GT4R menu {Select}" : "GT4R menu", hover, false);
+            if (!game) ui.button(d, small ? "" : inside > 0 ? "R-Spec Menu {Select}" : "R-Spec Menu", hover, false);
             if (small) // (a menu's three lines)
                 for (int i = 0; i < 3; ++i) ui.fill(d.x + d.w / 2 - 5, d.y + d.h / 2 - 5 + float(i) * 4, 10, 2, game ? Color{24, 20, 10} : colors::kText);
             if (!prompt || (over && (!game || inside <= 0))) return;
@@ -1153,7 +1153,7 @@ private:
         else draw(0, 0);
     }
 
-    // The GT4R menu button moves to a new place (the on-screen controls shown or hidden, the window's shape) as the game's
+    // The R-Spec Menu button moves to a new place (the on-screen controls shown or hidden, the window's shape) as the game's
     // dialogs slide in (the cursor project's ConfirmDialog: an MMoveActor of ratio 0.2): each sixtieth of a second by a fifth
     // of the way left, its place and size alike. First shown, it is at its place.
     gt3r::UiRect slide_menu_button(const gt3r::UiRect& to) {
@@ -1176,7 +1176,7 @@ private:
         button_fade_time_ = now;
         button_lit_ = std::clamp(button_lit_ + (lit ? step : -step), 0.0f, 1.0f);
     }
-    // The game's button the GT4R menu button is drawn as: Gran Turismo 4's dialog button (the cursor project's ConfirmDialog OK:
+    // The game's button the R-Spec Menu button is drawn as: Gran Turismo 4's dialog button (the cursor project's ConfirmDialog OK:
     // its frame `bg`, its lit frame `bgf`, its label in hm_16); Prologue's option button (option2 OptionRoot, the replay BGM's
     // On: its shadow, its face `bg`, its chosen face `bga` and its label in the menus' own font). Nothing when the disc has
     // neither.
@@ -1207,7 +1207,7 @@ private:
         return g;
     }
     // Drawn at `d`, at its own height (a frame's corners need it: a lower one folds them over), its parts' rectangles as wide
-    // as it, its lit face as lit as button_lit_, "GT4R menu" on it, narrowed to fit, with `free` UI units at its right left for
+    // as it, its lit face as lit as button_lit_, "R-Spec Menu" on it, narrowed to fit, with `free` UI units at its right left for
     // the key's name; not `named`, without the words. False when the disc has no such button.
     bool draw_game_button(const gt3r::UiRect& d, float free, bool named) {
         if (!live_drawer_ || !runtime_) return false;
@@ -1238,7 +1238,7 @@ private:
             const float part_w = label ? std::min(r.x + r.w + w - own.w, w - (runtime_->is_prologue() ? 12 : 6)) - part_x - free / scale : r.w + w - own.w;
             LiveWidget c = copy(*part, part_x, r.y, std::max(1.0f, part_w), std::max(1.0f, r.h + h - own.h), lit ? button_lit_ : 1);
             if (label) {
-                c.set_property("text", script::Value::string("GT4R menu"));
+                c.set_property("text", script::Value::string("R-Spec Menu"));
                 c.set_property("align", script::Value::integer(4));
                 c.set_property("adjust_scale", script::Value::integer(1));
             }
@@ -1369,7 +1369,7 @@ private:
     RowPointer mouse_; // the lists'
     std::unique_ptr<menu::Runtime> runtime_;
     u32 mods_seen_ = 0; // App::mods_generation when the menus last looked
-    // The GT4R menu button: where it is drawn now (slide_menu_button) and how lit (fade_menu_button), and when they last moved.
+    // The R-Spec Menu button: where it is drawn now (slide_menu_button) and how lit (fade_menu_button), and when they last moved.
     static constexpr float kIcon = 22; // its width as the small square
     gt3r::UiRect button_at_{};
     bool button_shown_ = false;

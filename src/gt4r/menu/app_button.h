@@ -1,6 +1,6 @@
 #pragma once
 // The game's pages with a button of GT4 SpecII Revisited's own beside or over them (app/screen_menu_viewer.cpp draws and uses it):
-//   - GT4R menu, which leaves the game for the app's own menu underneath it (the game saved first): beside the title (Arcade's
+//   - R-Spec Menu, which leaves the game for the app's own menu underneath it (the game saved first): beside the title (Arcade's
 //     top page, arcade TopRoot; Prologue's board, prologue SchoolRoot, which is also its School Mode's home) and Gran Turismo
 //     mode's home, its map (gtmode TopRoot), where its races and pages come back to;
 //   - Controller Settings, in place of the Options' controller pages' tables (option KeyconfigRoot, ControllerRoot,
@@ -38,7 +38,7 @@ inline bool select_is_app_button(std::string_view project, std::string_view page
     }
 }
 
-// Where the GT4R menu button goes over the page when the window has no room beside or under it: its top left corner in page
+// Where the R-Spec Menu button goes over the page when the window has no room beside or under it: its top left corner in page
 // units (640 x 480). In the page's upper left corner, where the title has only its background and the map scrolls under it; on
 // Prologue's board inside the corner of its ring of signs, beside the logo.
 struct OverPage {

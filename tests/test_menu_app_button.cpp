@@ -1,4 +1,4 @@
-// The game's pages with a button of the app's own (menu/app_button.h): GT4R menu beside the title and Gran Turismo mode's map,
+// The game's pages with a button of the app's own (menu/app_button.h): R-Spec Menu beside the title and Gran Turismo mode's map,
 // Controller Settings on the Options' controller pages, Display Settings on its Screen page, and where Select does the same.
 
 #include "test_framework.h"
