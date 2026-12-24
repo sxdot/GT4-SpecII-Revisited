@@ -11,6 +11,7 @@
 #define KEY_RIGHT (65363)
 #define KEY_ACCEPT (65293)
 #define KEY_CANCEL (65307)
+#define KEY_SQUARE (65535)
 
 #define LIST_STEP (9)
 #define PLAYER_STEP (6)
@@ -764,7 +765,7 @@ module LobbyProject::LobbyRoot::Home::Code
     // Square: the text alone, without joining.
     function onKeyPress(context, event)
     {
-        if (event.keysym != PS2_PAD_CTRL_SQUARE)
+        if (event.keysym != KEY_SQUARE)
             return EVENTRESULT_CONTINUE;
         main::sound.play("ok");
         act("home", 2, "other", 0);
@@ -802,7 +803,7 @@ module LobbyProject::LobbyRoot::Home::Address
     // Square: the text alone, without joining.
     function onKeyPress(context, event)
     {
-        if (event.keysym != PS2_PAD_CTRL_SQUARE)
+        if (event.keysym != KEY_SQUARE)
             return EVENTRESULT_CONTINUE;
         main::sound.play("ok");
         act("home", 4, "other", 0);
@@ -879,7 +880,7 @@ module LobbyProject::LobbyRoot::Listing::Scroll::List
                 main::sound.play("select");
             return EVENTRESULT_FILTER;
         }
-        if (key == PS2_PAD_CTRL_SQUARE)
+        if (key == KEY_SQUARE)
         {
             act("rows", at, "other", 0);
             return EVENTRESULT_FILTER;
