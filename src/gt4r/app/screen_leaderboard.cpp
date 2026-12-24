@@ -13,6 +13,7 @@
 #include "gt4r/menu/game_settings.h"
 #include "gt4r/menu/leaderboard_page.h"
 #include "gt4r/menu/runtime.h"
+#include "gt4r/menu/text_table.h"
 #include "gt4r/save/host_files.h"
 
 #include "base/log.h"
@@ -68,7 +69,6 @@ private:
         gt3r::Vfs* vfs = app.vfs();
         if (!vfs || !app.db()) throw FormatError("no disc is open");
         page_.player = Scoreboard::player_name(app), page_.named = Scoreboard::named(app);
-        page_.set_tracks(tracks(app));
         page_.cars_wanted = [&app] { return cars(app); };
         page_.on_ask = [this](const std::string& course, const Query::Filter& filter) {
             query_.start(course, filter);
@@ -79,6 +79,7 @@ private:
         };
         // (menus_config names no data folder: nothing of the player's is written, their options only read)
         menus_ = std::make_unique<menu::Runtime>(LeaderboardPage::reader([vfs](const std::string& path) { return vfs->read(path); }), menus_config(app, "option"));
+        page_.set_tracks(tracks(app, menus_->language()));
         // Only the effects: a game under this page keeps its music.
         menus_->on_sound = [&app](const menu::SoundCall& call) {
             if (call.object != "sound" || call.method != "play" || call.args.empty()) return;
@@ -122,12 +123,20 @@ private:
         else if (seen_ == Query::State::Failed) page_.show(LeaderboardPage::State::Failed);
     }
 
-    // The disc's courses that can be raced, by the names of its database.
-    static std::vector<LeaderboardPage::Track> tracks(App& app) {
+    // The disc's courses the board keeps times of, by the names of Gran Turismo mode's pages (the database names few of them). Not
+    // the photo places, the cone courses, the test course's distances and the drag strip.
+    static std::vector<LeaderboardPage::Track> tracks(App& app, const std::string& language) {
         std::vector<LeaderboardPage::Track> out;
+        menu::TextTable names;
+        if (const std::optional<Bytes> file = app.vfs()->read("projects/gtmode/" + language + "/rtext.rt2"); file && menu::TextTable::is_table(*file)) names = menu::TextTable::parse(*file);
         for (const db::CourseEntry& c : app.db()->courses()) {
-            if (c.label.empty() || c.name.empty() || !app.vfs()->exists("crs/" + c.label)) continue;
-            if (std::none_of(out.begin(), out.end(), [&](const LeaderboardPage::Track& t) { return t.label == c.label; })) out.push_back({c.label, c.name});
+            if (!LeaderboardPage::has_times(c.label) || !app.vfs()->exists("crs/" + c.label)) continue;
+            // (Tourist Trophy's versions and the 24 hours' have the name of the course they are of.)
+            const bool bike = c.label.rfind("tt_", 0) == 0 && names.find("CourseName", c.label.substr(3));
+            const bool day = c.label.size() > 2 && c.label.compare(c.label.size() - 2, 2, "24") == 0;
+            const std::string* name = names.find("CourseName", bike ? c.label.substr(3) : c.label);
+            if (std::none_of(out.begin(), out.end(), [&](const LeaderboardPage::Track& t) { return t.label == c.label; }))
+                out.push_back({c.label, (name && !name->empty() ? *name : c.name.empty() ? c.label : c.name) + (bike ? " (Bike)" : day ? " (24 h)" : "")});
         }
         return out;
     }

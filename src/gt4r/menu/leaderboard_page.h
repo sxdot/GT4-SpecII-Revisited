@@ -58,6 +58,8 @@ public:
 
     static std::string lap_time(u32 ms);  // M'SS.mmm
     static std::string tuning(u8 bits);   // "Setup changed, upgraded parts" ("As sold" for none)
+    // Whether the board keeps times of a course: not of the photo places, the cone courses, the test course's distances and the drag strip.
+    static bool has_times(std::string_view course);
     static std::string plain(std::string text); // as the menus' texts have it: '%' begins their markup
 
 private:

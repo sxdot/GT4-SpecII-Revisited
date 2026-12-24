@@ -206,6 +206,8 @@ TEST(leaderboard_page_tells_when_it_cannot_be_shown) {
 }
 
 TEST(leaderboard_page_texts) {
+    CHECK(Page::has_times("gymkhana") && Page::has_times("testcourse") && Page::has_times("tt_suzuka") && Page::has_times("fisco"));
+    CHECK(!Page::has_times("ss_shibuya") && !Page::has_times("gymkhana_maze") && !Page::has_times("testcourse_100m") && !Page::has_times("lasvegas") && !Page::has_times(""));
     CHECK(Page::lap_time(60000) == "1'00.000" && Page::lap_time(754321) == "12'34.321");
     CHECK(Page::plain("50% of 100%") == "50%% of 100%%");
     CHECK(Page::tuning(0) == "As sold" && Page::tuning(7) == "Setup changed, upgraded parts, other tires" && Page::tuning(2) == "Upgraded parts");

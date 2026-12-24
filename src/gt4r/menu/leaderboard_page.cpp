@@ -113,6 +113,12 @@ void LeaderboardPage::sort(int order) {
     });
 }
 
+bool LeaderboardPage::has_times(std::string_view course) {
+    for (std::string_view other : {"ss_", "gymkhana_", "testcourse_"})
+        if (course.substr(0, other.size()) == other) return false;
+    return !course.empty() && course != "fisco_slalom" && course != "lasvegas";
+}
+
 void LeaderboardPage::set_tracks(std::vector<Track> tracks) {
     std::stable_sort(tracks.begin(), tracks.end(), [](const Track& a, const Track& b) { return name_less(a.name, b.name); });
     tracks_ = std::move(tracks);
