@@ -213,12 +213,14 @@ private:
         rows_.selected = 0, rows_.scroll.first = 0;
         on_tabs_ = keep_tabs;
         look_again_ = page == kMods || page == kDisc;
+        board_back_.clear();
         if (page == kBoard && board_.state() != net::BoardQuery::State::Asking) ask_board(""); // (afresh each visit)
     }
     void back(App& app) {
         if (page_ == kBoard && !board_.course().empty()) { // a track's times: back to every track's fastest
             ask_board("");
-            rows_.selected = board_row_, rows_.scroll.first = board_first_;
+            board_back_ = board_track_name_; // (its row, once the times are there)
+            rows_.selected = 0, rows_.scroll.first = 0;
             return;
         }
         if (camera_page_) { // a camera's page: back to the list, at it
@@ -972,12 +974,13 @@ private:
                 for (const Q::Row& r : board_.rows()) {
                     const std::string course = r.course, name = r.course_name;
                     PageRow& row = rows_.action(r.course_name, lap_time(r.time_ms) + "  " + r.player, "its 20 fastest", [this, course, name] {
-                        board_row_ = rows_.selected, board_first_ = rows_.scroll.first, board_track_name_ = name;
+                        board_first_ = rows_.scroll.first, board_track_name_ = name;
                         rows_.selected = 0, rows_.scroll.first = 0;
                         ask_board(course);
                     });
                     if (gt3r::to_lower(r.player) == me) row.tag = "you";
                 }
+                if (!board_back_.empty()) rows_.scroll.first = board_first_, select_label_ = std::exchange(board_back_, {});
             } else {
                 int place = 0;
                 for (const Q::Row& r : board_.rows()) {
@@ -1498,7 +1501,8 @@ private:
     PageRows rows_;
     net::BoardQuery board_;
     int board_tune_ = 0;               // net::BoardQuery::Tune
-    int board_row_ = 0, board_first_ = 0; // where the list of tracks was, for coming back to it
+    int board_first_ = 0;              // where the list of tracks was scrolled to, and
+    std::string board_back_;           // the track to select in it, for coming back to it
     std::string board_track_name_;     // the track whose times are shown (a sub-page's title)
     UiRect tabs_[kPages];
     PageQuestion question_;
