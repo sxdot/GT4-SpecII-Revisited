@@ -87,7 +87,7 @@ bool find_menu(const Movie& m, const char* label, Menu& out) {
     if (out.first < 0) return false;
     bool exit = false, panel = false;
     std::vector<float> rows;
-    float lowest = -1e30f;
+    float lowest = -1e30f, tallest = 0;
     for (size_t i = 0; i < root.tracks.size(); ++i) {
         const Movie::Track& t = root.tracks[i];
         if (t.keys.empty()) continue;
@@ -97,8 +97,11 @@ bool find_menu(const Movie& m, const char* label, Menu& out) {
             if (y > lowest) lowest = y, out.last = i;
             if (holds_text(m, t.index, "EXIT")) exit = true, out.exit = i;
         } else if (t.kind != Movie::kText && t.kind != Movie::kSprite && t.kind != Movie::kButton && t.first == out.first && t.index < m.shapes.size()) {
+            const Movie::Shape& shape = m.shapes[t.index];
+            if (shape.y1 - shape.y0 <= tallest) continue; // (the title's bar and the corners start with it)
+            tallest = shape.y1 - shape.y0;
             panel = true, out.panel = i, out.end = t.end;
-            out.bottom = t.keys.back().y + m.shapes[t.index].y1;
+            out.bottom = t.keys.back().y + shape.y1;
         }
     }
     if (!exit || !panel || rows.size() < 2) return false;
