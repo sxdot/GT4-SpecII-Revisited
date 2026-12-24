@@ -1,0 +1,1266 @@
+// The online lobby as pages of the game's own menus (docs/specs/lobby-pages.md): the first page, the lists (lobbies, rules, tires,
+// courses, cars), the room and everyone's cars. Written for GT4 SpecII Revisited; runs in its menu runtime beside the disc's projects.
+//
+// It keeps nothing of the lobby: what it shows is main::lobby's (src/gt4r/menu/lobby_page.h), and what the player does is told to it
+// (act). The pictures are the player's own disc's: the online project's, as GT4's Online Public Beta left them there.
+//
+// The layout is written by tools/lobby-layout.py; compile the script with tools/build-menu-projects.sh after a change.
+
+// The directions and the two answers, as a key event has them.
+#define KEY_LEFT (65361)
+#define KEY_RIGHT (65363)
+#define KEY_ACCEPT (65293)
+#define KEY_CANCEL (65307)
+
+#define LIST_STEP (9)
+#define PLAYER_STEP (6)
+
+module LobbyProject
+{
+    function onLoad(context)
+    {
+        main::sound.load();
+        var found = context.loadGpb("/projects/online", "HomeRoot");
+        found = context.loadGpb("/projects/online", "LobbyRoot") && found;
+        found = context.loadGpb("/projects/online", "ChatRoot") && found;
+        found = context.loadGpb("/projects/online", "PregridRoot") && found;
+        if (!found)
+        {
+            main::lobby.fail("the disc has no online pictures");
+            return;
+        }
+        context.createRenderContext(1);
+        var render_context = context.getRenderContext(0);
+        render_context.transition = main::menu::MColorTransition();
+        render_context.startPage(LobbyRoot);
+    }
+
+    function onUnload(context)
+    {
+        main::sound.unload();
+    }
+
+    // Another page, or the end: after the event being handled, as the game's pages change.
+    function changePage(context, again)
+    {
+        if (again)
+        {
+            context.transition.panOutIn(context);
+            context.startPage(LobbyRoot);
+        }
+        else
+        {
+            context.transition.panOut(context);
+            context.transition.syncOut(context);
+            context.finish();
+        }
+        context.flushKeyEvent();
+    }
+}
+
+module LobbyProject::LobbyRoot
+{
+    static page = "";         // home, list, room, view
+    static serial = -1;       // main::lobby's as last shown, and its lists'
+    static page_serial = -1;
+    static rows_serial = -1;
+    static home_serial = -1;
+    static players_serial = -1;
+    static commands_serial = -1;
+    static chat_serial = -1;
+    static cards_serial = -1;
+    static leaving = false;
+    static watcher = nil;
+    static home_at = 0;       // where the focus was on the first page and in the room, for coming back to it
+    static room_at = 1;
+    static choice_list = "";  // the row whose choices are open
+    static choice_row = 0;
+    static before_choice = nil;
+    static before_ask = nil;
+    static is_wide = true;
+
+    function setLabel(face, text)
+    {
+        face.text = text;
+        face.adjustScale();
+    }
+
+    function setTip(text)
+    {
+        ToolTip::tip.value = text;
+    }
+
+    function ink(r, g, b)
+    {
+        return main::menu::MColorObject(r / 255.0, g / 255.0, b / 255.0, 1.0);
+    }
+
+    function act(list, index, verb, arg)
+    {
+        main::lobby.act(list, index, verb, arg);
+    }
+
+    function leave(context, again)
+    {
+        if (leaving)
+            return;
+        leaving = true;
+        context.pushEvent(main::menu::MFunctionEvent(changePage, context, again));
+    }
+
+    function goBack(context)
+    {
+        main::sound.play("cancel");
+        act("", 0, "back", 0);
+    }
+
+    function noteOf(list, index)
+    {
+        if (index < 0 || index >= main::lobby.count(list))
+            return "";
+        return main::lobby.getNote(list, index);
+    }
+
+    // ---- A row's choices ----
+
+    function openChoice(context, list, index)
+    {
+        var lobby = main::lobby;
+        var names = Choice::Box::Scroll::List;
+        var count = lobby.choiceCount(list, index);
+        var height = (count < 10 ? count : 10) * 24;
+        choice_list = list;
+        choice_row = index;
+        before_choice = LobbyRoot.getFocusedWidget();
+        setLabel(Choice::Box::title, lobby.getLabel(list, index));
+        names.h = height;
+        Choice::Box::Scroll.h = height;
+        Choice::Box::Scroll::base.h = height;
+        Choice::Box::bg.h = height + 36;
+        Choice::Box::shadow.h = height + 36;
+        Choice::Box.h = height + 40;
+        Choice::Box.y = 222 - height / 2;
+        Choice::Box::Scroll::base.visible = count > 10;
+        Choice::Box::Scroll::pinch.visible = count > 10;
+        names.setItemTemplate(context, hidden::ChoiceRow);
+        names.setItemCount(0);
+        names.setItemCount(count);
+        for (var i = 0; i < count; i++)
+        {
+            var row = names.getItemWidget(i, context);
+            setLabel(row["label"], lobby.choiceName(list, index, i));
+            row["dot"].visible = i == lobby.getChoice(list, index);
+        }
+        var now = lobby.getChoice(list, index);
+        names.focus_index = now < 0 ? 0 : now;
+        Choice.visible = true;
+        LobbyRoot.setFocus(names);
+        main::sound.play("ok");
+    }
+
+    function closeChoice()
+    {
+        if (!Choice.visible)
+            return;
+        Choice.visible = false;
+        if (before_choice != nil)
+            LobbyRoot.setFocus(before_choice);
+        before_choice = nil;
+    }
+
+    // Cross on a row: its choices when it has more than two, the other of two, a step of its value, or the row itself.
+    function pressRow(context, list, index)
+    {
+        var lobby = main::lobby;
+        if (index < 0 || index >= lobby.count(list))
+            return;
+        if (!lobby.isEnabled(list, index))
+        {
+            main::sound.play("cancel");
+            act(list, index, "refused", 0);
+            return;
+        }
+        var count = lobby.choiceCount(list, index);
+        if (count > 2 || (count > 0 && !lobby.hasArrows(list, index)))
+        {
+            openChoice(context, list, index);
+            return;
+        }
+        main::sound.play("ok");
+        if (count == 2)
+            act(list, index, "choose", 1 - lobby.getChoice(list, index));
+        else if (lobby.hasArrows(list, index))
+            act(list, index, "step", 1);
+        else
+            act(list, index, "press", 0);
+    }
+
+    // ---- The first page ----
+
+    function homeWidget(i)
+    {
+        if (i == 1) return Home::Internet;
+        if (i == 2) return Home::Code;
+        if (i == 3) return Home::Local;
+        if (i == 4) return Home::Address;
+        if (i == 5) return Home::Player;
+        if (i == 6) return Home::Server;
+        if (i == 7) return Home::Leave;
+        return Home::Create;
+    }
+
+    function showHome(context, fresh)
+    {
+        var lobby = main::lobby;
+        if (fresh || lobby.listSerial("home") != home_serial)
+        {
+            home_serial = lobby.listSerial("home");
+            for (var i = 0; i < lobby.count("home"); i++)
+            {
+                var plate = homeWidget(i);
+                setLabel(plate["label"], lobby.getLabel("home", i));
+                if (i < 5)
+                    setLabel(plate["labelf"], lobby.getLabel("home", i));
+                setLabel(plate["info"], lobby.getValue("home", i));
+            }
+        }
+        if (fresh)
+            LobbyRoot.setFocus(homeWidget(home_at));
+    }
+
+    function homeFocus(i)
+    {
+        home_at = i;
+        setTip(noteOf("home", i));
+    }
+
+    // ---- The lists ----
+
+    function fillRow(context, row, i)
+    {
+        var lobby = main::lobby;
+        var enabled = lobby.isEnabled("rows", i);
+        var logo = lobby.getImage("rows", i);
+        var chip = lobby.hasColor("rows", i);
+        var value = lobby.getValue("rows", i);
+        var detail = lobby.getDetail("rows", i);
+        var label = row["label"];
+        var left = 20;
+        if (logo != "")
+        {
+            left = 70;
+            row["logo"].image_path = logo;
+            row["logo"].doInitialize(context);
+        }
+        else if (chip)
+        {
+            left = 58;
+            row["chip"].setColor(ink(lobby.getRed("rows", i), lobby.getGreen("rows", i), lobby.getBlue("rows", i)));
+        }
+        row["logo"].visible = logo != "";
+        row["chip"].visible = chip;
+        row["chipshade"].visible = chip;
+        row["mark"].visible = lobby.isMarked("rows", i);
+        label.x = left;
+        label.w = (value == "" ? (is_wide ? 510 : 366) : (is_wide ? 270 : 196)) - left + 16;
+        label.color = enabled ? ink(34, 24, 21) : ink(120, 112, 108);
+        setLabel(label, detail == "" ? lobby.getLabel("rows", i) : lobby.getLabel("rows", i) + "  (" + detail + ")");
+        row["value"].color = lobby.warns("rows", i) ? ink(168, 32, 16) : enabled ? ink(34, 24, 21) : ink(120, 112, 108);
+        setLabel(row["value"], value);
+        row["left"].visible = lobby.hasArrows("rows", i);
+        row["right"].visible = lobby.hasArrows("rows", i);
+        row["more"].visible = lobby.opens("rows", i);
+    }
+
+    function onRowsShown(context, indexes)
+    {
+        var list = Listing::Scroll::List;
+        for (var k = 0; k < indexes.size; k++)
+        {
+            var i = indexes[k];
+            if (list.getItemVisible(i) && list.getItemWidget(i) == nil)
+                fillRow(context, list.getItemWidget(i, context), i);
+        }
+    }
+
+    function onRow(context, index, before)
+    {
+        if (leaving || page != "list")
+            return;
+        act("rows", index, "focus", 0);
+        if (LobbyRoot.getFocusedWidget() == Listing::Scroll::List)
+            setTip(noteOf("rows", index));
+    }
+
+    function showPane()
+    {
+        var lobby = main::lobby;
+        var pane = lobby.number("pane"); // 0 none, 1 a course, 2 a car
+        Listing::Pane.visible = pane > 0;
+        if (pane == 0)
+            return;
+        Listing::Pane::PanePhoto.visible = pane == 1;
+        Listing::Pane::PaneMap.visible = pane == 1;
+        Listing::Pane::PaneLogo.visible = pane == 1;
+        Listing::Pane::PaneCar.visible = pane == 2;
+        setLabel(Listing::Pane::name, lobby.text("pane_name"));
+        Listing::Pane::name.y = pane == 1 ? 212 : 134;
+        var at = pane == 1 ? 236 : 158;
+        setLabel(Listing::Pane::line0, lobby.text("pane_line0"));
+        setLabel(Listing::Pane::line1, lobby.text("pane_line1"));
+        setLabel(Listing::Pane::line2, lobby.text("pane_line2"));
+        setLabel(Listing::Pane::line3, lobby.text("pane_line3"));
+        Listing::Pane::line0.y = at;
+        Listing::Pane::line1.y = at + 17;
+        Listing::Pane::line2.y = at + 34;
+        Listing::Pane::line3.y = at + 51;
+        for (var i = 0; i < 4; i++)
+        {
+            var part = lobby.number("bar" + i.toString()); // of 100; -1: not known
+            var on = pane == 2 && lobby.number("bars") > 0;
+            Listing::Pane["lbar" + i.toString()].visible = on;
+            Listing::Pane["sbar" + i.toString()].visible = on;
+            Listing::Pane["bar" + i.toString()].visible = on && part > 0;
+            Listing::Pane["bar" + i.toString()].w = part > 0 ? 108 * part / 100 : 0;
+        }
+    }
+
+    function showList(context, fresh)
+    {
+        var lobby = main::lobby;
+        var list = Listing::Scroll::List;
+        var count = lobby.count("rows");
+        var another = fresh || lobby.number("page_serial") != page_serial;
+        var changed = another || lobby.listSerial("rows") != rows_serial;
+        page_serial = lobby.number("page_serial");
+        rows_serial = lobby.listSerial("rows");
+        setLabel(Listing::Title, lobby.text("title"));
+        setLabel(Listing::Subtitle, lobby.text("subtitle"));
+        if (another)
+        {
+            is_wide = lobby.number("wide") > 0;
+            Listing::bg.visible = is_wide;
+            Listing::bgSide.visible = !is_wide;
+            var width = is_wide ? 566 : 418;
+            Listing::Scroll.x = is_wide ? 40 : 24;
+            Listing::Scroll.y = is_wide ? 132 : 96;
+            Listing::Scroll.w = width;
+            Listing::Scroll.h = is_wide ? 280 : 308;
+            list.w = width - 8;
+            list.h = is_wide ? 280 : 308;
+            Listing::Scroll::base.x = width - 6;
+            Listing::Scroll::base.h = list.h;
+            Listing::Scroll::pinch.x = width - 6;
+            list.focus_callback = nil;
+            list.visible_callback = nil;
+            list.setItemCount(0);
+            list.setItemTemplate(context, is_wide ? hidden::Wide : hidden::Side);
+        }
+        if (list.getItemCount() != count)
+            list.setItemCount(count);
+        if (another)
+        {
+            list.focus_index = lobby.number("focus");
+            list.visible_callback = onRowsShown;
+            list.focus_callback = onRow;
+            if (count > 0)
+                LobbyRoot.setFocus(list);
+            else
+                LobbyRoot.setFocus(Listing::Exit);
+        }
+        else if (changed)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var row = list.getItemWidget(i);
+                if (row != nil)
+                    fillRow(context, row, i);
+            }
+        }
+        var shown = is_wide ? 10 : 11;
+        Listing::Scroll::base.visible = count > shown;
+        Listing::Scroll::pinch.visible = count > shown;
+        if (LobbyRoot.getFocusedWidget() == list)
+            setTip(noteOf("rows", list.focus_index));
+        showPane();
+    }
+
+    // ---- The room ----
+
+    function roomWidget(i)
+    {
+        if (i == 1) return Room::Course;
+        if (i == 2) return Room::Laps;
+        if (i == 3) return Room::Settings;
+        if (i == 4) return Room::Car;
+        if (i == 5) return Room::Color;
+        if (i == 6) return Room::CarSettings;
+        if (i == 7) return Room::Ready;
+        if (i == 8) return Room::Start;
+        if (i == 9) return Room::Quick;
+        if (i == 10) return Room::Chat;
+        if (i == 11) return Room::Code;
+        if (i == 12) return Room::Exit;
+        return Room::Players::List;
+    }
+
+    function fillPlayer(row, i)
+    {
+        var lobby = main::lobby;
+        var state = lobby.getState("players", i); // 0 waiting, 1 ready, 2 a CPU car, 3 joining
+        var chip = lobby.hasColor("players", i);
+        row["pos"].text = (i + 1).toString();
+        row["red"].visible = state == 0;
+        row["green"].visible = state == 1;
+        row["gray"].visible = state >= 2;
+        row["bg0"].visible = i % 2 == 0;
+        row["bg1"].visible = i % 2 == 1;
+        row["name"].color = lobby.isMarked("players", i) ? ink(240, 196, 70) : ink(235, 235, 235);
+        setLabel(row["name"], lobby.getLabel("players", i));
+        setLabel(row["state"], lobby.getDetail("players", i));
+        setLabel(row["link"], lobby.getExtra("players", i));
+        row["chip"].visible = chip;
+        row["chipshade"].visible = chip;
+        if (chip)
+            row["chip"].setColor(ink(lobby.getRed("players", i), lobby.getGreen("players", i), lobby.getBlue("players", i)));
+        setLabel(row["car"], lobby.getValue("players", i));
+        row["bad"].visible = lobby.warns("players", i);
+    }
+
+    function showCommand(button, i)
+    {
+        var on = main::lobby.isEnabled("commands", i);
+        setLabel(button["label"], main::lobby.getLabel("commands", i));
+        setLabel(button["info"], main::lobby.getValue("commands", i));
+        button["info"].color = main::lobby.warns("commands", i) ? ink(255, 110, 90) : ink(255, 255, 255);
+        button["shut"].visible = !on;
+        button["on"].visible = on;
+        button["off"].visible = on;
+    }
+
+    function showRoom(context, fresh)
+    {
+        var lobby = main::lobby;
+        var list = Room::Players::List;
+        var log = Room::Log::List;
+        setLabel(Room::Title, lobby.text("title"));
+        setLabel(Room::Status, lobby.text("subtitle"));
+        setLabel(Room::Code::code, lobby.text("code"));
+        setLabel(Room::Code::label, lobby.text("code_label"));
+        Room::Code.visible = lobby.word("code") != "";
+
+        if (fresh)
+        {
+            list.setItemTemplate(context, hidden::Player);
+            log.setItemTemplate(context, hidden::Line);
+            list.focus_callback = onPlayer;
+        }
+        if (fresh || lobby.listSerial("players") != players_serial)
+        {
+            players_serial = lobby.listSerial("players");
+            var count = lobby.count("players");
+            list.setItemCount(count);
+            for (var i = 0; i < count; i++)
+                fillPlayer(list.getItemWidget(i, context), i);
+            Room::Players::base.visible = count > 6;
+            Room::Players::pinch.visible = count > 6;
+        }
+        if (fresh || lobby.listSerial("commands") != commands_serial)
+        {
+            commands_serial = lobby.listSerial("commands");
+            for (var i = 0; i < 6; i++)
+                showCommand(roomWidget(i + 1), i);
+        }
+        if (fresh || lobby.listSerial("chat") != chat_serial)
+        {
+            chat_serial = lobby.listSerial("chat");
+            var lines = lobby.count("chat");
+            log.setItemCount(lines);
+            for (var i = 0; i < lines; i++)
+            {
+                var line = log.getItemWidget(i, context);
+                setLabel(line["name"], lobby.getLabel("chat", i));
+                setLabel(line["text"], lobby.getValue("chat", i));
+            }
+            if (fresh || LobbyRoot.getFocusedWidget() != log)
+                log.focus_index = lines - 1;
+            Room::Silent.visible = lines == 0;
+            Room::Log::base.visible = lines > 8;
+            Room::Log::pinch.visible = lines > 8;
+        }
+
+        // (the host starts the race, the others say they are ready)
+        Room::Ready.visible = lobby.number("host") == 0;
+        Room::Ready::red.visible = lobby.number("ready") == 0;
+        Room::Ready::green.visible = lobby.number("ready") > 0;
+        setLabel(Room::Ready::label, lobby.text("ready_label"));
+        Room::Start.visible = lobby.number("host") > 0;
+        Room::Start::on.visible = lobby.number("start") > 0;
+        Room::Start::shut.visible = lobby.number("start") == 0;
+        setLabel(Room::Start::label, lobby.text("start_label"));
+        setLabel(Room::Note, lobby.text("note"));
+
+        if (fresh)
+        {
+            if (room_at == 7 || room_at == 8)
+                room_at = lobby.number("host") > 0 ? 8 : 7;
+            if (room_at == 11 && !Room::Code.visible)
+                room_at = 1;
+            LobbyRoot.setFocus(roomWidget(room_at));
+        }
+        else
+            roomTip();
+    }
+
+    function onPlayer(context, index, before)
+    {
+        roomTip();
+    }
+
+    function roomTip()
+    {
+        if (page != "room" || Choice.visible || Ask.visible)
+            return;
+        if (room_at == 0)
+            setTip(noteOf("players", Room::Players::List.focus_index));
+        else if (room_at < 7)
+            setTip(noteOf("commands", room_at - 1));
+        else if (room_at == 7)
+            setTip(main::lobby.text("ready_tip"));
+        else if (room_at == 8)
+            setTip(main::lobby.text("start_tip"));
+        else if (room_at == 9)
+            setTip("Send a short message to everyone.");
+        else if (room_at == 10)
+            setTip("Type a message to everyone.   Select opens it from anywhere here.");
+        else if (room_at == 11)
+            setTip("Copy the session code.");
+        else if (room_at == 12)
+            setTip("Leave the lobby.");
+        else
+            setTip("The messages so far.");
+    }
+
+    function roomFocus(i)
+    {
+        room_at = i;
+        roomTip();
+    }
+
+    function command(context, i)
+    {
+        pressRow(context, "commands", i);
+        return EVENTRESULT_FILTER;
+    }
+
+    // ---- Everyone's cars ----
+
+    function showCards(context, fresh)
+    {
+        var lobby = main::lobby;
+        setLabel(Cards::Title, lobby.text("title"));
+        setLabel(Cards::Subtitle, lobby.text("subtitle"));
+        Cards::Previous.visible = lobby.number("pages") > 1;
+        Cards::Next.visible = lobby.number("pages") > 1;
+        if (fresh || lobby.listSerial("cards") != cards_serial)
+        {
+            cards_serial = lobby.listSerial("cards");
+            for (var i = 0; i < 6; i++)
+            {
+                var card = Cards["Card" + i.toString()];
+                card.visible = i < lobby.count("cards");
+                if (i >= lobby.count("cards"))
+                    continue;
+                setLabel(card["name"], lobby.getLabel("cards", i));
+                setLabel(card["state"], lobby.getExtra("cards", i));
+                setLabel(card["car"], lobby.getValue("cards", i));
+                card["car"].color = lobby.warns("cards", i) ? ink(255, 110, 90) : ink(235, 235, 235);
+                setLabel(card["stats"], lobby.getDetail("cards", i));
+                setLabel(card["detail"], lobby.getNote("cards", i));
+                card["mine"].visible = lobby.isMarked("cards", i);
+                card["none"].visible = !lobby.isEnabled("cards", i);
+                card["none"].text = "Choosing a car";
+            }
+        }
+        if (fresh)
+            LobbyRoot.setFocus(Cards::Back);
+    }
+
+    // ---- Over every page: a question, the text being typed, a message ----
+
+    function answer(context, what)
+    {
+        if (!Ask.visible)
+            return;
+        main::sound.play(what == 1 ? "ok" : "cancel");
+        act("", 0, "answer", what);
+    }
+
+    function showOver(context, fresh)
+    {
+        var lobby = main::lobby;
+        var asks = lobby.word("ask") != "";
+        if (asks && Choice.visible)
+            closeChoice();
+        setLabel(Ask::Box::title, lobby.text("ask_title"));
+        setLabel(Ask::Box::line0, lobby.text("ask"));
+        setLabel(Ask::Box::line1, lobby.text("ask_line1"));
+        setLabel(Ask::Box::line2, lobby.text("ask_line2"));
+        setLabel(Ask::Box::Yes::label, lobby.text("ask_yes"));
+        setLabel(Ask::Box::No::label, lobby.text("ask_no"));
+        if (asks && !Ask.visible)
+        {
+            before_ask = LobbyRoot.getFocusedWidget();
+            Ask.visible = true;
+            LobbyRoot.setFocus(Ask::Box::No);
+            setTip("");
+        }
+        else if (!asks && Ask.visible)
+        {
+            Ask.visible = false;
+            if (before_ask != nil)
+                LobbyRoot.setFocus(before_ask);
+            before_ask = nil;
+        }
+        Typing.visible = lobby.word("typing") != "";
+        setLabel(Typing::Box::title, lobby.text("typing"));
+        setLabel(Typing::Box::text, lobby.text("typed"));
+        ToolTip::Message.visible = lobby.word("message") != "";
+        ToolTip::Message::bad.visible = lobby.number("message_bad") > 0;
+        setLabel(ToolTip::Message::text, lobby.text("message"));
+    }
+
+    // The page as main::lobby stands now.
+    function reflect(context, fresh)
+    {
+        serial = main::lobby.serial;
+        if (Choice.visible && choice_row >= main::lobby.count(choice_list))
+            closeChoice();
+        if (page == "home")
+            showHome(context, fresh);
+        else if (page == "list")
+            showList(context, fresh);
+        else if (page == "room")
+            showRoom(context, fresh);
+        else
+            showCards(context, fresh);
+        showOver(context, fresh);
+    }
+
+    function onTick(context)
+    {
+        if (leaving || main::lobby.serial == serial)
+            return;
+        var now = main::lobby.word("page");
+        if (now != page)
+            leave(context, now != "exit");
+        else
+            reflect(context, false);
+    }
+
+    function onInitialize(context)
+    {
+        leaving = false;
+        before_choice = nil;
+        before_ask = nil;
+        page = main::lobby.word("page");
+        if (page == "exit")
+        {
+            page = "";
+            leave(context, false);
+            return;
+        }
+        if (page == "home")
+            room_at = 1;
+        Home.visible = page == "home";
+        Listing.visible = page == "list";
+        Room.visible = page == "room";
+        Cards.visible = page == "view";
+        Choice::Box::Scroll::List.repeat = 1;
+        reflect(context, true);
+
+        watcher = main::menu::MScriptWatcher(context, onTick);
+        watcher.interval = 1;
+        watcher.append();
+    }
+
+    function onFinalize(context)
+    {
+        if (watcher != nil)
+            watcher.remove();
+        watcher = nil;
+    }
+
+    function onKeyPress(context, event)
+    {
+        if (page != "room" || leaving || Ask.visible || Choice.visible)
+            return EVENTRESULT_CONTINUE;
+        if (event.keysym == PS2_PAD_CTRL_SELECT)
+        {
+            main::sound.play("ok");
+            act("", 0, "chat", 0);
+            return EVENTRESULT_FILTER;
+        }
+        if (event.keysym == PS2_PAD_CTRL_START)
+        {
+            main::sound.play("ok");
+            act("", 0, main::lobby.number("host") > 0 ? "start" : "ready", 0);
+            return EVENTRESULT_FILTER;
+        }
+        return EVENTRESULT_CONTINUE;
+    }
+
+    function onCancel(context)
+    {
+        if (!leaving)
+            goBack(context);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+// ---- The first page
+
+module LobbyProject::LobbyRoot::Home::Create
+{
+    function onFocusEnter(context, event)
+    {
+        homeFocus(0);
+    }
+
+    function onActivate(context, event)
+    {
+        pressRow(context, "home", 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Home::Internet
+{
+    function onFocusEnter(context, event)
+    {
+        homeFocus(1);
+    }
+
+    function onActivate(context, event)
+    {
+        pressRow(context, "home", 1);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Home::Code
+{
+    function onFocusEnter(context, event)
+    {
+        homeFocus(2);
+    }
+
+    function onActivate(context, event)
+    {
+        pressRow(context, "home", 2);
+        return EVENTRESULT_FILTER;
+    }
+
+    // Square: the text alone, without joining.
+    function onKeyPress(context, event)
+    {
+        if (event.keysym != PS2_PAD_CTRL_SQUARE)
+            return EVENTRESULT_CONTINUE;
+        main::sound.play("ok");
+        act("home", 2, "other", 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Home::Local
+{
+    function onFocusEnter(context, event)
+    {
+        homeFocus(3);
+    }
+
+    function onActivate(context, event)
+    {
+        pressRow(context, "home", 3);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Home::Address
+{
+    function onFocusEnter(context, event)
+    {
+        homeFocus(4);
+    }
+
+    function onActivate(context, event)
+    {
+        pressRow(context, "home", 4);
+        return EVENTRESULT_FILTER;
+    }
+
+    // Square: the text alone, without joining.
+    function onKeyPress(context, event)
+    {
+        if (event.keysym != PS2_PAD_CTRL_SQUARE)
+            return EVENTRESULT_CONTINUE;
+        main::sound.play("ok");
+        act("home", 4, "other", 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Home::Player
+{
+    function onFocusEnter(context, event)
+    {
+        homeFocus(5);
+    }
+
+    function onActivate(context, event)
+    {
+        pressRow(context, "home", 5);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Home::Server
+{
+    function onFocusEnter(context, event)
+    {
+        homeFocus(6);
+    }
+
+    function onActivate(context, event)
+    {
+        pressRow(context, "home", 6);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Home::Leave
+{
+    function onFocusEnter(context, event)
+    {
+        homeFocus(7);
+    }
+
+    function onActivate(context, event)
+    {
+        pressRow(context, "home", 7);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+// ---- The lists
+
+module LobbyProject::LobbyRoot::Listing::Scroll::List
+{
+    function onFocusEnter(context, event)
+    {
+        setTip(noteOf("rows", Listing::Scroll::List.focus_index));
+    }
+
+    function onActivate(context, event)
+    {
+        pressRow(context, "rows", Listing::Scroll::List.focus_index);
+        return EVENTRESULT_FILTER;
+    }
+
+    function onKeyPress(context, event)
+    {
+        var list = Listing::Scroll::List;
+        var at = list.focus_index;
+        var key = event.keysym;
+        if (key == PS2_PAD_CTRL_L1 || key == PS2_PAD_CTRL_R1)
+        {
+            list.focus_index += key == PS2_PAD_CTRL_L1 ? -LIST_STEP : LIST_STEP;
+            if (list.focus_index != at)
+                main::sound.play("select");
+            return EVENTRESULT_FILTER;
+        }
+        if (key == PS2_PAD_CTRL_SQUARE)
+        {
+            act("rows", at, "other", 0);
+            return EVENTRESULT_FILTER;
+        }
+        if ((key == KEY_LEFT || key == KEY_RIGHT) && at >= 0 && main::lobby.hasArrows("rows", at))
+        {
+            main::sound.play("select");
+            act("rows", at, "step", key == KEY_LEFT ? -1 : 1);
+            return EVENTRESULT_FILTER;
+        }
+        return EVENTRESULT_CONTINUE;
+    }
+}
+
+module LobbyProject::LobbyRoot::Listing::Exit
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("Back");
+    }
+
+    function onActivate(context, event)
+    {
+        goBack(context);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+// ---- The room
+
+module LobbyProject::LobbyRoot::Room::Players::List
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(0);
+    }
+
+    function onActivate(context, event)
+    {
+        pressRow(context, "players", Room::Players::List.focus_index);
+        return EVENTRESULT_FILTER;
+    }
+
+    function onKeyPress(context, event)
+    {
+        var list = Room::Players::List;
+        var at = list.focus_index;
+        if (event.keysym == PS2_PAD_CTRL_L1)
+            list.focus_index -= PLAYER_STEP;
+        else if (event.keysym == PS2_PAD_CTRL_R1)
+            list.focus_index += PLAYER_STEP;
+        else
+            return EVENTRESULT_CONTINUE;
+        if (list.focus_index != at)
+            main::sound.play("select");
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Log::List
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(13);
+    }
+
+    function onActivate(context, event)
+    {
+        act("", 0, "chat", 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Course
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(1);
+    }
+
+    function onActivate(context, event)
+    {
+        return command(context, 0);
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Laps
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(2);
+    }
+
+    function onActivate(context, event)
+    {
+        return command(context, 1);
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Settings
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(3);
+    }
+
+    function onActivate(context, event)
+    {
+        return command(context, 2);
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Car
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(4);
+    }
+
+    function onActivate(context, event)
+    {
+        return command(context, 3);
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Color
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(5);
+    }
+
+    function onActivate(context, event)
+    {
+        return command(context, 4);
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::CarSettings
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(6);
+    }
+
+    function onActivate(context, event)
+    {
+        return command(context, 5);
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Ready
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(7);
+    }
+
+    function onActivate(context, event)
+    {
+        main::sound.play("ok");
+        act("", 0, "ready", 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Start
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(8);
+    }
+
+    function onActivate(context, event)
+    {
+        main::sound.play("ok");
+        act("", 0, "start", 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Quick
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(9);
+    }
+
+    function onActivate(context, event)
+    {
+        openChoice(context, "quick", 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Chat
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(10);
+    }
+
+    function onActivate(context, event)
+    {
+        main::sound.play("ok");
+        act("", 0, "chat", 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Code
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(11);
+    }
+
+    function onActivate(context, event)
+    {
+        main::sound.play("ok");
+        act("", 0, "code", 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Room::Exit
+{
+    function onFocusEnter(context, event)
+    {
+        roomFocus(12);
+    }
+
+    function onActivate(context, event)
+    {
+        goBack(context);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+// ---- Everyone's cars
+
+module LobbyProject::LobbyRoot::Cards::Back
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("Back to the room.");
+    }
+
+    function onActivate(context, event)
+    {
+        goBack(context);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Cards::Previous
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("The cars before these.");
+    }
+
+    function onActivate(context, event)
+    {
+        main::sound.play("ok");
+        act("", 0, "page", -1);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Cards::Next
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("More cars.");
+    }
+
+    function onActivate(context, event)
+    {
+        main::sound.play("ok");
+        act("", 0, "page", 1);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Cards::Track
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("The course and the race's terms.");
+    }
+
+    function onActivate(context, event)
+    {
+        main::sound.play("ok");
+        act("", 0, "track", 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+// ---- Over every page
+
+module LobbyProject::LobbyRoot::Choice
+{
+    // (nothing of the page behind is reached: a tap beside the box closes it)
+    function onActivate(context, event)
+    {
+        main::sound.play("cancel");
+        closeChoice();
+        return EVENTRESULT_FILTER;
+    }
+
+    function onCancel(context, event)
+    {
+        main::sound.play("cancel");
+        closeChoice();
+        return EVENTRESULT_FILTER;
+    }
+
+    function onKeyPress(context, event)
+    {
+        if (event.keysym == KEY_ACCEPT || event.keysym == KEY_CANCEL)
+            return EVENTRESULT_CONTINUE;
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Choice::Box::Scroll::List
+{
+    function onActivate(context, event)
+    {
+        var chosen = Choice::Box::Scroll::List.focus_index;
+        var list = choice_list;
+        var row = choice_row;
+        main::sound.play("ok");
+        closeChoice();
+        act(list, row, "choose", chosen);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Ask
+{
+    function onActivate(context, event)
+    {
+        return EVENTRESULT_FILTER;
+    }
+
+    function onCancel(context, event)
+    {
+        answer(context, 0);
+        return EVENTRESULT_FILTER;
+    }
+
+    function onKeyPress(context, event)
+    {
+        if (event.keysym == KEY_ACCEPT || event.keysym == KEY_CANCEL)
+            return EVENTRESULT_CONTINUE;
+        if (event.keysym == KEY_LEFT || event.keysym == KEY_RIGHT)
+        {
+            LobbyRoot.setFocus(LobbyRoot.getFocusedWidget() == Ask::Box::Yes ? Ask::Box::No : Ask::Box::Yes);
+            main::sound.play("cursor");
+        }
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Ask::Box::Yes
+{
+    function onActivate(context, event)
+    {
+        answer(context, 1);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LobbyProject::LobbyRoot::Ask::Box::No
+{
+    function onActivate(context, event)
+    {
+        answer(context, 0);
+        return EVENTRESULT_FILTER;
+    }
+}

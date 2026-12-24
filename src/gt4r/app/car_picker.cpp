@@ -176,6 +176,41 @@ void car_audit(App& app, CarCatalog& catalog, const char* path) {
 std::vector<std::string> picker_favorite_labels(const gt3r::IniDocument& config) { return config_list(config, "favorite"); }
 std::vector<std::string> picker_unfavorite_labels(const gt3r::IniDocument& config) { return config_list(config, "unfavorite"); }
 
+// Estimated performance bars, each 0..1 from the car's own disc data (no catalogue claims):
+//  Speed: the converter's estimated top speed, 140..360 km/h across the bar.
+//  Acceleration: power to weight (the displayed PS per tonne: catalogued, else the showroom
+//    peak, as the Power line above), log scale 40..1200 PS/t.
+//  Handling: chassis grip (per mille, 900..1080), lightness (1700..600 kg), front-weight
+//    balance (50% best) and default downforce (0..150), weighted 45/30/15/10.
+//  Braking: stock brake torque per wheel front+rear, per tonne of weight, 25..95.
+std::array<float, 4> car_performance(const CarCatalog& catalog, const CarCatalog::Car& car, const CarCatalog::Stats& stats, float shown_ps) {
+    const float weight = stats.weight_kg > 0 ? stats.weight_kg : float(car.weight_kg);
+    auto clamp01 = [](float v) { return std::clamp(v, 0.0f, 1.0f); };
+    float speed = stats.top_speed_kmh > 0 ? clamp01((stats.top_speed_kmh - 140.0f) / 220.0f) : -1;
+    const int catalog_ps = catalog.display_ps(car);
+    const float power_ps = shown_ps > 0 ? shown_ps : catalog_ps > 0 ? float(catalog_ps) : stats.power_ps;
+    float accel = -1;
+    if (power_ps > 0 && weight > 0) {
+        const float per_tonne = power_ps / (weight / 1000.0f);
+        accel = clamp01(std::log(per_tonne / 40.0f) / std::log(1200.0f / 40.0f));
+    }
+    float handling = -1;
+    if (car.grip_front > 0 && weight > 0) {
+        const float grip = clamp01((float(car.grip_front + car.grip_rear) / 2.0f - 900.0f) / 180.0f);
+        const float light = clamp01((1700.0f - weight) / 1100.0f);
+        const float balance = car.front_weight_pct > 0 ? clamp01(1.0f - std::abs(float(car.front_weight_pct) - 50.0f) / 25.0f) : 0.5f;
+        const float down = clamp01(float(car.downforce) / 150.0f);
+        handling = 0.45f * grip + 0.30f * light + 0.15f * balance + 0.10f * down;
+    }
+    float braking = -1;
+    if (car.brake_front + car.brake_rear > 0 && weight > 0)
+        braking = clamp01((float(car.brake_front + car.brake_rear) / (weight / 1000.0f) - 25.0f) / 70.0f);
+    return {speed, accel, handling, braking};
+}
+
+std::vector<std::string> picker_config_list(const gt3r::IniDocument& config, const char* key) { return config_list(config, key); }
+void set_picker_config_list(gt3r::IniDocument& config, const char* key, const std::vector<std::string>& values) { config_list_set(config, key, values); }
+
 std::vector<std::string> merged_favorites(const gt3r::IniDocument& config, const std::vector<std::string>& base) {
     const std::vector<std::string> unmarked = picker_unfavorite_labels(config);
     const std::set<std::string> skip(unmarked.begin(), unmarked.end());
@@ -494,6 +529,7 @@ private:
 
     // ---- GT3-style car select: makers grid -> maker's cars (big 3D car, paint, stats,
     // thumbnail strip rendered from the real 3D models, never the 50x30 disc pictures).
+public:
     static const char* country_of(const std::string& key) {
         static const std::map<std::string, const char*> kCountry = {
             {"ac", "GB"}, {"acura", "US"}, {"alfaromeo", "IT"}, {"alpine", "FR"}, {"amemiya", "JP"},
@@ -519,6 +555,8 @@ private:
         const auto it = kCountry.find(key);
         return it == kCountry.end() ? "" : it->second;
     }
+
+private:
     static std::string lower_name(std::string s) {
         for (char& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
         return s;
@@ -1142,35 +1180,9 @@ private:
         }
     }
 
-    // Estimated performance bars, each 0..1 from the car's own disc data (no catalogue claims):
-    //  Speed: the converter's estimated top speed, 140..360 km/h across the bar.
-    //  Acceleration: power to weight (the displayed PS per tonne: catalogued, else the showroom
-    //    peak, as the Power line above), log scale 40..1200 PS/t.
-    //  Handling: chassis grip (per mille, 900..1080), lightness (1700..600 kg), front-weight
-    //    balance (50% best) and default downforce (0..150), weighted 45/30/15/10.
-    //  Braking: stock brake torque per wheel front+rear, per tonne of weight, 25..95.
+    // The estimated performance bars (car_performance).
     void draw_bars(Ui& ui, const CarCatalog::Car* car, const CarCatalog::Stats& stats, float x, float y, float w, float shown_ps = -1) {
-        const float weight = stats.weight_kg > 0 ? stats.weight_kg : float(car->weight_kg);
-        auto clamp01 = [](float v) { return std::clamp(v, 0.0f, 1.0f); };
-        float speed = stats.top_speed_kmh > 0 ? clamp01((stats.top_speed_kmh - 140.0f) / 220.0f) : -1;
-        const int catalog_ps = cars_->display_ps(*car);
-        const float power_ps = shown_ps > 0 ? shown_ps : catalog_ps > 0 ? float(catalog_ps) : stats.power_ps;
-        float accel = -1;
-        if (power_ps > 0 && weight > 0) {
-            const float per_tonne = power_ps / (weight / 1000.0f);
-            accel = clamp01(std::log(per_tonne / 40.0f) / std::log(1200.0f / 40.0f));
-        }
-        float handling = -1;
-        if (car->grip_front > 0 && weight > 0) {
-            const float grip = clamp01((float(car->grip_front + car->grip_rear) / 2.0f - 900.0f) / 180.0f);
-            const float light = clamp01((1700.0f - weight) / 1100.0f);
-            const float balance = car->front_weight_pct > 0 ? clamp01(1.0f - std::abs(float(car->front_weight_pct) - 50.0f) / 25.0f) : 0.5f;
-            const float down = clamp01(float(car->downforce) / 150.0f);
-            handling = 0.45f * grip + 0.30f * light + 0.15f * balance + 0.10f * down;
-        }
-        float braking = -1;
-        if (car->brake_front + car->brake_rear > 0 && weight > 0)
-            braking = clamp01((float(car->brake_front + car->brake_rear) / (weight / 1000.0f) - 25.0f) / 70.0f);
+        const auto [speed, accel, handling, braking] = car_performance(*cars_, *car, stats, shown_ps);
         const struct {
             const char* name;
             float v;
@@ -1639,6 +1651,8 @@ private:
 };
 
 } // namespace
+
+std::string maker_country(const std::string& key) { return CarPickerScreen::country_of(key); }
 
 std::unique_ptr<Screen> make_car_picker(App&, std::shared_ptr<CarCatalog> cars, CarPickerOptions options, std::function<void(const PickedCar&)> chosen) {
     return std::make_unique<CarPickerScreen>(std::move(cars), std::move(options), std::move(chosen));

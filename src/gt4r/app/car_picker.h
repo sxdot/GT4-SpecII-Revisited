@@ -153,7 +153,17 @@ std::unique_ptr<Screen> make_car_picker(App& app, std::shared_ptr<CarCatalog> ca
 // unmarked here. The lobby merges these into its favorites for the host rule, so both agree.
 std::vector<std::string> picker_favorite_labels(const gt3r::IniDocument& config);
 std::vector<std::string> picker_unfavorite_labels(const gt3r::IniDocument& config);
+// Any of its lists there ([car_picker] <key>_1, _2 ...): favorite, unfavorite, favorite_garage ("label:paint:slot"), recent ("label:paint").
+std::vector<std::string> picker_config_list(const gt3r::IniDocument& config, const char* key);
+void set_picker_config_list(gt3r::IniDocument& config, const char* key, const std::vector<std::string>& values);
 // `base` (the saved game's favorites) with the picker's marks applied, in order, without repeats.
 std::vector<std::string> merged_favorites(const gt3r::IniDocument& config, const std::vector<std::string>& base);
+
+
+// A maker's country by its key ("JP"; "" when not known).
+std::string maker_country(const std::string& key);
+// The estimated speed, acceleration, handling and braking of a car, 0 .. 1 (-1: the disc's data does not give it); `shown_ps`: its
+// power when it is not the stock car's (a garage car's).
+std::array<float, 4> car_performance(const CarCatalog& catalog, const CarCatalog::Car& car, const CarCatalog::Stats& stats, float shown_ps = -1);
 
 } // namespace gt4r

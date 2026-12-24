@@ -1,0 +1,12 @@
+diff --git a/src/app/online_lobby.h b/src/app/online_lobby.h
+--- a/src/app/online_lobby.h
++++ b/src/app/online_lobby.h
+@@ -277,7 +277,7 @@
+     u16 port_ = net::kDefaultPort;
+     float drag_scroll_ = -1; // where a drag began (-1 none)
+ 
+-private:
++    // ---- The pages' own parts, for a side that shows them another way (GT4 SpecII Revisited's menu pages).
+     enum StartRow { kCreate, kJoinCode, kHostIp, kJoinIp, kName, kServer };
+     enum class Edit { Address, Name, Code, Server };
+     enum class After { Nothing, JoinCode, JoinAddress };

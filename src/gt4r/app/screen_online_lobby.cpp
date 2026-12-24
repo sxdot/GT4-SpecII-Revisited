@@ -10,6 +10,8 @@
 #include "gt4r/app/car_icon.h"
 #include "gt4r/app/car_picker.h"
 #include "gt4r/app/car_preview3d.h"
+#include "gt4r/app/lobby_car_picker.h"
+#include "gt4r/app/lobby_face.h"
 #include "gt4r/app/online.h"
 #include "gt4r/app/race_common.h"
 #include "gt4r/app/track_preview.h"
@@ -99,6 +101,7 @@ public:
     }
 
     ~OnlineLobbyScreen() override {
+        end_search();
         close_chat();
         if (directory_published_) net::relay_directory().withdraw();
         net::relay_directory().stop_browsing();
@@ -107,7 +110,7 @@ public:
         l.end();
     }
 
-    void update(App& app, double) override {
+    void update(App& app, double dt) override {
         if (!available_) {
             if (app.menu().pressed(PadButton::Triangle) || app.menu().pressed(PadButton::Circle) || app.menu().pressed(PadButton::Cross))
                 app.pop();
@@ -115,6 +118,7 @@ public:
         }
         if (playlist_) playlist_to(*playlist_, rt_.game().bgm_playlist); // (the last race's songs: the next one goes on from them)
         search_.poll();
+        if (face_wanted(app)) return face_update(app, dt);
         if (name_typing_) {
             edit_lobby_name(app);
             gt3r::MenuInput none;
@@ -129,7 +133,8 @@ public:
             lobby_update(none);
         } else lobby_update(app.menu());
     }
-    void render(App&, Ui& ui) override {
+    void render(App& app, Ui& ui) override {
+        if (face_) return face_render(app, ui);
         lobby_render(ui);
         if (page() == kPageLobby) draw_chat(ui);
         if (chat_keys_.is_open()) chat_keys_.draw(ui, chat_input_);
@@ -146,9 +151,12 @@ public:
             if (r != gt3r::TextKeyboard::Result::None) name_typed_ = r;
             return;
         }
-        if (chat_event(e)) return;
+        if (face_ ? face_event(app, e) : chat_event(e)) return;
         lobby_event(app.menu(), e);
     }
+    // The menu pages are the game's own pictures: they take the picture's shape, as its menus do.
+    bool follows_aspect() const override { return face_ != nullptr; }
+    bool holds_dynamic_resolution() const override { return face_ != nullptr; }
     bool presence(App&, net::PresenceText& t) override {
         const rv::Session& s = net::lobby().session();
         t.details = "Online battle";
@@ -157,7 +165,7 @@ public:
             t.party_size = int(s.players().size()), t.party_max = s.is_host() ? player_limit_ : net::lobby().host_member().player_limit;
         return true;
     }
-    gt3r::TouchLayout touch_layout() const override { return keyboard_open() || chat_open_ ? gt3r::TouchLayout::None : gt3r::TouchLayout::Menu; }
+    gt3r::TouchLayout touch_layout() const override { return keyboard_open() || chat_open_ || (face_ && face_typing()) ? gt3r::TouchLayout::None : gt3r::TouchLayout::Menu; }
     // Joining from Discord (app/presence.h).
     std::optional<std::string> take_discord_join() override {
         if (!directory_join_.empty()) {
@@ -273,7 +281,10 @@ private:
     void save_config() override { app_.save_config(); }
     SDL_Window* window() const override { return SDL_GetRenderWindow(app_.renderer()); }
     bool game_keyboard() const override { return !Ui::prompts_keyboard() || app_.touch_ui(); }
-    void leave_screen() override { app_.pop(); }
+    void leave_screen() override {
+        if (face_) face_exit_ = true; // (popped once its pages have faded out)
+        else app_.pop();
+    }
     std::string start_hint() const override { return "Race other copies over the local network or the internet"; }
     u16 default_port() const override { return net::kLanPort; }
     std::string default_server() const override { return online_server(app_.config()); }
@@ -1082,6 +1093,20 @@ private:
         return out;
     }
 
+    // Into a listed lobby: through its own relay server, as a join link (open_launch_session, on the start page).
+    void join_internet(const net::DirectoryLobby& lobby) {
+        gt3r::LaunchSession session;
+        session.kind = gt3r::LaunchSession::Kind::Join;
+        session.code = lobby.code, session.server = lobby.relay;
+        gt3r::request_launch_session(std::move(session));
+        open_page(kPageStart);
+    }
+    void more_internet() { // the list's next page
+        internet_offset_ = u16(internet_offset_ + net::RelayDirectory::kPageSize), internet_sel_ = 0;
+        const std::string disc = app_.disc() ? net::online_disc(app_.disc()->info()).value_or(rv::OnlineDisc{}).id : std::string();
+        net::relay_directory().browse(online_server(app_.config()), disc, internet_offset_);
+    }
+
     void update_internet_lobbies(MenuInput& m) {
         const std::vector<net::DirectoryLobby> lobbies = internet_lobbies();
         const bool more = internet_offset_ + net::RelayDirectory::kPageSize < net::relay_directory().total();
@@ -1098,12 +1123,7 @@ private:
             }
             if (!cross) return true;
             if (row >= 0 && row < int(lobbies.size())) {
-                gt3r::LaunchSession session;
-                session.kind = gt3r::LaunchSession::Kind::Join;
-                session.code = lobbies[size_t(row)].code;
-                session.server = lobbies[size_t(row)].relay;
-                gt3r::request_launch_session(std::move(session));
-                open_page(kPageStart);
+                join_internet(lobbies[size_t(row)]);
                 return false;
             }
             if (row == refresh_row) {
@@ -1111,10 +1131,7 @@ private:
                 internet_sel_ = 0;
                 refresh_directory();
             } else if (more && row == more_row) {
-                internet_offset_ = u16(internet_offset_ + net::RelayDirectory::kPageSize);
-                const std::string disc = app_.disc() ? net::online_disc(app_.disc()->info()).value_or(rv::OnlineDisc{}).id : std::string();
-                net::relay_directory().browse(online_server(app_.config()), disc, internet_offset_);
-                internet_sel_ = 0;
+                more_internet();
             }
             return true;
         }, rows, &back);
@@ -1123,21 +1140,13 @@ private:
         if (back || m.pressed(PadButton::Triangle) || m.pressed(PadButton::Circle)) return open_page(kPageStart);
         if (m.pressed(PadButton::Cross)) {
             if (internet_sel_ < int(lobbies.size())) {
-                gt3r::LaunchSession session;
-                session.kind = gt3r::LaunchSession::Kind::Join;
-                session.code = lobbies[size_t(internet_sel_)].code;
-                session.server = lobbies[size_t(internet_sel_)].relay;
-                gt3r::request_launch_session(std::move(session));
-                open_page(kPageStart);
+                join_internet(lobbies[size_t(internet_sel_)]);
             } else if (internet_sel_ == refresh_row) {
                 internet_offset_ = 0;
                 internet_sel_ = 0;
                 refresh_directory();
             } else if (more && internet_sel_ == more_row) {
-                internet_offset_ = u16(internet_offset_ + net::RelayDirectory::kPageSize);
-                const std::string disc = app_.disc() ? net::online_disc(app_.disc()->info()).value_or(rv::OnlineDisc{}).id : std::string();
-                net::relay_directory().browse(online_server(app_.config()), disc, internet_offset_);
-                internet_sel_ = 0;
+                more_internet();
             } else {
                 open_page(kPageStart);
             }
@@ -1254,7 +1263,7 @@ private:
             l.poll();
             return !l.closed() && l.active() && l.session().in_lobby();
         };
-        app_.push(make_car_picker(app_, cars_, options, [this, i](const PickedCar& picked) {
+        show_picker(std::move(options), [this, i](const PickedCar& picked) {
             net::CarChoice& choice = cpu_choices_[size_t(i)];
             choice = net::CarChoice{};
             choice.label = picked.label;
@@ -1262,7 +1271,12 @@ private:
             if (net::lobby().digest_car) choice.digest = net::lobby().digest_car(choice);
             settings_changed();
             remember();
-        }));
+        });
+    }
+    // The car picker: the menu pages' while they are up, else the app's own page.
+    void show_picker(CarPickerOptions options, std::function<void(const PickedCar&)> chosen) {
+        if (face_) picker_ = std::make_unique<LobbyCarPicker>(app_, cars_, std::move(options), std::move(chosen)), picker_page_ = page();
+        else app_.push(make_car_picker(app_, cars_, std::move(options), std::move(chosen)));
     }
 
     int cpu_limit() const {
@@ -1686,6 +1700,28 @@ private:
         if (figures_.size() > 64) figures_.clear();
         return figures_[key] = {power, weight};
     }
+    // A card's lines: the car, its figures as raced (a garage car's tuned; the catalog's when they cannot be worked out), its
+    // color and settings.
+    struct CardTexts {
+        std::string car, stats, detail;
+    };
+    CardTexts card_texts(const net::CarChoice& c) {
+        CardTexts t;
+        t.car = (c.garage ? "Garage: " : "") + (cars_ ? cars_->name(c.label) : c.label);
+        const auto [power, weight] = figures_of(c);
+        if (power > 0) t.stats = std::to_string(int(std::lround(power * 0.98619f))) + " HP";
+        if (cars_) {
+            const int tuned = net::lobby().top_speed_of ? net::lobby().top_speed_of(c) : 0;
+            const float kmh = tuned > 0 ? float(tuned) : cars_->stats(c.label).top_speed_kmh;
+            if (kmh > 0) t.stats += (t.stats.empty() ? "" : "  ") + std::to_string(int(std::lround(kmh))) + " km/h est.";
+        }
+        if (weight > 0) t.stats += (t.stats.empty() ? "" : "  ") + std::to_string(weight) + " kg";
+        if (const std::vector<CarCatalog::Paint>* paints = paints_of(c.label); paints && c.paint < paints->size()) t.detail = (*paints)[c.paint].name;
+        t.detail += (t.detail.empty() ? "" : "  ") + std::string(c.automatic ? "AT" : "MT");
+        if (c.asm_on) t.detail += "  ASM";
+        if (c.tcs_on) t.detail += "  TCS";
+        return t;
+    }
     bool view_back(MenuInput& m) {
         bool back = false;
         int sel = 0;
@@ -1741,28 +1777,10 @@ private:
                 const float pic_h = 64, pic_w = pic_h * 5.0f / 3.0f;
                 (void)grid_icons_[size_t(slot)].draw_scaled(app_, e.choice->label, x + (card_w - pic_w) / 2, y + 24, pic_h);
             }
-            const std::string car_name = cars_ ? cars_->name(e.choice->label) : e.choice->label;
-            ui.text(x + 8, y + 98, Ui::clip((e.choice->garage ? "Garage: " : "") + car_name, card_w - 16),
-                    e.blocked ? colors::kBad : colors::kAccent);
-            const auto [power, weight] = figures_of(*e.choice);
-            std::string stats;
-            if (power > 0) stats = std::to_string(int(std::lround(power * 0.98619f))) + " HP";
-            if (cars_) {
-                // (as raced, a garage car's tuned; the catalog's when it cannot be worked out)
-                const int tuned = net::lobby().top_speed_of ? net::lobby().top_speed_of(*e.choice) : 0;
-                const float kmh = tuned > 0 ? float(tuned) : cars_->stats(e.choice->label).top_speed_kmh;
-                if (kmh > 0) stats += (stats.empty() ? "" : "  ") + std::to_string(int(std::lround(kmh))) + " km/h est.";
-            }
-            if (weight > 0) stats += (stats.empty() ? "" : "  ") + std::to_string(weight) + " kg";
-            ui.text(x + 8, y + 112, Ui::clip(stats, card_w - 16), colors::kText);
-            std::string detail;
-            if (const std::vector<CarCatalog::Paint>* paints = paints_of(e.choice->label);
-                paints && e.choice->paint < paints->size() && !(*paints)[e.choice->paint].name.empty())
-                detail = (*paints)[e.choice->paint].name;
-            detail += (detail.empty() ? "" : "  ") + std::string(e.choice->automatic ? "AT" : "MT");
-            if (e.choice->asm_on) detail += "  ASM";
-            if (e.choice->tcs_on) detail += "  TCS";
-            ui.text(x + 8, y + 125, Ui::clip(detail, card_w - 16), colors::kDim);
+            const CardTexts texts = card_texts(*e.choice);
+            ui.text(x + 8, y + 98, Ui::clip(texts.car, card_w - 16), e.blocked ? colors::kBad : colors::kAccent);
+            ui.text(x + 8, y + 112, Ui::clip(texts.stats, card_w - 16), colors::kText);
+            ui.text(x + 8, y + 125, Ui::clip(texts.detail, card_w - 16), colors::kDim);
         }
         gt3r::footer_actions(ui, pages > 1 ? "{Up/Down}: page   {Left/Right}: view track" : "{Left/Right}: view track",
                              {{"{Triangle}: back to lobby", 0}}, hits_, kHitFooter, pointer_);
@@ -1960,7 +1978,7 @@ private:
             announce();
             remember();
         };
-        app_.push(make_car_picker(app_, cars_, o, [this](const PickedCar& c) {
+        show_picker(std::move(o), [this](const PickedCar& c) {
             take_garage(kDiscCar);
             const bool same = choice_.label == c.label;
             choice_.label = c.label, choice_.paint = u8(std::clamp(c.paint, 0, 127));
@@ -1972,7 +1990,7 @@ private:
             disc_label_ = choice_.label, disc_paint_ = choice_.paint, disc_tire_ = choice_.tire;
             announce();
             remember();
-        }));
+        });
     }
     net::CarChoice with_digest() const {
         net::CarChoice c = choice_;
@@ -2031,6 +2049,7 @@ private:
     // ---- The race.
 
     void race(net::OnlineRace online) {
+        face_close_lists();
         RaceStart start;
         start.course = online.course;
         const net::RaceCar& mine = online.cars[size_t(online.ours)];
@@ -2126,6 +2145,862 @@ private:
         return out;
     }
 
+    // ---- The menu pages (lobby_face.h, docs/specs/lobby-pages.md): the same lobby shown and steered by the game's menu script.
+    // face_view gives them the page the lobby is at, face_act does what the player asked by the lobby's own actions; the pages
+    // above are what is shown without them.
+
+    // Lists of the menu pages alone: the first page's local network, the room's race rules and car settings.
+    enum class FaceList { None, Local, Rules, CarSettings };
+    enum FaceHome { kHCreate, kHInternet, kHCode, kHLocal, kHAddress, kHName, kHServer, kHLeave };
+    enum FaceCommand { kCCourse, kCLaps, kCRules, kCCar, kCColor, kCCarSettings };
+    enum FaceRule { kFName, kFListed, kFGhost, kFWear, kFBoost, kFLimit, kFCpu, kFLineup, kFCarRules, kFTires };
+    enum FaceCarRow { kFCTires, kFCGearbox, kFCAsm, kFCTcs };
+    static constexpr int kFaceCpu = 1000;
+    static constexpr int kGhostMs[] = {0, 80, 100, 150, 200, 300}; // (the engine's steps)
+    struct Question {
+        std::string title, text, line1, line2, yes, no;
+        std::function<void()> act;
+    };
+
+    bool face_wanted(App& app) {
+        if (face_ || face_tried_) return face_ != nullptr;
+        face_tried_ = true;
+        if (!LobbyFace::wanted(app)) return false;
+        face_ = std::make_unique<LobbyFace>(
+            app, face_view(), [this](const std::string& list, int index, const std::string& verb, int arg) { face_act(list, index, verb, arg); },
+            [this](const std::string& name, const SDL_FRect& at) { face_picture(name, at); });
+        if (!face_->error().empty()) face_.reset();
+        return face_ != nullptr;
+    }
+    bool face_typing() const { return editing_ || name_typing_ || chat_open_ || search_text_.typing; }
+    void face_close_lists() {
+        end_search();
+        picker_.reset(), face_ask_.reset(), face_list_ = FaceList::None;
+        close_chat();
+    }
+
+    void face_update(App& app, double dt) {
+        if (face_exit_) {
+            face_->update(app, dt, face_view(), false);
+            if (face_->finished() || !face_->error().empty()) app.pop();
+            return;
+        }
+        // A text being typed has the pad, the keys and the pointer.
+        if (name_typing_) edit_lobby_name(app);
+        else if (search_text_.typing) edit_search(app);
+        else face_chat(app);
+        gt3r::MenuInput none;
+        if (!editing_) pointer_.clear(); // (the script has it: nothing of the lobby's own pages is on screen)
+        lobby_update(editing_ ? app.menu() : none);
+        if (in_race_) return;
+        if (!editing_) pointer_.clear();
+        if (!status_.empty() && std::chrono::steady_clock::now() - status_at_ > std::chrono::seconds(5)) status_.clear();
+        // What the session's state closes: the pickers and lists of a room left, the first page's of a room entered.
+        if (picker_ && (picker_->done() || page() != picker_page_ || !net::lobby().session().in_lobby())) end_search(), picker_.reset();
+        if (page() == kPageStart ? face_list_ != FaceList::Local : face_list_ == FaceList::Local) face_list_ = FaceList::None;
+        if (page() == kPageStart && face_ask_) face_ask_.reset();
+        if (picker_ && picker_->take_search()) begin_search();
+
+        const bool typing = face_typing();
+        if (face_typed_ && !typing) app.menu().suppress(); // (the keys typed are no menu input)
+        const bool keys = !typing && !std::exchange(face_typed_, typing);
+        face_->update(app, dt, face_view(), keys);
+        if (!face_->error().empty()) face_close_lists(), face_.reset(); // the lobby's own pages go on
+    }
+    void face_render(App& app, Ui& ui) {
+        face_->render(app, ui);
+        if (keyboard_.is_open()) keyboard_.draw(ui, edit_target());
+        if (chat_keys_.is_open()) chat_keys_.draw(ui, chat_input_);
+        if (name_keys_.is_open()) name_keys_.draw(ui, lobby_name_);
+        if (search_text_.keys.is_open() && picker_) search_text_.keys.draw(ui, picker_->query());
+    }
+    // True when a text took the event (the lobby name's is on_event's, the first page's texts lobby_event's).
+    bool face_event(App& app, const SDL_Event& e) {
+        if (search_text_.typing && picker_) {
+            if (e.type == SDL_EVENT_TEXT_INPUT) search_text_.keys.close();
+            if (search_text_.keys.is_open()) return true;
+            const std::string before = picker_->query();
+            const gt3r::TextKeyboard::Result r = gt3r::text_field_event(e, picker_->query(), false);
+            if (picker_->query() != before) picker_->searched(); // (the results follow the typing)
+            if (r != gt3r::TextKeyboard::Result::None) search_text_.typed = r;
+            return true;
+        }
+        if (chat_open_) {
+            if (e.type == SDL_EVENT_TEXT_INPUT) chat_keys_.close(); // a real keyboard types instead
+            if (chat_keys_.is_open()) return true;
+            const gt3r::TextKeyboard::Result r = gt3r::text_field_event(e, chat_input_, false);
+            if (r == gt3r::TextKeyboard::Result::Done && !net::clean_chat_text(chat_input_).empty()) send_chat_text(chat_input_), chat_input_.clear();
+            else if (r != gt3r::TextKeyboard::Result::None) close_chat();
+            return true;
+        }
+        if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_T && !e.key.repeat && !editing_ && face_room()) return chat_open_request_ = true;
+        (void)app;
+        return false;
+    }
+    bool face_room() const { return page() == kPageLobby && !picker_ && face_list_ == FaceList::None && !face_ask_ && !discord_; }
+    void face_chat(App& app) {
+        if (!chat_open_) {
+            if (std::exchange(chat_open_request_, false) && face_room()) {
+                open_chat();
+                if (game_keyboard()) chat_keys_.open("Chat", "Send", false);
+                app.menu().suppress();
+            }
+            return;
+        }
+        if (page() != kPageLobby) return close_chat();
+        if (chat_keys_.is_open()) {
+            const gt3r::TextKeyboard::Result r = chat_keys_.update(app.menu(), app_.pointer(), chat_input_);
+            if (r == gt3r::TextKeyboard::Result::Done) send_chat_text(chat_input_), chat_input_.clear();
+            if (r != gt3r::TextKeyboard::Result::None) close_chat();
+            return;
+        }
+        bool away = false; // a click finishes, as elsewhere
+        for (const gt3r::PointerInput::Action& a : app_.pointer()) away = away || a.kind == gt3r::PointerInput::Action::Kind::Click;
+        if (away || app.menu().pressed(PadButton::Triangle)) close_chat();
+    }
+
+    // The picker's search.
+    void begin_search() {
+        search_text_.typing = true, search_text_.started = false, search_text_.typed = gt3r::TextKeyboard::Result::None;
+        if (game_keyboard()) search_text_.keys.open("Find a car", "OK", false);
+    }
+    void end_search() {
+        if (!search_text_.typing) return;
+        search_text_.typing = false;
+        search_text_.keys.close();
+        if (search_text_.window) gt3r::stop_text_input(search_text_.window), search_text_.window = nullptr;
+    }
+    void edit_search(App& app) {
+        if (!picker_) return end_search();
+        if (!search_text_.started) {
+            search_text_.started = true, search_text_.window = SDL_GetRenderWindow(app.renderer());
+            gt3r::start_text_input(search_text_.window, game_keyboard());
+            return; // (the press that opened it is not its first key)
+        }
+        gt3r::TextKeyboard::Result r = std::exchange(search_text_.typed, gt3r::TextKeyboard::Result::None);
+        if (search_text_.keys.is_open()) {
+            const std::string before = picker_->query();
+            if (const gt3r::TextKeyboard::Result pressed = search_text_.keys.update(app.menu(), app_.pointer(), picker_->query()); pressed != gt3r::TextKeyboard::Result::None) r = pressed;
+            if (picker_->query() != before) picker_->searched();
+        } else
+            for (const gt3r::PointerInput::Action& a : app_.pointer())
+                if (a.kind == gt3r::PointerInput::Action::Kind::Click) r = gt3r::TextKeyboard::Result::Done;
+        if (r != gt3r::TextKeyboard::Result::None) end_search();
+    }
+
+    // ---- What the pages show.
+
+    static menu::LobbyRow face_row(std::string label, std::string value = "", std::string note = "") {
+        menu::LobbyRow r;
+        r.label = std::move(label), r.value = std::move(value), r.note = std::move(note);
+        return r;
+    }
+    // A row with a value among `names`: Left / Right step it, Cross offers them.
+    static menu::LobbyRow face_choice(std::string label, std::vector<std::string> names, int now, std::string note, bool enabled) {
+        menu::LobbyRow r = face_row(std::move(label), now >= 0 && size_t(now) < names.size() ? names[size_t(now)] : "", std::move(note));
+        r.enabled = r.arrows = enabled, r.choice = now;
+        if (enabled) r.choices = std::move(names);
+        return r;
+    }
+    static menu::LobbyRow face_opens(std::string label, std::string value, std::string note) {
+        menu::LobbyRow r = face_row(std::move(label), std::move(value), std::move(note));
+        r.opens = true;
+        return r;
+    }
+    static int face_rgb(const std::array<u8, 3>& c) { return int(c[0]) | int(c[1]) << 8 | int(c[2]) << 16; }
+    static std::vector<std::string> on_off() { return {"Off", "On"}; }
+
+    menu::LobbyView face_view() {
+        menu::LobbyView v;
+        auto& t = v.text;
+        if (face_exit_) {
+            t["page"] = "exit";
+            return v;
+        }
+        // Over the page: a message, a question, the text being typed (the on-screen keyboard shows its own).
+        t["message"] = status_, v.number["message_bad"] = status_bad_;
+        if (discord_) {
+            const bool leaves = net::lobby().session().active(), other = discord_->link && other_server(discord_->server);
+            t["ask_title"] = discord_->link ? "Join link" : "Discord";
+            t["ask"] = "Join session " + rv::format_code(discord_->code) + "?";
+            t["ask_line1"] = other ? "Another relay server, not yours: " + discord_->server : leaves ? "You leave the session you're in now." : "";
+            t["ask_line2"] = other && leaves ? "You leave the session you're in now." : "";
+            t["ask_yes"] = "Join", t["ask_no"] = leaves ? "Stay" : "Cancel";
+        } else if (face_ask_) {
+            t["ask_title"] = face_ask_->title, t["ask"] = face_ask_->text, t["ask_line1"] = face_ask_->line1, t["ask_line2"] = face_ask_->line2;
+            t["ask_yes"] = face_ask_->yes, t["ask_no"] = face_ask_->no;
+        }
+        const auto typing = [&](const char* title, const std::string& text) { t["typing"] = title, t["typed"] = text + "_"; };
+        if (editing_ && !keyboard_.is_open())
+            typing(edit_ == Edit::Address ? "Address:  Enter to finish, Esc to cancel" : edit_ == Edit::Name ? "Your name:  Enter to finish, Esc to cancel"
+                   : edit_ == Edit::Code ? "Session code:  Enter to finish, Esc to cancel" : "Relay server:  Enter to finish, Esc to cancel", edit_target());
+        else if (name_typing_ && !name_keys_.is_open()) typing("Lobby name:  Enter to finish, Esc to cancel", lobby_name_);
+        else if (chat_open_ && !chat_keys_.is_open()) typing("Chat:  Enter to send, Esc to close", chat_input_);
+        else if (search_text_.typing && !search_text_.keys.is_open() && picker_) typing("Find a car:  Enter when done", picker_->query());
+
+        if (picker_) return face_picker(v), v;
+        switch (page()) {
+        case kPageStart:
+            if (face_list_ == FaceList::Local) face_local(v);
+            else face_home(v);
+            break;
+        case kPageLobby:
+            if (face_list_ == FaceList::Rules) face_rules(v);
+            else if (face_list_ == FaceList::CarSettings) face_car_settings(v);
+            else face_lobby(v);
+            break;
+        case Page::InternetLobbies: face_internet(v); break;
+        case Page::CarRules: face_limits(v); break;
+        case Page::Tires: face_tires(v); break;
+        case Page::CpuCars: face_cpu(v); break;
+        case Page::Courses: face_courses(v); break;
+        case Page::ViewCars: face_cards(v); break;
+        default: face_track(v); break;
+        }
+        return v;
+    }
+    // A list page of `key`: another key is another list, which opens on row `focus` (or where it was left).
+    void face_list(menu::LobbyView& v, const std::string& key, std::string title, std::string subtitle, bool wide, int focus = -1) {
+        if (key != face_key_) {
+            face_key_ = key, ++face_serial_;
+            const auto left = face_at_.find(key);
+            face_focus_ = face_row_ = focus >= 0 ? focus : left != face_at_.end() ? left->second : 0;
+        }
+        v.text["page"] = "list", v.text["title"] = std::move(title), v.text["subtitle"] = std::move(subtitle);
+        v.number["wide"] = wide, v.number["page_serial"] = face_serial_, v.number["focus"] = face_focus_;
+    }
+
+    void face_home(menu::LobbyView& v) {
+        face_key_.clear(), face_at_.clear();
+        v.text["page"] = "home";
+        const int near = int(start_rows().size());
+        menu::LobbyRows rows{
+            face_row("Create a Session", server_.empty() ? "Needs a relay server" : "Get a code to share", "Open a lobby and share its code. Codes need no port forwarding."),
+            face_row("Internet Lobbies", lobby_browser_value(), "The public lobbies open now."),
+            face_row("Join with a Code", code_.empty() ? "Enter a code" : rv::format_code(rv::normalize_code(code_)), "Enter a session's code to join it.   Square: only edit it."),
+            face_row("Local Network", near == 0 ? "No lobby found" : near == 1 ? "1 lobby found" : std::to_string(near) + " lobbies found", "The lobbies on your network, or a lobby hosted by address."),
+            face_row("Join by Address", address_.empty() ? "Enter an address" : address_, "Enter a host's address to join it.   Square: only edit it."),
+            face_row("Name", name_, "Your name as the others see it."),
+            face_row("Relay", server_.empty() ? "None" : server_, "The relay server. Players connect directly when they can, or through it."),
+            face_row("Exit", "", "Back to the menus.")};
+        v.list("home", std::move(rows));
+    }
+    void face_local(menu::LobbyView& v) {
+        face_list(v, "local", "Local Network", "Lobbies on your network", true);
+        menu::LobbyRows rows;
+        for (const gt3r::LobbyRow& r : start_rows()) rows.push_back(face_row(r.label, r.value, "Join this lobby."));
+        rows.push_back(face_row("Host by address", "UDP port " + std::to_string(port_), "Open a lobby others join by your address (local network, or a forwarded port)."));
+        v.list("rows", std::move(rows));
+    }
+    void face_internet(menu::LobbyView& v) {
+        const std::string& error = net::relay_directory().error();
+        const int total = net::relay_directory().total();
+        face_list(v, "internet" + std::to_string(internet_offset_), "Internet Lobbies", error.empty() ? std::to_string(total) + " public lobbies on " + browsed_relay() : error, true, 0);
+        face_lobbies_ = internet_lobbies();
+        menu::LobbyRows rows;
+        for (const net::DirectoryLobby& l : face_lobbies_) {
+            const std::string players = std::to_string(l.players.size()) + "/" + std::to_string(l.player_limit) + (l.racing ? " racing" : " waiting");
+            std::string who;
+            for (const std::string& p : l.players) who += (who.empty() ? "" : ", ") + p;
+            rows.push_back(face_row(l.name.empty() ? "Public lobby" : l.name, (l.track_name.empty() ? "" : l.track_name + "   ") + players, "Join.   " + who));
+        }
+        if (face_lobbies_.empty()) {
+            rows.push_back(face_row(error.empty() ? "No public lobbies found yet" : "Could not reach the public lobby directory"));
+            rows.back().enabled = false;
+        }
+        rows.push_back(face_row("Refresh the list", "", "Look on " + browsed_relay() + " again."));
+        if (internet_offset_ + net::RelayDirectory::kPageSize < total) rows.push_back(face_row("More lobbies", "", "The list's next page."));
+        v.list("rows", std::move(rows));
+    }
+
+    void face_lobby(menu::LobbyView& v) {
+        face_key_.clear();
+        auto& t = v.text;
+        auto& n = v.number;
+        net::Lobby& l = net::lobby();
+        const rv::Session& ns = l.session();
+        const bool host = ns.is_host();
+        t["page"] = "room", t["title"] = shown_lobby_name();
+        std::string head = host ? "Hosting" : "Joined";
+        if (!ns.via_server() && host) head += " on port " + std::to_string(ns.port());
+        if (!host && ns.rtt_ms() > 0) head += "   ping " + std::to_string(int(ns.rtt_ms())) + " ms";
+        const int cpu = roster_extra_count();
+        head += "   " + std::to_string(ns.players().size()) + " of " + std::to_string(host ? player_limit_ : l.host_member().player_limit) + " players" + roster_extra_title();
+        t["subtitle"] = head;
+        if (ns.via_server()) {
+            const std::string code = rv::format_code(host ? ns.code() : rv::normalize_code(code_));
+            t["code_label"] = "SESSION CODE", t["code"] = code.empty() ? "Getting a code..." : code;
+        }
+
+        menu::LobbyRows players;
+        face_players_.clear();
+        const u16 ghosts = shown_ghost_ms();
+        for (const rv::Player& p : ns.players()) {
+            const bool me = int(p.id) == ns.my_id(), ready = p.id == 0 || player_ready(p);
+            const gt3r::RosterCar car = roster_car(p);
+            menu::LobbyRow r = face_row(p.name, car.text, "See everyone's car.");
+            r.mark = me, r.state = ready ? 1 : 0, r.detail = p.id == 0 ? "HOST" : ready ? "Ready" : "Waiting", r.color = car.rgb ? int(*car.rgb & 0xFFFFFF) : -1;
+            const std::string warned = host ? warnings_of(ns, p.id) : "";
+            r.warn = car.blocked || !warned.empty();
+            if (car.blocked)
+                if (const int i = index_of(p.id); i >= 0) r.note = "Its car cannot race here: " + l.car_problem(i);
+            if (!warned.empty()) r.note = warned;
+            if (!me)
+                if (const rv::Link link = ns.link(p.id); link.known) {
+                    r.extra = std::string(link.direct ? "P2P " : link.relay ? "Relay " : "Host ") + std::to_string(int(link.rtt_ms + 0.5));
+                    if (ghosts && link.rtt_ms > ghosts && !r.warn) r.note = "A ghost car in the race: its ping is above the host's limit.";
+                }
+            if (host && p.id != 0) r.choices = {"View cars", "Remove " + p.name};
+            players.push_back(std::move(r));
+            face_players_.push_back(p.id);
+        }
+        int i = 0;
+        for (const gt3r::RosterExtra& c : roster_extras(0, cpu)) {
+            menu::LobbyRow r = face_row(c.name, c.car.empty() ? "Loading..." : c.car, host ? "A CPU car: see the cars, or choose its car." : "A CPU car.");
+            r.detail = c.status, r.state = 2, r.color = c.rgb ? int(*c.rgb & 0xFFFFFF) : -1, r.warn = c.blocked;
+            if (host) r.choices = {"View cars", "Choose its car"};
+            players.push_back(std::move(r));
+            face_players_.push_back(kFaceCpu + i++);
+        }
+        v.list("players", std::move(players));
+
+        // The bar's commands.
+        const std::string problem = ns.joined() ? ready_problem() : "", not_here = ns.joined() ? remote_problem() : "";
+        menu::LobbyRows commands;
+        commands.push_back(face_row("Course", course_name(host ? course_label() : shown_course()), host ? "Choose the course." : "See the host's course and the race's terms."));
+        {
+            menu::LobbyRow r = face_row("Laps", std::to_string(host ? laps_ : shown_laps()), host ? "How long the race is." : "The host chooses the laps.");
+            r.enabled = host, r.choice = laps_ - 1;
+            if (host)
+                for (int k = 1; k <= 99; ++k) r.choices.push_back(std::to_string(k) + (k == 1 ? " lap" : " laps"));
+            commands.push_back(std::move(r));
+        }
+        commands.push_back(face_row("Race Rules", limits_text(host ? limits_ : l.host_member().limits), host ? "The lobby, the race's rules and which cars may race." : "The host's rules."));
+        {
+            menu::LobbyRow r = face_row("Car", "", ready_ ? "Say you are not ready to change your car." : !problem.empty() ? "Your car: " + problem : "Choose your car:  " + car_text());
+            r.enabled = !ready_, r.warn = !problem.empty();
+            commands.push_back(std::move(r));
+        }
+        {
+            const std::vector<CarCatalog::Paint>* paints = paints_of(choice_.label);
+            const std::string name = paints && choice_.paint < paints->size() ? (*paints)[choice_.paint].name : std::string();
+            menu::LobbyRow r = face_row("Color", name.empty() ? "Color " + std::to_string(choice_.paint + 1) : name,
+                                        choice_.garage ? "A garage car keeps its color." : ready_ ? "Say you are not ready to change the color." : "Choose your car's color.");
+            r.enabled = !ready_ && !choice_.garage && paints && !paints->empty(), r.choice = choice_.paint;
+            if (r.enabled)
+                for (const CarCatalog::Paint& p : *paints) r.choices.push_back(p.name);
+            commands.push_back(std::move(r));
+        }
+        {
+            const std::array<int, 2> tires = our_tires();
+            menu::LobbyRow r = face_row("Car Settings", (tires[0] >= 0 ? tire_name(tires[0]) + ", " : "") + (choice_.automatic ? "AT" : "MT"), "Your tires, transmission and driving aids.");
+            r.warn = !tires_allowed(tires, l.host_member().limits.tires);
+            if (r.warn) r.note = "The host does not allow your car's tires.";
+            commands.push_back(std::move(r));
+        }
+        v.list("commands", std::move(commands));
+
+        menu::LobbyRows chat;
+        const auto& history = l.chat_history();
+        for (size_t k = history.size() > 60 ? history.size() - 60 : 0; k < history.size(); ++k) chat.push_back(face_row(history[k].sender, history[k].text));
+        v.list("chat", std::move(chat));
+        menu::LobbyRow quick = face_row("Quick Text");
+        quick.choices.assign(std::begin(kQuickMessages), std::end(kQuickMessages));
+        v.list("quick", {std::move(quick)});
+
+        const std::string wait = rv::relay_wait_text(ns.relay_wait());
+        n["host"] = host, n["ready"] = my_ready();
+        t["ready_label"] = my_ready() ? "Ready!" : "Ready";
+        t["ready_tip"] = my_ready() ? "Not ready after all." : "Say you are ready to race.   Start does it from anywhere here.";
+        n["start"] = !wait.empty() || (ns.joined() && everyone_ready());
+        t["start_label"] = wait.empty() ? "Start" : "Cancel";
+        t["start_tip"] = !wait.empty() ? wait + ": it starts by itself." : everyone_ready() ? "Everyone is ready: start the race." : "Waiting for players.";
+        t["note"] = !ns.joined() ? "Connecting..." : !not_here.empty() ? not_here : !problem.empty() ? "Your car: " + problem
+                    : !wait.empty() ? wait : host ? (everyone_ready() ? "Everyone is ready" : "Waiting for players") : my_ready() ? "Waiting for the host to start" : "";
+    }
+
+    void face_rules(menu::LobbyView& v) {
+        net::Lobby& l = net::lobby();
+        const bool host = l.host();
+        const net::RaceRules& rules = host ? rules_ : l.host_member().rules;
+        const char* const theirs = "The host sets it.";
+        const auto note = [&](const char* text) { return std::string(host ? text : theirs); };
+        face_list(v, "rules", "Race Rules", host ? "Your lobby and its race" : "The host sets them", true);
+        menu::LobbyRows rows;
+        rows.push_back(face_row("Lobby name", shown_lobby_name(), note("Rename your lobby.")));
+        rows.back().enabled = host;
+        rows.push_back(face_choice("Lobby list", {"Public", "Private"}, host ? int(lobby_private_) : -1, note("Private: hidden from the lobby lists, joined with the code only."), host));
+        if (!host) rows.back().value = "Set by the host";
+        std::vector<std::string> ghosts;
+        int ghost = -1;
+        for (int ms : kGhostMs) {
+            if (ms == shown_ghost_ms()) ghost = int(ghosts.size());
+            ghosts.push_back(ms ? "Above " + std::to_string(ms) + " ms ping" : "Never");
+        }
+        rows.push_back(face_choice("Ghost cars", std::move(ghosts), ghost, note("Players with a slow connection race as ghosts: nobody hits them."), host));
+        if (ghost < 0) rows.back().value = "Above " + std::to_string(shown_ghost_ms()) + " ms ping";
+        rows.push_back(face_choice("Tire wear", on_off(), rules.tire_wear, note("Tires wear as in Gran Turismo mode."), host));
+        rows.push_back(face_choice("Boost", {"None", "Weak", "Strong"}, std::clamp(rules.boost, 0, 2), note("Help for the cars behind."), host));
+        std::vector<std::string> limits;
+        for (int k = 2; k <= net::kMaxLobbyPlayers; ++k) limits.push_back(std::to_string(k) + " players");
+        rows.push_back(face_choice("Player limit", std::move(limits), (host ? player_limit_ : l.host_member().player_limit) - 2, note("The most players, you included."), host));
+        const int cpu = host ? cpu_count_ : roster_extra_count();
+        std::vector<std::string> counts;
+        for (int k = 0; k <= std::max(cpu, host ? cpu_limit() : cpu); ++k) counts.push_back(k ? std::to_string(k) : "None");
+        rows.push_back(face_choice("CPU cars", std::move(counts), cpu, note("Cars the host's machine drives, up to 32 cars in all."), host));
+        rows.push_back(face_opens("CPU lineup", cpu ? std::to_string(cpu) + (cpu == 1 ? " car" : " cars") : "None", host ? "Choose each CPU car." : "See the CPU cars."));
+        rows.push_back(face_opens("Car rules", limits_text(host ? limits_ : l.host_member().limits), "Which cars may race."));
+        rows.push_back(face_opens("Allowed tires", tire_rule_text(host ? limits_.tires : l.host_member().limits.tires), "Which tires cars may race on."));
+        v.list("rows", std::move(rows));
+    }
+    void face_car_settings(menu::LobbyView& v) {
+        const u16 mask = net::lobby().host_member().limits.tires;
+        face_list(v, "car", "Car Settings", car_text(), true);
+        menu::LobbyRows rows;
+        const std::array<int, 2> t = our_tires();
+        const std::vector<int> ok = allowed_tire_choices(mask);
+        std::vector<std::string> names;
+        for (int k : ok) names.push_back(tire_name(k));
+        const bool open = !ready_ && !choice_.garage && !ok.empty(), allowed = tires_allowed(t, mask);
+        rows.push_back(face_choice("Tires", std::move(names), int(std::find(ok.begin(), ok.end(), t[0]) - ok.begin()),
+                                   choice_.garage ? "A garage car races on the tires it has." : !allowed ? "The host does not allow these tires."
+                                   : ready_       ? "Say you are not ready to change your tires." : "The tires the host allows for your car.", open));
+        rows.back().value = t[0] >= 0 ? tire_name(t[0]) + (t[1] >= 0 && t[1] != t[0] ? " / " + tire_name(t[1]) + " (rear)" : "") : "-";
+        rows.back().warn = !allowed;
+        rows.push_back(face_choice("Transmission", {"Automatic", "Manual"}, !choice_.automatic, "Who shifts the gears.", true));
+        rows.push_back(face_choice("Stability (ASM)", on_off(), choice_.asm_on, "Active stability management.", true));
+        rows.push_back(face_choice("Traction (TCS)", on_off(), choice_.tcs_on, "Traction control.", true));
+        v.list("rows", std::move(rows));
+    }
+    void face_limits(menu::LobbyView& v) {
+        const bool host = net::lobby().host();
+        const net::LobbyLimits& r = host ? limits_ : net::lobby().host_member().limits;
+        face_list(v, "limits", "Car Rules", host ? "Every car must meet them before its player can be ready" : "The host sets them", true);
+        std::vector<std::string> powers{"No limit"}, tires{"Their own"};
+        for (int ps = 25; ps <= 1500; ps += 25) powers.push_back("Up to " + power_text(ps));
+        for (int k = 0; k < net::kTireKinds; ++k) tires.push_back(tire_name(k));
+        menu::LobbyRows rows;
+        rows.push_back(face_choice("Power limit", std::move(powers), (r.max_power + 12) / 25, "The car's power as it races, its parts and settings counted.", host));
+        if (r.max_power) rows.back().value = "Up to " + power_text(r.max_power);
+        rows.push_back(face_choice("Garage cars", {"Not allowed", "Allowed"}, r.garage_cars, "Gran Turismo mode's cars from a saved game, with their parts and settings.", host));
+        rows.push_back(face_choice("Nitrous", {"Allowed", "Off for every car"}, r.no_nitrous, "Garage cars' nitrous kits: off makes them race without it.", host));
+        rows.push_back(face_choice("Cars", {"Each player's favorites", "Every car"}, r.any_car, "Each player's favorites alone, or every car of the disc.", host));
+        rows.push_back(face_choice("CPU tires", std::move(tires), r.cpu_tire + 1, "The tires the CPU cars race on (a car that cannot have them keeps its own).", host));
+        const std::string why = ready_problem();
+        rows.push_back(face_row("Your car", why.empty() ? "Allowed" : why, car_text()));
+        rows.back().warn = !why.empty();
+        v.list("rows", std::move(rows));
+    }
+    void face_tires(menu::LobbyView& v) {
+        const bool host = net::lobby().host();
+        const u16 mask = host ? limits_.tires : net::lobby().host_member().limits.tires;
+        face_list(v, "tires", "Allowed Tires", host ? "Which tires cars may race on" : "The host sets them", true);
+        const std::array<int, 2> mine = our_tires();
+        const std::vector<int> ours = tire_choices();
+        menu::LobbyRows rows;
+        for (int k = 0; k < net::kTireKinds; ++k) {
+            rows.push_back(face_choice(tire_name(k), {"Not allowed", "Allowed"}, (mask >> k) & 1, "Both axles' tires must be allowed. Dirt and snow courses use dirt or snow tires.", host));
+            if (k == mine[0] || k == mine[1]) rows.back().detail = "on your car";
+            else if (!choice_.label.empty() && std::find(ours.begin(), ours.end(), k) == ours.end()) rows.back().detail = "not for your car";
+        }
+        rows.push_back(face_row("Allow all tires", "", "Every kind again."));
+        rows.back().enabled = host;
+        v.list("rows", std::move(rows));
+    }
+
+    void face_pane_car(menu::LobbyView& v, const net::CarChoice& c) {
+        const CardTexts texts = card_texts(c);
+        v.number["pane"] = 2;
+        v.text["pane_name"] = texts.car, v.text["pane_line0"] = texts.stats, v.text["pane_line1"] = texts.detail;
+    }
+    std::optional<net::CarChoice> cpu_choice(int i) {
+        net::Lobby& l = net::lobby();
+        if (i < 0) return std::nullopt;
+        if (l.host()) return size_t(i) < cpu_choices_.size() && i < cpu_count_ ? std::optional(cpu_choices_[size_t(i)]) : std::nullopt;
+        if (i >= roster_extra_count()) return std::nullopt;
+        if (const Bytes* data = l.session().car_info(u8(rv::kCpuId + i)))
+            if (const std::optional<net::Member> member = net::decode_member(*data)) return member->choice;
+        return std::nullopt;
+    }
+    void face_cpu(menu::LobbyView& v) {
+        const bool host = net::lobby().host();
+        const int count = host ? cpu_count_ : roster_extra_count();
+        face_list(v, "cpu", "CPU Lineup", host ? "Choose each CPU car" : "The host's CPU cars", false);
+        menu::LobbyRows rows;
+        for (int i = 0; i < count; ++i) {
+            const std::optional<net::CarChoice> c = cpu_choice(i);
+            menu::LobbyRow r = face_row("CPU " + std::to_string(i + 1), !c ? "Loading..." : cars_ ? cars_->name(c->label) : c->label, host ? "Choose its car." : "");
+            r.opens = host;
+            rows.push_back(std::move(r));
+        }
+        if (rows.empty()) rows.push_back(face_row("No CPU cars", "", host ? "Set how many in the race rules." : "")), rows.back().enabled = false;
+        v.list("rows", std::move(rows));
+        if (const std::optional<net::CarChoice> c = cpu_choice(face_row_)) face_pane_car(v, *c);
+    }
+
+    void face_pane_course(menu::LobbyView& v, const std::string& label) {
+        const TrackPreview::Info info = track_.info(app_, label);
+        v.number["pane"] = 1;
+        v.text["pane_name"] = course_name(label);
+        if (info.length_m > 0) {
+            char length[64];
+            std::snprintf(length, sizeof length, "%.3f km  (%.3f miles)", info.length_m / 1000.0f, info.length_m / 1609.344f);
+            v.text["pane_line0"] = length;
+        }
+    }
+    // The course the pages show a picture of.
+    std::string face_course() const {
+        if (page() == Page::Courses)
+            return highlighted_course() >= 0 && face_row_ >= 2 ? courses_[size_t(highlighted_course())].label : course_label();
+        return net::lobby().host() ? course_label() : shown_course();
+    }
+    void face_courses(menu::LobbyView& v) {
+        // The filter, the sort, then the courses of the view (course_view_).
+        face_list(v, "courses", "Course Selection", std::to_string(course_view_.size()) + " of " + std::to_string(courses_.size()) + " courses", false, course_view_.empty() ? 0 : course_pick_ + 2);
+        std::string key = std::to_string(course_filter_) + "/" + std::to_string(course_sort_) + "/" + std::to_string(course_sel_) + "/" + std::to_string(course_view_.size());
+        if (!face_courses_ || key != face_courses_key_) {
+            menu::LobbyRows rows;
+            rows.push_back(face_choice("Show", {std::begin(kCourseFilters), std::end(kCourseFilters)}, course_filter_, "Courses by length, or with a photo.   Square: every course again.", true));
+            rows.push_back(face_choice("Sort", {std::begin(kCourseSorts), std::end(kCourseSorts)}, course_sort_, "The courses' order.   Square: the usual one.", true));
+            for (int i : course_view_) {
+                rows.push_back(face_row(courses_[size_t(i)].name, i == course_sel_ ? "Chosen" : "", "Race here."));
+                rows.back().mark = i == course_sel_;
+            }
+            if (course_view_.empty()) rows.push_back(face_row("No courses match")), rows.back().enabled = false;
+            face_courses_ = std::make_shared<const menu::LobbyRows>(std::move(rows)), face_courses_key_ = std::move(key);
+        }
+        v.lists["rows"] = face_courses_;
+        face_pane_course(v, face_course());
+    }
+    void face_track(menu::LobbyView& v) {
+        net::Lobby& l = net::lobby();
+        const bool host = l.host();
+        const net::RaceRules& rules = host ? rules_ : l.host_member().rules;
+        const net::LobbyLimits& limits = host ? limits_ : l.host_member().limits;
+        face_list(v, "track", "Track and Terms", host ? "Your course" : "The host's course", false, 0);
+        static const char* const kBoostNames[] = {"None", "Weak", "Strong"};
+        menu::LobbyRows rows;
+        rows.push_back(face_row("Course", course_name(face_course()), host ? "Choose another course." : "The host chooses the course."));
+        rows.back().opens = host;
+        const auto add = [&](const char* name, std::string value) { rows.push_back(face_row(name, std::move(value))); };
+        add("Laps", std::to_string(rules.laps));
+        add("Tire wear", rules.tire_wear ? "On" : "Off");
+        add("Boost", kBoostNames[std::clamp(rules.boost, 0, 2)]);
+        add("Power limit", limits.max_power ? "Up to " + power_text(limits.max_power) : "No limit");
+        add("Cars", limits.any_car ? "Every car" : "Favorites only");
+        add("Garage cars", limits.garage_cars ? "Allowed" : "Not allowed");
+        add("Tires", tire_rule_text(limits.tires));
+        if (limits.cpu_tire >= 0) add("CPU tires", tire_name(limits.cpu_tire));
+        add("Players", std::to_string(l.count()) + " / " + std::to_string(host ? player_limit_ : l.host_member().player_limit));
+        if (const int cpu = host ? cpu_count_ : roster_extra_count(); cpu > 0) add("CPU cars", std::to_string(cpu));
+        const std::string why = ready_problem();
+        add("Your car", why.empty() ? car_text() : why);
+        rows.back().warn = !why.empty(), rows.back().note = car_text();
+        v.list("rows", std::move(rows));
+        face_pane_course(v, face_course());
+    }
+    void face_cards(menu::LobbyView& v) {
+        face_key_.clear();
+        const std::vector<ViewEntry> entries = view_entries();
+        const int pages = std::max(1, (int(entries.size()) + 5) / 6);
+        view_top_ = std::clamp(view_top_, 0, pages - 1);
+        v.text["page"] = "view", v.text["title"] = "Entry List";
+        v.text["subtitle"] = std::to_string(entries.size()) + (entries.size() == 1 ? " car" : " cars") + (pages > 1 ? "   page " + std::to_string(view_top_ + 1) + " of " + std::to_string(pages) : "");
+        v.number["pages"] = pages;
+        menu::LobbyRows cards;
+        for (size_t i = size_t(view_top_) * 6; i < entries.size() && cards.size() < 6; ++i) {
+            const ViewEntry& e = entries[i];
+            menu::LobbyRow r = face_row(e.name);
+            r.extra = e.status, r.mark = e.mine, r.warn = e.blocked, r.enabled = e.choice && !e.choice->label.empty();
+            if (r.enabled) {
+                CardTexts texts = card_texts(*e.choice);
+                r.value = std::move(texts.car), r.detail = std::move(texts.stats), r.note = std::move(texts.detail);
+            }
+            cards.push_back(std::move(r));
+        }
+        v.list("cards", std::move(cards));
+    }
+    void face_picker(menu::LobbyView& v) {
+        face_list(v, "picker" + std::to_string(picker_->serial()), picker_->title(), picker_->subtitle(), false, picker_->focus_row());
+        v.lists["rows"] = picker_->rows();
+        const LobbyCarPicker::Car& c = picker_->car();
+        if (c.label.empty()) return;
+        v.number["pane"] = 2, v.number["bars"] = 1;
+        v.text["pane_name"] = c.name;
+        for (size_t i = 0; i < c.facts.size() && i < 4; ++i) v.text["pane_line" + std::to_string(i)] = c.facts[i];
+        for (size_t i = 0; i < c.bars.size(); ++i) v.number["bar" + std::to_string(i)] = c.bars[i] < 0 ? -1 : int(std::lround(c.bars[i] * 100));
+    }
+
+    // The pictures the lobby draws in the script's faces: the course's, the cars'.
+    void face_picture(const std::string& name, const SDL_FRect& at) {
+        const auto car = [&](const std::string& label, int paint) {
+            if (label.empty() || card_preview_.draw(app_, label, paint, at)) return;
+            const float h = std::min(at.h, at.w * 0.6f);
+            (void)card_icon_.draw_scaled(app_, label, at.x + (at.w - h * 5.0f / 3.0f) / 2, at.y + (at.h - h) / 2, h);
+        };
+        if (name == "PanePhoto") {
+            if (!track_.draw_photo(app_, face_course(), at)) (void)track_.draw(app_, face_course(), at);
+        } else if (name == "PaneMap") {
+            if (track_.info(app_, face_course()).photo) (void)track_.draw(app_, face_course(), at);
+        } else if (name == "PaneLogo") {
+            if (const TrackPreview::Info info = track_.info(app_, face_course()); !info.framed) (void)track_.draw_logo(app_, face_course(), at);
+        } else if (name == "RoomCar") car(choice_.label, choice_.paint);
+        else if (name == "PaneCar") {
+            if (picker_) car(picker_->car().label, picker_->car().paint);
+            else if (const std::optional<net::CarChoice> c = cpu_choice(face_row_)) car(c->label, c->paint);
+        } else if (name.size() == 8 && name.starts_with("Card") && name.ends_with("Car")) {
+            // The cards' cars in one picture, with the last card's (the cards behind are drawn by then).
+            const std::vector<ViewEntry> entries = view_entries();
+            const int first = view_top_ * 6, count = std::clamp(int(entries.size()) - first, 0, 6), slot = name[4] - '0';
+            if (slot != count - 1) return;
+            const float k = at.w / 180; // (tools/lobby-layout.py: the cards 202 apart, 172 down, three a row)
+            std::vector<CarPreview3D::Card> cards;
+            for (int i = 0; i < count; ++i) {
+                const std::optional<net::CarChoice>& c = entries[size_t(first + i)].choice;
+                cards.push_back({c ? c->label : "", c ? int(c->paint) : 0, {at.x + float(i % 3 - slot % 3) * 202 * k, at.y + float(i / 3 - slot / 3) * 172 * k, at.w, at.h}, false});
+            }
+            grid_preview_.draw_grid(app_, cards);
+            for (int i = 0; i < count; ++i)
+                if (const CarPreview3D::Card& c = cards[size_t(i)]; !c.modeled && !c.label.empty())
+                    (void)grid_icons_[size_t(i)].draw_scaled(app_, c.label, c.dst.x + (c.dst.w - c.dst.h * 5.0f / 3.0f) / 2, c.dst.y, c.dst.h);
+        }
+    }
+
+    // ---- What the player did.
+
+    static std::string warnings_of(const rv::Session& ns, u8 id) {
+        std::string t;
+        int n = 0;
+        for (const rv::Session::FlagRecord& f : ns.flags())
+            if (f.suspect == id) {
+                ++n;
+                if (t.size() < 80) t += (t.empty() ? "" : "; ") + std::string(rv::flag_text(f.kind)) + " (seen by " + (f.reporter_name.empty() ? "?" : f.reporter_name) + ")";
+            }
+        return n ? std::to_string(n) + (n == 1 ? " warning: " : " warnings: ") + t : "";
+    }
+
+    void face_act(const std::string& list, int i, const std::string& verb, int arg) {
+        if (face_exit_) return;
+        if (list.empty()) return face_word(verb, arg);
+        if (list == "quick") {
+            if (verb == "choose" && arg >= 0 && arg < kQuickCount) send_chat_text(kQuickMessages[arg]);
+            return;
+        }
+        if (verb == "refused") return;
+        if (list == "home") return face_home_act(i, verb == "other");
+        if (list == "commands") return face_command(i, verb, arg);
+        if (list == "players") return face_player(i, verb == "choose" ? arg : 0);
+        if (list != "rows") return;
+        if (picker_) return picker_->act(i, verb, arg);
+        if (verb == "focus") {
+            face_row_ = face_at_[face_key_] = i;
+            if (page() == Page::Courses && i >= 2) course_pick_ = i - 2;
+            return;
+        }
+        if (page() == kPageStart) {
+            if (face_list_ != FaceList::Local || verb != "press") return;
+            if (const int lan = int(found_.size()); i < lan) start_row_action(i, 0), remember();
+            else if (i == lan) start_action(start_index(kHostIp), false);
+        } else if (page() == Page::InternetLobbies) face_internet_act(i, verb);
+        else if (page() == Page::CarRules) face_limits_act(i, verb, arg);
+        else if (page() == Page::Tires) {
+            if (verb != "other") tires_action(i, i < kTAll ? 1 : 0, true);
+        } else if (page() == Page::CpuCars) {
+            if (verb == "press" && net::lobby().host()) open_cpu_car_picker(i);
+        } else if (page() == Page::Courses) face_courses_act(i, verb, arg);
+        else if (page() == Page::ViewTrack) {
+            if (verb == "press" && i == 0 && net::lobby().host()) open_course_page();
+        } else if (face_list_ == FaceList::Rules) face_rules_act(i, verb, arg);
+        else if (face_list_ == FaceList::CarSettings) face_car_act(i, verb, arg);
+    }
+    // The choice a verb asks for among `n`, `now` the one it has.
+    static int face_pick(const std::string& verb, int arg, int now, int n, bool around) {
+        if (verb == "choose") return std::clamp(arg, 0, n - 1);
+        const int to = now + (arg < 0 ? -1 : 1);
+        return around ? (to + n) % n : std::clamp(to, 0, n - 1);
+    }
+
+    void face_word(const std::string& verb, int arg) {
+        if (verb == "answer") {
+            if (discord_) { // (as update_discord_prompt)
+                const DiscordPrompt p = *std::exchange(discord_, std::nullopt);
+                if (arg == 1) join_through(p.server, p.code);
+                else status(net::lobby().session().active() ? "Stayed in this session" : "Did not join", false);
+            } else if (face_ask_) {
+                const Question q = *std::exchange(face_ask_, std::nullopt);
+                if (arg == 1) q.act();
+            }
+            return;
+        }
+        if (verb == "back") return face_back();
+        if (page() == Page::ViewCars) {
+            if (verb == "page") {
+                const int pages = std::max(1, (int(view_entries().size()) + 5) / 6);
+                view_top_ = (view_top_ + arg + pages) % pages;
+            } else if (verb == "track") open_page(Page::ViewTrack);
+            return;
+        }
+        if (!face_room()) return;
+        if (verb == "chat") chat_open_request_ = true;
+        else if (verb == "code") copy_code();
+        else if (verb == "ready" || verb == "start") lobby_action(row_of(Slot::Go), 0, true);
+    }
+    void face_back() {
+        if (picker_) {
+            picker_->back();
+            return;
+        }
+        switch (page()) {
+        case kPageStart:
+            if (face_list_ == FaceList::Local) face_list_ = FaceList::None;
+            else leave_screen();
+            break;
+        case kPageLobby:
+            if (face_list_ != FaceList::None) face_list_ = FaceList::None;
+            else {
+                const bool host = net::lobby().session().is_host();
+                face_ask_ = Question{"Leave", "Leave this lobby?", host && net::lobby().session().players().size() > 1 ? "It closes for everyone in it." : "", "", "Leave", "Stay", [this] { leave(); }};
+            }
+            break;
+        case Page::InternetLobbies: open_page(kPageStart); break;
+        case Page::ViewTrack: open_page(face_from_cards_ ? int(Page::ViewCars) : kPageLobby); break;
+        default: back_to_lobby(); break;
+        }
+    }
+
+    void face_home_act(int i, bool edit_only) {
+        switch (i) {
+        case kHCreate: start_action(start_index(kCreate), false); break;
+        case kHInternet: open_lobby_browser(); break;
+        case kHCode: start_action(start_index(kJoinCode), edit_only); break;
+        case kHLocal: face_list_ = FaceList::Local; break;
+        case kHAddress: start_action(start_index(kJoinIp), edit_only); break;
+        case kHName: start_action(start_index(kName), false); break;
+        case kHServer: start_action(start_index(kServer), false); break;
+        default: leave_screen(); break;
+        }
+    }
+    void face_internet_act(int i, const std::string& verb) {
+        if (verb != "press") return;
+        const int lobbies = int(face_lobbies_.size()), refresh = std::max(lobbies, 1);
+        if (i < lobbies) join_internet(net::DirectoryLobby(face_lobbies_[size_t(i)]));
+        else if (i == refresh) refresh_directory(), status("Looking for lobbies...", false);
+        else if (i == refresh + 1) more_internet();
+    }
+
+    void face_command(int i, const std::string& verb, int arg) {
+        const bool host = net::lobby().host();
+        switch (i) {
+        case kCCourse:
+            face_from_cards_ = false;
+            if (host) open_course_page();
+            else open_page(Page::ViewTrack);
+            break;
+        case kCLaps:
+            if (!host || verb != "choose") return;
+            laps_ = std::clamp(arg + 1, 1, 99);
+            settings_changed();
+            remember();
+            break;
+        case kCRules: face_list_ = FaceList::Rules; break;
+        case kCCar:
+            if (!ready_) open_car_picker();
+            break;
+        case kCColor: {
+            const std::vector<CarCatalog::Paint>* paints = paints_of(choice_.label);
+            if (ready_ || choice_.garage || !paints || verb != "choose" || arg < 0 || size_t(arg) >= paints->size()) return;
+            choice_.paint = disc_paint_ = u8(arg);
+            announce();
+            remember();
+            break;
+        }
+        case kCCarSettings: face_list_ = FaceList::CarSettings; break;
+        default: break;
+        }
+    }
+    void face_player(int i, int choice) {
+        if (i < 0 || size_t(i) >= face_players_.size()) return;
+        const int who = face_players_[size_t(i)];
+        if (choice == 0) {
+            view_top_ = i / 6, face_from_cards_ = true;
+            open_page(Page::ViewCars);
+        } else if (who >= kFaceCpu) open_cpu_car_picker(who - kFaceCpu);
+        else if (const rv::Player* p = net::lobby().session().player(u8(who)); p && net::lobby().session().is_host() && who != 0) {
+            face_ask_ = Question{"Remove a player", "Remove " + p->name + " from the lobby?", warnings_of(net::lobby().session(), p->id), "", "Remove", "Cancel", [this, id = p->id] {
+                rv::Session& ns = net::lobby().session();
+                const rv::Player* gone = ns.player(id); // (it may have left meanwhile)
+                if (!ns.is_host() || !gone) return;
+                const std::string name = gone->name;
+                ns.kick(id);
+                status("Removed " + name, false);
+            }};
+        }
+    }
+
+    void face_rules_act(int i, const std::string& verb, int arg) {
+        if (verb == "other") return;
+        if (i == kFLineup) return open_page(Page::CpuCars);
+        if (i == kFCarRules) return open_page(Page::CarRules);
+        if (i == kFTires) return open_page(Page::Tires);
+        if (!net::lobby().host()) return;
+        switch (i) {
+        case kFName: return ask_lobby_name();
+        case kFListed: return row_action(kLobby, 1, false);
+        case kFGhost: {
+            int now = 0;
+            for (int k = 0; k < int(std::size(kGhostMs)); ++k)
+                if (kGhostMs[k] == ghost_ms_) now = k;
+            ghost_ms_ = u16(kGhostMs[face_pick(verb, arg, now, int(std::size(kGhostMs)), false)]);
+            break;
+        }
+        case kFWear: rules_.tire_wear = !rules_.tire_wear; break;
+        case kFBoost: rules_.boost = face_pick(verb, arg, rules_.boost, 3, false); break;
+        case kFLimit: player_limit_ = 2 + face_pick(verb, arg, player_limit_ - 2, net::kMaxLobbyPlayers - 1, true); break;
+        case kFCpu: cpu_count_ = face_pick(verb, arg, cpu_count_, cpu_limit() + 1, false); break;
+        default: return;
+        }
+        settings_changed();
+        remember();
+    }
+    void face_car_act(int i, const std::string& verb, int arg) {
+        if (verb == "other") return;
+        switch (i) {
+        case kFCTires: {
+            if (verb != "choose") return row_action(kTires, arg, false);
+            const std::vector<int> ok = allowed_tire_choices(net::lobby().host_member().limits.tires);
+            if (ready_ || choice_.garage || arg < 0 || size_t(arg) >= ok.size()) return;
+            choice_.tire = ok[size_t(arg)];
+            announce();
+            break;
+        }
+        case kFCGearbox: row_action(kGearbox, 1, false); break;
+        case kFCAsm: row_action(kAsm, 1, false); break;
+        case kFCTcs: row_action(kTcs, 1, false); break;
+        default: return;
+        }
+        remember();
+    }
+    void face_limits_act(int i, const std::string& verb, int arg) {
+        if (!net::lobby().host() || verb == "other" || i >= 5) return;
+        static constexpr int kRows[] = {kRPower, kRGarage, kRNitrous, kRAnyCar, kRCpuTires};
+        if (verb == "choose" && i == 0) limits_.max_power = u16(std::clamp(arg * 25, 0, 1500));
+        else if (verb == "choose" && i == 4) limits_.cpu_tire = std::clamp(arg - 1, -1, net::kTireKinds - 1);
+        else return rules_action(kRows[i], arg < 0 ? -1 : 1, false);
+        settings_changed();
+        remember();
+    }
+    void face_courses_act(int i, const std::string& verb, int arg) {
+        if (verb == "other") return clear_course_filter_sort();
+        if (i >= 2) {
+            if (verb == "press") choose_course(i - 2);
+            return;
+        }
+        const int keep = highlighted_course(), fallback = course_pick_;
+        if (i == 0) course_filter_ = face_pick(verb, arg, course_filter_, kCourseFilterCount, true);
+        else course_sort_ = face_pick(verb, arg, course_sort_, kCourseSortCount, true);
+        rebuild_course_view(keep, fallback);
+    }
+
     App& app_;
     CarIcon card_icon_;
     CarPreview3D card_preview_;
@@ -2183,6 +3058,26 @@ private:
     u64 chat_swallow_until_ = 0;
     float chat_drag_y_ = -1, chat_drag_acc_ = 0;
     u64 chat_seen_version_ = 0, chat_preview_until_ = 0;
+    // The menu pages (lobby_face.h).
+    std::unique_ptr<LobbyFace> face_;
+    bool face_tried_ = false, face_exit_ = false, face_typed_ = false, face_from_cards_ = false; // (the last: the track's page was opened from the cars')
+    FaceList face_list_ = FaceList::None;
+    std::optional<Question> face_ask_;
+    std::string face_key_;                // the list shown
+    std::map<std::string, int> face_at_;  // where each was left
+    int face_serial_ = 0, face_focus_ = 0, face_row_ = 0;
+    std::vector<int> face_players_;       // the players' rows: their ids, a CPU car's kFaceCpu + its number
+    std::vector<net::DirectoryLobby> face_lobbies_;
+    std::shared_ptr<const menu::LobbyRows> face_courses_; // the courses' rows, and what they were made for
+    std::string face_courses_key_;
+    std::unique_ptr<LobbyCarPicker> picker_;
+    int picker_page_ = 0;
+    struct {
+        bool typing = false, started = false;
+        gt3r::TextKeyboard keys;
+        gt3r::TextKeyboard::Result typed = gt3r::TextKeyboard::Result::None;
+        SDL_Window* window = nullptr;
+    } search_text_; // the picker's search
 };
 
 } // namespace
