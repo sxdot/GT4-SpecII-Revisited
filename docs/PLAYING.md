@@ -872,6 +872,9 @@ GT4R_DATA_DIR=<a scratch folder> SDL_AUDIODRIVER=dummy gt4r <disc> \
 - `--screen eventcreator` opens the Event creator.
 - `--screen leaderboard` opens the online leaderboard (Settings > Leaderboard) on the game's menus; `GT4R_DIRECTORY_HOST=<address:port>`
   has it ask another directory (`server/gt4r-directory` run locally).
+- The online lobby is on the game's menus too (`docs/specs/lobby-pages.md`): `GT4R_LOBBY_PAGES=0` keeps the app's own pages, which also
+  take over when a picture or the script cannot be used. `GT4R_MENU_PROJECTS=<folder>` reads `<folder>/lobby/lobby.mproject` and `.adc`
+  in place of the built-in ones. `--host` or `--join <code>` opens a lobby at once.
 - `--screen quickrace` with `GT4R_QUICKRACE="event=am_sunday_0002,car=ford_gt_05,start"` starts a Quick race at once
   (`event=arcade:tsukuba`, `license:l0b0001`, `mission:<label>`; a custom race `page=custom,course=tsukuba,grid=ka_01:2/cobra_67:0,place=1`;
   the top of `src/gt4r/app/screen_quick_race.cpp`).

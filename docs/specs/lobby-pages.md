@@ -20,10 +20,11 @@ load the pictures from the disc at run time (`context.loadGpb`).
 | The runtime, painter, keys, pointer | `app/lobby_face.*` |
 
 - The script holds no lobby state. It shows `main::lobby` and sends back what the player did; the lobby acts as it does for its
-  own pages and the next view shows the outcome. Each list has a serial, so a page fills again only what changed.
+  own pages and the next view shows the outcome. One root holds every page (first page, lists, room, cars) with one choice box, one
+  question, one typing box and one message line; another page is the same root opened again, with the game's own transition. Each list has a serial, so a page fills again only what changed.
 - `lobby_update` runs every picture whatever the pages do: the network never waits for a script, and a script never waits for it.
 - **Fallback.** When a picture pack is missing or a script stops at an error, the face is dropped and the lobby's own pages go on
-  in the same session, on the page it was at. `GT4R_LOBBY_PAGES=0` starts with them.
+  in the same session, on the page it was at (a car picker open then is closed). `GT4R_LOBBY_PAGES=0` starts with them.
 - `GT4R_MENU_PROJECTS=<folder>` reads our projects' files from a folder in place of the embedded ones (a script tried without a build).
 
 ### What stays native, and why
@@ -34,8 +35,7 @@ load the pictures from the disc at run time (`context.loadGpb`).
 | Course photo, map and lap length | They come from the course files and a movie-like still pack, which no menu face reads | Drawn by the app into the script's own faces (`MenuPainter::course_map`) |
 | Clipboard, join links, Discord | System services | The question is the script's dialog |
 | The race and its pages | Not the lobby | Unchanged |
-
-3D cars are the game's own `CarFace`, set by the script.
+| 3D cars | The menus' own `CarFace` takes a car of the disc by its number: no mod cars, garage cars or six at once | The app's car preview (`CarPreview3D`), into the script's faces the same way |
 
 ## Checklist
 
@@ -49,10 +49,10 @@ Every page, option, button, state and message of the lobby as it was at `d1a366f
 | Create a session (asks for a relay server when none is set) | Script |
 | Browse internet lobbies, with the count or the error | Script |
 | Join with a code: edit, then join | Script, typing native |
-| Host by address, UDP port shown | Script |
+| Host by address, UDP port shown | Script (under Local Network) |
 | Join by address: edit, then join | Script, typing native |
 | Name; relay server | Script, typing native |
-| Up to three lobbies found on the local network: name, players, racing | Script |
+| Lobbies found on the local network: name, players, racing | Script (under Local Network) |
 | Back; the note on codes and direct connections | Script |
 | Circle on a join row: edit without joining | Script (Square) |
 | Opened by `--host`, `--join`, a join link, Discord | Unchanged logic; the room opens |
@@ -81,7 +81,8 @@ Every page, option, button, state and message of the lobby as it was at `d1a366f
 | CPU cars in the grid | Script |
 | Up to 16 players and 32 cars | Script, one scrolling list |
 | Course, laps, rules, your car, color, car settings | Script (GT4's bar) |
-| Course photo; your car in 3D | Native in a script face; `CarFace` |
+| Your car in 3D | Native in a script face |
+| Course photo in the room | Moved: one press away, on the course's page |
 | Ready / Unready; Start race / Cancel start, the relay's queue text | Script (GT4's round button) |
 | Why you cannot be ready, why the race cannot start, "! Not allowed in this lobby" | Script |
 | Remove a player, asked twice | Script (the player's menu, then a dialog) |
@@ -105,7 +106,8 @@ Every page, option, button, state and message of the lobby as it was at `d1a366f
 
 | What | Now |
 |---|---|
-| Change car; the garage's cars by left / right | Script |
+| Change car | Script |
+| The next or last garage or favorite car by left / right on the car's row | Left: the picker's Garage and Favorites lists |
 | Color; tires the host allows; transmission; ASM; TCS | Script |
 | Not while ready; garage car's color and tires fixed | Script |
 
@@ -115,6 +117,7 @@ Every page, option, button, state and message of the lobby as it was at `d1a366f
 |---|---|
 | Every course, Valencia too, the chosen one marked, "n of N" | Script |
 | Photo, map, logo, length in km and miles | Native in a script face; texts script |
+| The strip of small photos | Left: a list of names, the photo of the one under the cursor |
 | Filter (all, short, medium, long, with photo, no photo), sort (default, name, length both ways), clear | Script |
 | L1 / R1 by a page | Script |
 | No course matches | Script |
@@ -123,12 +126,13 @@ Every page, option, button, state and message of the lobby as it was at `d1a366f
 
 | What | Now |
 |---|---|
-| Makers with logo, country and number of cars; a maker's cars | Script |
+| Makers with country and number of cars; a maker's cars | Script |
+| The makers' logos and flags | Left: a list of names |
 | Lists: garage, find, fastest, rally, favorites, recent, every car | Script |
 | Find: name, sort (name, fastest, slowest), power, drivetrain, race cars only, clear, count | Script, typing native |
 | Colors with names and chips | Script |
-| 3D car, power, top speed, class, year, drivetrain, torque, weight | `CarFace`; texts script |
-| Performance bars (estimated) | See "Left" |
+| 3D car, power, top speed, class, year, drivetrain, torque, weight | Native in a script face; texts script |
+| Performance bars (estimated) | Script |
 | Favorite on / off, garage cars too | Script |
 | Only cars the lobby allows | Script |
 | Closes when the lobby ends or the race starts | Unchanged logic |
