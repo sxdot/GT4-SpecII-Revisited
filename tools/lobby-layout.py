@@ -13,6 +13,7 @@ INK, DIM, PALE, WHITE = (34, 24, 21), (110, 102, 98), (165, 165, 167), (235, 235
 GOLD = (188, 146, 59)
 PREGRID, HOME, GAME = "image/online/pregrid/", "image/online/home/", "image/online/game/"
 WORK = "image/DesignWork/"
+BUTTON = "../../component/image/online/pregrid/" # (the pregrid's buttons, as its pack names them)
 
 
 def rgba(c):
@@ -105,7 +106,7 @@ def frame(name, rect, over=False, state=None):
 
 def button(name, rect, label):
     x, y, w, h = rect
-    return box(name, rect, [frame("bg", (0, 0, w, h)), frame("bgf", (0, 0, w, h), True, "focus"),
+    return box(name, rect, [frame("bg", (0, 0, w, h)), frame("bgf", (0, 0, w, h), True, "focus"), color("mark", (5, h - 7, w - 10, 3), GOLD, state="focus"), color("tint", (4, 4, w - 8, h - 8), GOLD + (110,), state="focus"),
                             text("label", (0, 1, w, h), label, "hm_16", 4)], focus=True)
 
 
@@ -219,11 +220,11 @@ def list_row(name, w, value_x):
         text("value", (value_x, 0, right - value_x, 28), scale=0.82),
         text("left", (value_x - 16, 0, 12, 28), "<", "hm_16", 4, INK, state="row"),
         text("right", (right + 2, 0, 12, 28), ">", "hm_16", 4, INK, state="row"),
-        text("more", (right + 2, 0, 12, 28), ">", "hm_16", 4, DIM)], clip=True)
+        text("more", (right + 2, 0, 12, 28), ">", "hm_16", 4, INK)], clip=True)
 
 
 def bar(name, y, label):
-    return [text("l" + name, (0, y, 58, 14), label, "hn_14", 3, PALE, 0.8), color("s" + name, (60, y + 5, 108, 5), (0, 0, 0, 120)),
+    return [text("l" + name, (0, y, 58, 14), label, "hn_14", 3, (214, 214, 214), 0.8, shadow=True), color("s" + name, (60, y + 5, 108, 5), (0, 0, 0, 120)),
             color(name, (60, y + 5, 108, 5), GOLD)]
 
 
@@ -231,16 +232,16 @@ listing = page("Listing", [
     image("bg", None, GAME + "BG_lobby.png", tint=(206, 206, 206)),
     image("bgSide", None, GAME + "BG_racelist.png", hidden=True),
     text("Title", (40, 12, 400, 32), "", "hb_24", 3, (222, 222, 222)),
-    text("Subtitle", (40, 46, 400, 22), "", "hm_16", 3, PALE, 0.9),
+    text("Subtitle", (40, 46, 400, 22), "", "hm_16", 3, (200, 200, 200), 0.9),
     scroll("Scroll", (40, 132, 566, 280)),
     text("Empty", (60, 200, 520, 28), "", "hc_20", 4, INK, hidden=True),
     box("Pane", (460, 96, 172, 300), [
         color("back", (0, 0, 172, 128), (0, 0, 0, 90)),
         picture("PanePhoto", (0, 0, 172, 128)), picture("PaneCar", (0, 0, 172, 116)), picture("PaneMap", (6, 134, 76, 76)),
         picture("PaneLogo", (88, 140, 80, 60)),
-        text("name", (0, 134, 172, 24), "", "hc_20", 3, (222, 222, 222), 0.8),
-        text("line0", (0, 158, 172, 18), "", "hm_16", 3, PALE, 0.8), text("line1", (0, 175, 172, 18), "", "hm_16", 3, PALE, 0.8),
-        text("line2", (0, 192, 172, 18), "", "hm_16", 3, PALE, 0.8), text("line3", (0, 209, 172, 18), "", "hm_16", 3, PALE, 0.8),
+        text("name", (0, 134, 172, 24), "", "hc_20", 3, (240, 240, 240), 0.8, shadow=True),
+        text("line0", (0, 158, 172, 18), "", "hm_16", 3, (214, 214, 214), 0.8, shadow=True), text("line1", (0, 175, 172, 18), "", "hm_16", 3, (214, 214, 214), 0.8, shadow=True),
+        text("line2", (0, 192, 172, 18), "", "hm_16", 3, (214, 214, 214), 0.8, shadow=True), text("line3", (0, 209, 172, 18), "", "hm_16", 3, (214, 214, 214), 0.8, shadow=True),
     ] + bar("bar0", 232, "Speed") + bar("bar1", 248, "Accel.") + bar("bar2", 264, "Handling") + bar("bar3", 280, "Braking"), hidden=True),
     exit_button(),
 ])
@@ -253,10 +254,10 @@ def command(name, rect, info_w):
     return box(name, rect, [
         text("label", (27, 0, w - 28, 26), "", col=(0, 0, 0)),
         text("info", (4, 28, info_w, 28), "", col=(255, 255, 255), scale=0.85),
-        image("base", (0, 0, 24, 24), PREGRID + "bar_button_base.png"),
-        image("shut", (0, 0, 24, 24), PREGRID + "bar_button_shut.png", hidden=True),
-        image("off", (0, 0, 24, 24), PREGRID + "bar_button_off.png", "plain"),
-        image("on", (0, 0, 24, 24), PREGRID + "bar_button_on.png", "focus")], focus=True)
+        image("base", (0, 0, 24, 24), BUTTON + "bar_button_base.png"),
+        image("shut", (0, 0, 24, 24), BUTTON + "bar_button_shut.png", hidden=True),
+        image("off", (0, 0, 24, 24), BUTTON + "bar_button_off.png", "plain"),
+        image("on", (0, 0, 24, 24), BUTTON + "bar_button_on.png", "focus")], focus=True)
 
 
 player_row = box("Player", (0, 0, 446, 28), [
@@ -307,19 +308,19 @@ room = page("Room", [
     scroll("Log", (34, 283, 404, 128)),
     text("Note", (30, 412, 404, 20), "", "hm_16", 3, WHITE, 0.85),
     box("Ready", (506, 286, 80, 80), [
-        image("base", None, PREGRID + "redy_button_base.png"), image("red", None, PREGRID + "ready_button_red.png"),
-        image("green", None, PREGRID + "ready_button_green.png", hidden=True),
+        image("base", None, BUTTON + "redy_button_base.png"), image("red", None, BUTTON + "ready_button_red.png"),
+        image("green", None, BUTTON + "ready_button_green.png", hidden=True),
         color("bgf", (8, 76, 64, 3), GOLD, state="focus"),
         text("label", (4, 24, 72, 32), "", "hm_16", 4, WHITE)], focus=True),
     box("Start", (506, 296, 80, 80), [
-        image("base", None, PREGRID + "start_button_base.png"), image("on", None, PREGRID + "start_button.png", hidden=True),
-        image("shut", None, PREGRID + "start_button_shut.png"), color("bgf", (8, 76, 64, 3), GOLD, state="focus"),
+        image("base", None, BUTTON + "start_button_base.png"), image("on", None, BUTTON + "start_button.png", hidden=True),
+        image("shut", None, BUTTON + "start_button_shut.png"), color("bgf", (8, 76, 64, 3), GOLD, state="focus"),
         text("label", (6, 26, 68, 28), "Start", "hm_16", 4, WHITE)], focus=True),
     box("Quick", (456, 372, 178, 28), [
-        color("bgf", None, GOLD + (110,), state="focus"), image("icon", (0, 0, 28, 28), PREGRID + "chat_button_list.png"),
+        color("bgf", None, GOLD + (110,), state="focus"), image("icon", (0, 0, 28, 28), BUTTON + "chat_button_list.png"),
         text("label", (32, 0, 140, 28), "Quick Text", col=(200, 201, 201))], focus=True),
     box("Chat", (456, 402, 120, 28), [
-        color("bgf", None, GOLD + (110,), state="focus"), image("icon", (0, 0, 28, 28), PREGRID + "chat_button_talk.png"),
+        color("bgf", None, GOLD + (110,), state="focus"), image("icon", (0, 0, 28, 28), BUTTON + "chat_button_talk.png"),
         text("label", (32, 0, 86, 28), "Text Chat", col=(200, 201, 201))], focus=True),
     exit_button((590, 402, 42, 28)),
 ])
@@ -334,8 +335,8 @@ def card(i):
         color("mine", (0, 24, 196, 2), GOLD, hidden=True),
         text("name", (8, 0, 120, 24), "", col=WHITE, scale=0.82), text("state", (120, 0, 70, 24), "", "hm_16", 5, PALE, 0.8),
         picture("Card%dCar" % i, (8, 28, 180, 80)), text("none", (8, 58, 180, 20), "", "hm_16", 4, WHITE, 0.9),
-        text("car", (8, 110, 182, 20), "", "hm_16", 3, WHITE, 0.9), text("stats", (8, 128, 182, 16), "", "hm_16", 3, PALE, 0.8),
-        text("detail", (8, 144, 182, 16), "", "hm_16", 3, PALE, 0.8)], hidden=True)
+        text("car", (8, 110, 182, 20), "", "hm_16", 3, WHITE, 0.9), text("stats", (8, 128, 182, 16), "", "hm_16", 3, (205, 205, 205), 0.85),
+        text("detail", (8, 144, 182, 16), "", "hm_16", 3, (205, 205, 205), 0.85)], hidden=True)
 
 
 cards = page("Cards", [

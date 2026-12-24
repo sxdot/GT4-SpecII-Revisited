@@ -93,7 +93,9 @@ module LobbyProject::LobbyRoot
 
     function ink(r, g, b)
     {
-        return main::menu::MColorObject(r / 255.0, g / 255.0, b / 255.0, 1.0);
+        // (a whole number divides whole)
+        var full = 255.0;
+        return main::menu::MColorObject((0.0 + r) / full, (0.0 + g) / full, (0.0 + b) / full, 1.0);
     }
 
     function act(list, index, verb, arg)
@@ -134,13 +136,18 @@ module LobbyProject::LobbyRoot
         choice_row = index;
         before_choice = LobbyRoot.getFocusedWidget();
         setLabel(Choice::Box::title, lobby.getLabel(list, index));
-        names.h = height;
-        Choice::Box::Scroll.h = height;
-        Choice::Box::Scroll::base.h = height;
-        Choice::Box::bg.h = height + 36;
-        Choice::Box::shadow.h = height + 36;
+        // (a box resizes what is in it: from the outside in)
         Choice::Box.h = height + 40;
         Choice::Box.y = 222 - height / 2;
+        Choice::Box::bg.h = height + 36;
+        Choice::Box::shadow.h = height + 36;
+        Choice::Box::bar.h = 26;
+        Choice::Box::title.y = 1;
+        Choice::Box::title.h = 24;
+        Choice::Box::Scroll.y = 30;
+        Choice::Box::Scroll.h = height;
+        Choice::Box::Scroll::base.h = height;
+        names.h = height;
         Choice::Box::Scroll::base.visible = count > 10;
         Choice::Box::Scroll::pinch.visible = count > 10;
         names.setItemTemplate(context, hidden::ChoiceRow);

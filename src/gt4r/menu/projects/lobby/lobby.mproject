@@ -516,7 +516,7 @@ Project {
 							name string {"Subtitle"}
 							font string {"hm_16"}
 							align digit {3}
-							text_color RGBA {165 165 167 255}
+							text_color RGBA {200 200 200 255}
 							scale_x digit {0.9}
 							scale_y digit {0.9}
 							geometry rectangle {40 46 400 22}
@@ -591,54 +591,60 @@ Project {
 									name string {"name"}
 									font string {"hc_20"}
 									align digit {3}
-									text_color RGBA {222 222 222 255}
+									text_color RGBA {240 240 240 255}
 									scale_x digit {0.8}
 									scale_y digit {1}
+									shadow digit {1}
 									geometry rectangle {0 134 172 24}
 								}
 								TextFace {
 									name string {"line0"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
+									text_color RGBA {214 214 214 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									shadow digit {1}
 									geometry rectangle {0 158 172 18}
 								}
 								TextFace {
 									name string {"line1"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
+									text_color RGBA {214 214 214 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									shadow digit {1}
 									geometry rectangle {0 175 172 18}
 								}
 								TextFace {
 									name string {"line2"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
+									text_color RGBA {214 214 214 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									shadow digit {1}
 									geometry rectangle {0 192 172 18}
 								}
 								TextFace {
 									name string {"line3"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
+									text_color RGBA {214 214 214 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									shadow digit {1}
 									geometry rectangle {0 209 172 18}
 								}
 								TextFace {
 									name string {"lbar0"}
 									font string {"hn_14"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
+									text_color RGBA {214 214 214 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									shadow digit {1}
 									text string {"Speed"}
 									geometry rectangle {0 232 58 14}
 								}
@@ -660,9 +666,10 @@ Project {
 									name string {"lbar1"}
 									font string {"hn_14"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
+									text_color RGBA {214 214 214 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									shadow digit {1}
 									text string {"Accel."}
 									geometry rectangle {0 248 58 14}
 								}
@@ -684,9 +691,10 @@ Project {
 									name string {"lbar2"}
 									font string {"hn_14"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
+									text_color RGBA {214 214 214 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									shadow digit {1}
 									text string {"Handling"}
 									geometry rectangle {0 264 58 14}
 								}
@@ -708,9 +716,10 @@ Project {
 									name string {"lbar3"}
 									font string {"hn_14"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
+									text_color RGBA {214 214 214 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									shadow digit {1}
 									text string {"Braking"}
 									geometry rectangle {0 280 58 14}
 								}
@@ -937,24 +946,24 @@ Project {
 								}
 								ImageFace {
 									name string {"base"}
-									image_path string {"image/online/pregrid/bar_button_base.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_base.png"}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"shut"}
-									image_path string {"image/online/pregrid/bar_button_shut.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_shut.png"}
 									visible digit {0}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"off"}
-									image_path string {"image/online/pregrid/bar_button_off.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_off.png"}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"on"}
-									image_path string {"image/online/pregrid/bar_button_on.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_on.png"}
 									visible_condition digit {2}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
@@ -985,24 +994,24 @@ Project {
 								}
 								ImageFace {
 									name string {"base"}
-									image_path string {"image/online/pregrid/bar_button_base.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_base.png"}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"shut"}
-									image_path string {"image/online/pregrid/bar_button_shut.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_shut.png"}
 									visible digit {0}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"off"}
-									image_path string {"image/online/pregrid/bar_button_off.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_off.png"}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"on"}
-									image_path string {"image/online/pregrid/bar_button_on.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_on.png"}
 									visible_condition digit {2}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
@@ -1033,24 +1042,24 @@ Project {
 								}
 								ImageFace {
 									name string {"base"}
-									image_path string {"image/online/pregrid/bar_button_base.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_base.png"}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"shut"}
-									image_path string {"image/online/pregrid/bar_button_shut.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_shut.png"}
 									visible digit {0}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"off"}
-									image_path string {"image/online/pregrid/bar_button_off.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_off.png"}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"on"}
-									image_path string {"image/online/pregrid/bar_button_on.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_on.png"}
 									visible_condition digit {2}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
@@ -1081,24 +1090,24 @@ Project {
 								}
 								ImageFace {
 									name string {"base"}
-									image_path string {"image/online/pregrid/bar_button_base.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_base.png"}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"shut"}
-									image_path string {"image/online/pregrid/bar_button_shut.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_shut.png"}
 									visible digit {0}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"off"}
-									image_path string {"image/online/pregrid/bar_button_off.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_off.png"}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"on"}
-									image_path string {"image/online/pregrid/bar_button_on.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_on.png"}
 									visible_condition digit {2}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
@@ -1129,24 +1138,24 @@ Project {
 								}
 								ImageFace {
 									name string {"base"}
-									image_path string {"image/online/pregrid/bar_button_base.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_base.png"}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"shut"}
-									image_path string {"image/online/pregrid/bar_button_shut.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_shut.png"}
 									visible digit {0}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"off"}
-									image_path string {"image/online/pregrid/bar_button_off.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_off.png"}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"on"}
-									image_path string {"image/online/pregrid/bar_button_on.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_on.png"}
 									visible_condition digit {2}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
@@ -1177,24 +1186,24 @@ Project {
 								}
 								ImageFace {
 									name string {"base"}
-									image_path string {"image/online/pregrid/bar_button_base.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_base.png"}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"shut"}
-									image_path string {"image/online/pregrid/bar_button_shut.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_shut.png"}
 									visible digit {0}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"off"}
-									image_path string {"image/online/pregrid/bar_button_off.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_off.png"}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
 								}
 								ImageFace {
 									name string {"on"}
-									image_path string {"image/online/pregrid/bar_button_on.png"}
+									image_path string {"../../component/image/online/pregrid/bar_button_on.png"}
 									visible_condition digit {2}
 									visible_compare digit {2}
 									geometry rectangle {0 0 24 24}
@@ -1298,15 +1307,15 @@ Project {
 							children [5] {
 								ImageFace {
 									name string {"base"}
-									image_path string {"image/online/pregrid/redy_button_base.png"}
+									image_path string {"../../component/image/online/pregrid/redy_button_base.png"}
 								}
 								ImageFace {
 									name string {"red"}
-									image_path string {"image/online/pregrid/ready_button_red.png"}
+									image_path string {"../../component/image/online/pregrid/ready_button_red.png"}
 								}
 								ImageFace {
 									name string {"green"}
-									image_path string {"image/online/pregrid/ready_button_green.png"}
+									image_path string {"../../component/image/online/pregrid/ready_button_green.png"}
 									visible digit {0}
 								}
 								ColorFace {
@@ -1335,16 +1344,16 @@ Project {
 							children [5] {
 								ImageFace {
 									name string {"base"}
-									image_path string {"image/online/pregrid/start_button_base.png"}
+									image_path string {"../../component/image/online/pregrid/start_button_base.png"}
 								}
 								ImageFace {
 									name string {"on"}
-									image_path string {"image/online/pregrid/start_button.png"}
+									image_path string {"../../component/image/online/pregrid/start_button.png"}
 									visible digit {0}
 								}
 								ImageFace {
 									name string {"shut"}
-									image_path string {"image/online/pregrid/start_button_shut.png"}
+									image_path string {"../../component/image/online/pregrid/start_button_shut.png"}
 								}
 								ColorFace {
 									name string {"bgf"}
@@ -1381,7 +1390,7 @@ Project {
 								}
 								ImageFace {
 									name string {"icon"}
-									image_path string {"image/online/pregrid/chat_button_list.png"}
+									image_path string {"../../component/image/online/pregrid/chat_button_list.png"}
 									geometry rectangle {0 0 28 28}
 								}
 								TextFace {
@@ -1410,7 +1419,7 @@ Project {
 								}
 								ImageFace {
 									name string {"icon"}
-									image_path string {"image/online/pregrid/chat_button_talk.png"}
+									image_path string {"../../component/image/online/pregrid/chat_button_talk.png"}
 									geometry rectangle {0 0 28 28}
 								}
 								TextFace {
@@ -1553,18 +1562,18 @@ Project {
 									name string {"stats"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
 									name string {"detail"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -1642,18 +1651,18 @@ Project {
 									name string {"stats"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
 									name string {"detail"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -1731,18 +1740,18 @@ Project {
 									name string {"stats"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
 									name string {"detail"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -1820,18 +1829,18 @@ Project {
 									name string {"stats"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
 									name string {"detail"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -1909,18 +1918,18 @@ Project {
 									name string {"stats"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
 									name string {"detail"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -1998,18 +2007,18 @@ Project {
 									name string {"stats"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
 									name string {"detail"}
 									font string {"hm_16"}
 									align digit {3}
-									text_color RGBA {165 165 167 255}
-									scale_x digit {0.8}
-									scale_y digit {0.8}
+									text_color RGBA {205 205 205 255}
+									scale_x digit {0.85}
+									scale_y digit {0.85}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -2019,7 +2028,7 @@ Project {
 							has_script digit {1}
 							can_focus digit {1}
 							geometry rectangle {20 402 110 32}
-							children [3] {
+							children [5] {
 								FrameImageFace {
 									name string {"bg"}
 									t_image_path string {"image/DesignWork/bt_3.png"}
@@ -2045,6 +2054,24 @@ Project {
 									visible_condition digit {2}
 									visible_compare digit {2}
 									geometry rectangle {0 0 110 32}
+								}
+								ColorFace {
+									name string {"mark"}
+									color [1] {
+										RGBA {188 146 59 255}
+									}
+									visible_condition digit {2}
+									visible_compare digit {2}
+									geometry rectangle {5 25 100 3}
+								}
+								ColorFace {
+									name string {"tint"}
+									color [1] {
+										RGBA {188 146 59 110}
+									}
+									visible_condition digit {2}
+									visible_compare digit {2}
+									geometry rectangle {4 4 102 24}
 								}
 								TextFace {
 									name string {"label"}
@@ -2061,7 +2088,7 @@ Project {
 							has_script digit {1}
 							can_focus digit {1}
 							geometry rectangle {150 402 110 32}
-							children [3] {
+							children [5] {
 								FrameImageFace {
 									name string {"bg"}
 									t_image_path string {"image/DesignWork/bt_3.png"}
@@ -2087,6 +2114,24 @@ Project {
 									visible_condition digit {2}
 									visible_compare digit {2}
 									geometry rectangle {0 0 110 32}
+								}
+								ColorFace {
+									name string {"mark"}
+									color [1] {
+										RGBA {188 146 59 255}
+									}
+									visible_condition digit {2}
+									visible_compare digit {2}
+									geometry rectangle {5 25 100 3}
+								}
+								ColorFace {
+									name string {"tint"}
+									color [1] {
+										RGBA {188 146 59 110}
+									}
+									visible_condition digit {2}
+									visible_compare digit {2}
+									geometry rectangle {4 4 102 24}
 								}
 								TextFace {
 									name string {"label"}
@@ -2103,7 +2148,7 @@ Project {
 							has_script digit {1}
 							can_focus digit {1}
 							geometry rectangle {270 402 110 32}
-							children [3] {
+							children [5] {
 								FrameImageFace {
 									name string {"bg"}
 									t_image_path string {"image/DesignWork/bt_3.png"}
@@ -2129,6 +2174,24 @@ Project {
 									visible_condition digit {2}
 									visible_compare digit {2}
 									geometry rectangle {0 0 110 32}
+								}
+								ColorFace {
+									name string {"mark"}
+									color [1] {
+										RGBA {188 146 59 255}
+									}
+									visible_condition digit {2}
+									visible_compare digit {2}
+									geometry rectangle {5 25 100 3}
+								}
+								ColorFace {
+									name string {"tint"}
+									color [1] {
+										RGBA {188 146 59 110}
+									}
+									visible_condition digit {2}
+									visible_compare digit {2}
+									geometry rectangle {4 4 102 24}
 								}
 								TextFace {
 									name string {"label"}
@@ -2145,7 +2208,7 @@ Project {
 							has_script digit {1}
 							can_focus digit {1}
 							geometry rectangle {400 402 110 32}
-							children [3] {
+							children [5] {
 								FrameImageFace {
 									name string {"bg"}
 									t_image_path string {"image/DesignWork/bt_3.png"}
@@ -2171,6 +2234,24 @@ Project {
 									visible_condition digit {2}
 									visible_compare digit {2}
 									geometry rectangle {0 0 110 32}
+								}
+								ColorFace {
+									name string {"mark"}
+									color [1] {
+										RGBA {188 146 59 255}
+									}
+									visible_condition digit {2}
+									visible_compare digit {2}
+									geometry rectangle {5 25 100 3}
+								}
+								ColorFace {
+									name string {"tint"}
+									color [1] {
+										RGBA {188 146 59 110}
+									}
+									visible_condition digit {2}
+									visible_compare digit {2}
+									geometry rectangle {4 4 102 24}
 								}
 								TextFace {
 									name string {"label"}
@@ -2348,7 +2429,7 @@ Project {
 									has_script digit {1}
 									can_focus digit {1}
 									geometry rectangle {44 122 148 34}
-									children [3] {
+									children [5] {
 										FrameImageFace {
 											name string {"bg"}
 											t_image_path string {"image/DesignWork/bt_3.png"}
@@ -2374,6 +2455,24 @@ Project {
 											visible_condition digit {2}
 											visible_compare digit {2}
 											geometry rectangle {0 0 148 34}
+										}
+										ColorFace {
+											name string {"mark"}
+											color [1] {
+												RGBA {188 146 59 255}
+											}
+											visible_condition digit {2}
+											visible_compare digit {2}
+											geometry rectangle {5 27 138 3}
+										}
+										ColorFace {
+											name string {"tint"}
+											color [1] {
+												RGBA {188 146 59 110}
+											}
+											visible_condition digit {2}
+											visible_compare digit {2}
+											geometry rectangle {4 4 140 26}
 										}
 										TextFace {
 											name string {"label"}
@@ -2390,7 +2489,7 @@ Project {
 									has_script digit {1}
 									can_focus digit {1}
 									geometry rectangle {208 122 148 34}
-									children [3] {
+									children [5] {
 										FrameImageFace {
 											name string {"bg"}
 											t_image_path string {"image/DesignWork/bt_3.png"}
@@ -2416,6 +2515,24 @@ Project {
 											visible_condition digit {2}
 											visible_compare digit {2}
 											geometry rectangle {0 0 148 34}
+										}
+										ColorFace {
+											name string {"mark"}
+											color [1] {
+												RGBA {188 146 59 255}
+											}
+											visible_condition digit {2}
+											visible_compare digit {2}
+											geometry rectangle {5 27 138 3}
+										}
+										ColorFace {
+											name string {"tint"}
+											color [1] {
+												RGBA {188 146 59 110}
+											}
+											visible_condition digit {2}
+											visible_compare digit {2}
+											geometry rectangle {4 4 140 26}
 										}
 										TextFace {
 											name string {"label"}
@@ -2652,7 +2769,7 @@ Project {
 									name string {"more"}
 									font string {"hm_16"}
 									align digit {4}
-									text_color RGBA {110 102 98 255}
+									text_color RGBA {34 24 21 255}
 									text string {">"}
 									geometry rectangle {534 0 12 28}
 								}
@@ -2753,7 +2870,7 @@ Project {
 									name string {"more"}
 									font string {"hm_16"}
 									align digit {4}
-									text_color RGBA {110 102 98 255}
+									text_color RGBA {34 24 21 255}
 									text string {">"}
 									geometry rectangle {386 0 12 28}
 								}

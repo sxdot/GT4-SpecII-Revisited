@@ -2202,8 +2202,9 @@ private:
         if (picker_ && picker_->take_search()) begin_search();
 
         const bool typing = face_typing();
-        if (face_typed_ && !typing) app.menu().suppress(); // (the keys typed are no menu input)
-        const bool keys = !typing && !std::exchange(face_typed_, typing);
+        const bool typed = std::exchange(face_typed_, typing);
+        if (typed && !typing) app.menu().suppress(); // (the press that ended it is no menu input)
+        const bool keys = !typing && !typed;
         face_->update(app, dt, face_view(), keys);
         if (!face_->error().empty()) face_close_lists(), face_.reset(); // the lobby's own pages go on
     }
@@ -2255,7 +2256,7 @@ private:
             return;
         }
         bool away = false; // a click finishes, as elsewhere
-        for (const gt3r::PointerInput::Action& a : app_.pointer()) away = away || a.kind == gt3r::PointerInput::Action::Kind::Click;
+        for (const gt3r::PointerInput::Action& a : app_.pointer()) away = away || a.kind == gt3r::PointerInput::Action::Kind::Click || a.kind == gt3r::PointerInput::Action::Kind::Back;
         if (away || app.menu().pressed(PadButton::Triangle)) close_chat();
     }
 
@@ -2389,7 +2390,7 @@ private:
         face_list(v, "local", "Local Network", "Lobbies on your network", true);
         menu::LobbyRows rows;
         for (const gt3r::LobbyRow& r : start_rows()) rows.push_back(face_row(r.label, r.value, "Join this lobby."));
-        rows.push_back(face_row("Host by address", "UDP port " + std::to_string(port_), "Open a lobby others join by your address (local network, or a forwarded port)."));
+        rows.push_back(face_row("Host by address", "UDP port " + std::to_string(port_), "Open a lobby others join by your address."));
         v.list("rows", std::move(rows));
     }
     void face_internet(menu::LobbyView& v) {
@@ -2599,7 +2600,7 @@ private:
         const std::vector<int> ours = tire_choices();
         menu::LobbyRows rows;
         for (int k = 0; k < net::kTireKinds; ++k) {
-            rows.push_back(face_choice(tire_name(k), {"Not allowed", "Allowed"}, (mask >> k) & 1, "Both axles' tires must be allowed. Dirt and snow courses use dirt or snow tires.", host));
+            rows.push_back(face_choice(tire_name(k), {"Not allowed", "Allowed"}, (mask >> k) & 1, "Both axles' tires count. Dirt and snow courses use their own.", host));
             if (k == mine[0] || k == mine[1]) rows.back().detail = "on your car";
             else if (!choice_.label.empty() && std::find(ours.begin(), ours.end(), k) == ours.end()) rows.back().detail = "not for your car";
         }
