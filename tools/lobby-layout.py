@@ -160,7 +160,7 @@ def over_page():
 
 def choice_row():
     return box("ChoiceRow", (0, 0, 264, 24), [
-        color("bgf", None, GOLD + (222,), state="row"), image("dot", (6, 10, 4, 4), "image/system/dot.png", tint=(71, 71, 80)),
+        color("bgf", None, GOLD + (222,), state="row"), color("dot", (6, 9, 6, 6), (168, 60, 20)),
         text("label", (18, 1, 240, 22), "", "hm_16")], clip=True)
 
 
@@ -212,7 +212,7 @@ def list_row(name, w, value_x):
     return box(name, (0, 0, w, 28), [
         color("bg_focus", None, GOLD + (150,), state="row"),
         color("bg_chosen", None, GOLD + (60,), state="chosen"),
-        image("mark", (8, 11, 6, 6), "image/system/dot.png", tint=(168, 60, 20), hidden=True),
+        color("mark", (6, 10, 8, 8), (168, 60, 20), hidden=True),
         image("logo", (18, 2, 44, 24), disk=True, hidden=True),
         color("chipshade", (18, 5, 30, 18), (20, 20, 20, 101), hidden=True),
         color("chip", (19, 6, 28, 16), (255, 255, 255), hidden=True),

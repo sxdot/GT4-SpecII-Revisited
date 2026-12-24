@@ -2695,14 +2695,13 @@ Project {
 									visible_condition digit {1}
 									visible_compare digit {1}
 								}
-								ImageFace {
+								ColorFace {
 									name string {"mark"}
 									color [1] {
 										RGBA {168 60 20 255}
 									}
-									image_path string {"image/system/dot.png"}
 									visible digit {0}
-									geometry rectangle {8 11 6 6}
+									geometry rectangle {6 10 8 8}
 								}
 								ImageFace {
 									name string {"logo"}
@@ -2796,14 +2795,13 @@ Project {
 									visible_condition digit {1}
 									visible_compare digit {1}
 								}
-								ImageFace {
+								ColorFace {
 									name string {"mark"}
 									color [1] {
 										RGBA {168 60 20 255}
 									}
-									image_path string {"image/system/dot.png"}
 									visible digit {0}
-									geometry rectangle {8 11 6 6}
+									geometry rectangle {6 10 8 8}
 								}
 								ImageFace {
 									name string {"logo"}
@@ -3055,13 +3053,12 @@ Project {
 									visible_condition digit {4}
 									visible_compare digit {4}
 								}
-								ImageFace {
+								ColorFace {
 									name string {"dot"}
 									color [1] {
-										RGBA {71 71 80 255}
+										RGBA {168 60 20 255}
 									}
-									image_path string {"image/system/dot.png"}
-									geometry rectangle {6 10 4 4}
+									geometry rectangle {6 9 6 6}
 								}
 								TextFace {
 									name string {"label"}

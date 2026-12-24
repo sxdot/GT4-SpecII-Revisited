@@ -2396,7 +2396,7 @@ private:
     void face_internet(menu::LobbyView& v) {
         const std::string& error = net::relay_directory().error();
         const int total = net::relay_directory().total();
-        face_list(v, "internet" + std::to_string(internet_offset_), "Internet Lobbies", error.empty() ? std::to_string(total) + " public lobbies on " + browsed_relay() : error, true, 0);
+        face_list(v, "internet" + std::to_string(internet_offset_), "Internet Lobbies", error.empty() ? std::to_string(total) + (total == 1 ? " public lobby on " : " public lobbies on ") + browsed_relay() : error, true, 0);
         face_lobbies_ = internet_lobbies();
         menu::LobbyRows rows;
         for (const net::DirectoryLobby& l : face_lobbies_) {
@@ -2429,7 +2429,7 @@ private:
         head += "   " + std::to_string(ns.players().size()) + " of " + std::to_string(host ? player_limit_ : l.host_member().player_limit) + " players" + roster_extra_title();
         t["subtitle"] = head;
         if (ns.via_server()) {
-            const std::string code = rv::format_code(host ? ns.code() : rv::normalize_code(code_));
+            const std::string code = rv::format_code(ns.session_code());
             t["code_label"] = "SESSION CODE", t["code"] = code.empty() ? "Getting a code..." : code;
         }
 
@@ -2843,7 +2843,12 @@ private:
         }
         if (!face_room()) return;
         if (verb == "chat") chat_open_request_ = true;
-        else if (verb == "code") copy_code();
+        else if (verb == "code") {
+            // (the one joined, which a lobby of the list or a link did not leave in the player's own text)
+            const std::string typed = std::exchange(code_, net::lobby().session().session_code());
+            copy_code();
+            code_ = typed;
+        }
         else if (verb == "ready" || verb == "start") lobby_action(row_of(Slot::Go), 0, true);
     }
     void face_back() {
