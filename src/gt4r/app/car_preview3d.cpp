@@ -9,6 +9,8 @@
 #include "gt4r/script/vm.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 
 namespace gt4r {
 
@@ -63,6 +65,9 @@ void CarPreview3D::point(Slot& s, const std::string& label, int paint) {
     const std::string key = label + "#" + std::to_string(paint);
     if (key == s.shown) return;
     s.shown = key;
+    // Close -> back -> spin starts on first entry only: switching car or paint while
+    // spinning keeps the camera and angle going (Johan's old video switched clean).
+    if (!s.spinning) s.spin_age = 0;
     set_property(s.face->data, "car_code", "string", {label});
     set_property(s.face->data, "car_color", "digit", {std::to_string(std::max(paint, 0))});
     if (const auto it = s.face->extras.find("car_model"); it != s.face->extras.end())
@@ -70,13 +75,41 @@ void CarPreview3D::point(Slot& s, const std::string& label, int paint) {
             if (auto model = cell->value.as<menu::CarModelObject>()) model->m.placed_car = label;
 }
 
+// Johan's spin, exactly as his video: the car starts CLOSE (camera zoomed in), the camera
+// GOES BACK to the full car over about 1.5 s, and the car slow-360-spins (turntable motion 1,
+// ~18.7 deg/s) the whole time, also while car/paint changes (a change keeps it going).
+void CarPreview3D::apply_spin(Slot& s, bool spin) {
+    s.spinning = spin;
+    if (const auto it = s.face->extras.find("car_model"); it != s.face->extras.end())
+        if (auto cell = std::dynamic_pointer_cast<script::Variable>(it->second))
+            if (auto model = cell->value.as<menu::CarModelObject>()) {
+                model->m.motion = spin ? 1 : 0;
+                if (!spin) { // other filters stay default/still: no leftover turntable angle or velocity
+                    model->m.yaw = 150;
+                    model->m.spin_force = model->m.spin_velocity = 0;
+                    s.spin_age = 0;
+                }
+            }
+    float z = 7.2f; // the full-car camera distance
+    if (spin) {
+        const float t = std::min(1.0f, s.spin_age / 90.0f);
+        const float ease = 1.0f - (1.0f - t) * (1.0f - t);
+        z = 4.3f + (7.2f - 4.3f) * ease; // close -> back
+        ++s.spin_age;
+    }
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.2f", double(z));
+    set_property(s.face->data, "camera_trans", "", {"0", "1.35", buf});
+}
+
 bool CarPreview3D::draw(App& app, const std::string& label, int paint, const SDL_FRect& dst,
-                        const std::vector<std::pair<std::string, int>>& neighbors) {
+                        const std::vector<std::pair<std::string, int>>& neighbors, bool spin) {
     std::vector<Card> cards{{label, paint, dst, false}};
     if (label.empty() || dst.w <= 0 || dst.h <= 0 || !app.gpu() || !app.db()) return false;
     if (!cars_) cars_ = std::make_unique<MenuCars>(app);
     Slot& s = slot(0);
     point(s, label, paint);
+    apply_spin(s, spin);
     ++frame_;
     cars_->begin_frame(frame_, frame_);
     const bool ready = cars_->preload(label, paint);
@@ -102,6 +135,7 @@ void CarPreview3D::draw_grid(App& app, std::vector<Card>& cards) {
         if (c.label.empty() || c.dst.w <= 0 || c.dst.h <= 0) continue;
         Slot& s = slot(i);
         point(s, c.label, c.paint);
+        apply_spin(s, c.spin); // close -> back -> slow 360 spin, only where asked
         c.modeled = cars_->preload(c.label, c.paint);
         const menu::Rect at{c.dst.x, c.dst.y * 480.0f / 360.0f, c.dst.w, c.dst.h * 480.0f / 360.0f};
         cars_->draw(*s.face, nullptr, "", at, c.dst, 1.0f);

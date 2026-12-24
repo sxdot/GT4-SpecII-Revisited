@@ -9,6 +9,7 @@
 
 #include "gt4r/app/car_icon.h"
 #include "gt4r/app/car_picker.h"
+#include "gt4r/app/makers_picker.h"
 #include "gt4r/app/car_preview3d.h"
 #include "gt4r/app/online.h"
 #include "gt4r/app/race_common.h"
@@ -115,6 +116,12 @@ public:
         }
         if (playlist_) playlist_to(*playlist_, rt_.game().bgm_playlist); // (the last race's songs: the next one goes on from them)
         search_.poll();
+        if (power_typing_) {
+            edit_custom_power(app);
+            gt3r::MenuInput none;
+            lobby_update(none);
+            return;
+        }
         if (name_typing_) {
             edit_lobby_name(app);
             gt3r::MenuInput none;
@@ -137,8 +144,19 @@ public:
             if (name_keys_.is_open()) name_keys_.draw(ui, lobby_name_);
             else ui.footer("Type the lobby name, Enter to finish, Esc to cancel");
         }
+        if (power_typing_) {
+            if (power_keys_.is_open()) power_keys_.draw(ui, power_query_);
+            else ui.footer("Type your max power, Enter to finish, Esc to cancel");
+        }
     }
     void on_event(App& app, const SDL_Event& e) override {
+        if (power_typing_) {
+            if (e.type == SDL_EVENT_TEXT_INPUT) power_keys_.close();
+            if (power_keys_.is_open()) return pointer_.event(e);
+            const gt3r::TextKeyboard::Result r = gt3r::text_field_event(e, power_query_, false);
+            if (r != gt3r::TextKeyboard::Result::None) power_typed_ = r;
+            return;
+        }
         if (name_typing_) {
             if (e.type == SDL_EVENT_TEXT_INPUT) name_keys_.close(); // a real keyboard types: ours is not needed
             if (name_keys_.is_open()) return pointer_.event(e);
@@ -157,7 +175,7 @@ public:
             t.party_size = int(s.players().size()), t.party_max = s.is_host() ? player_limit_ : net::lobby().host_member().player_limit;
         return true;
     }
-    gt3r::TouchLayout touch_layout() const override { return keyboard_open() || chat_open_ ? gt3r::TouchLayout::None : gt3r::TouchLayout::Menu; }
+    gt3r::TouchLayout touch_layout() const override { return keyboard_open() || chat_open_ || power_typing_ ? gt3r::TouchLayout::None : gt3r::TouchLayout::Menu; }
     // Joining from Discord (app/presence.h).
     std::optional<std::string> take_discord_join() override {
         if (!directory_join_.empty()) {
@@ -175,7 +193,7 @@ private:
     // Our rows of the lobby page.
     enum Row { kLobby, kWear, kBoost, kPlayerLimit, kCpuCars, kViewCars, kCarRules, kAllowedTires, kCar, kColor, kTires, kGearbox, kAsm, kTcs };
     // The car rules' page.
-    enum RulesRow { kRPower, kRGarage, kRNitrous, kRAnyCar, kRCpuTires, kRBack, kRRows };
+    enum RulesRow { kRPower, kRCustomPower, kRGarage, kRNitrous, kRAnyCar, kRCpuTires, kRBack, kRRows };
     // The allowed tires' page: a row per kind, then these.
     enum TiresRow { kTAll = net::kTireKinds, kTBack, kTRows };
     // Garage cars on the Change car row: their place in garage_, or -1 for the disc car.
@@ -647,7 +665,7 @@ private:
     void draw_car_card(Ui&, const SDL_FRect& view) override {
         if (choice_.label.empty()) return;
         const float pic_h = view.h, pic_w = pic_h * 5.0f / 3.0f;
-        if (!card_preview_.draw(app_, choice_.label, choice_.paint, view))
+        if (!card_preview_.draw(app_, choice_.label, choice_.paint, view, {}, true)) // YOUR CAR spins too: close -> back -> 360
             (void)card_icon_.draw_scaled(app_, choice_.label, view.x + (view.w - pic_w) / 2, view.y, pic_h);
     }
 
@@ -708,7 +726,7 @@ private:
             std::find(favorites_.begin(), favorites_.end(), choice_.label) == favorites_.end())
             return "the host allows each player's favorites alone";
         if (std::string why = l.patch_problem(choice_.label); !why.empty()) return why;
-        return l.check_car ? l.check_car(with_digest(), l.host_member().limits) : std::string();
+        return l.choice_problem(with_digest(), l.host_member().limits); // cached: the check builds the car, never per frame
     }
     std::string remote_problem() const override {
         net::Lobby& l = net::lobby();
@@ -755,6 +773,42 @@ private:
         while (!lobby_name_.empty() && lobby_name_.front() == ' ') lobby_name_.erase(0, 1);
         if (!can_show(lobby_name_)) lobby_name_.clear();
         settings_changed(); // (to the players in the lobby, and the lobby list)
+        remember();
+    }
+
+    // ---- Car Rules custom max power: type your own number (in the shown unit, HP for Johan).
+    void ask_custom_power() {
+        power_typing_ = true, power_typing_started_ = false, power_typed_ = gt3r::TextKeyboard::Result::None;
+        power_query_ = limits_.max_power ? std::to_string(int(std::lround(float(limits_.max_power) * power_factor_))) : std::string();
+        if (game_keyboard()) power_keys_.open("Custom max power", "Max " + power_name_, false);
+    }
+    void edit_custom_power(App& app) {
+        if (!power_typing_started_) {
+            power_typing_started_ = true;
+            power_window_ = SDL_GetRenderWindow(app.renderer());
+            gt3r::start_text_input(power_window_, game_keyboard());
+            return;
+        }
+        gt3r::TextKeyboard::Result r = std::exchange(power_typed_, gt3r::TextKeyboard::Result::None);
+        if (power_keys_.is_open())
+            if (const gt3r::TextKeyboard::Result pressed = power_keys_.update(app.menu(), app_.pointer(), power_query_);
+                pressed != gt3r::TextKeyboard::Result::None)
+                r = pressed;
+        std::string digits; // digits only, as the custom max HP search
+        for (const char ch : power_query_)
+            if (ch >= '0' && ch <= '9' && digits.size() < 5) digits += ch;
+        power_query_ = digits;
+        if (r == gt3r::TextKeyboard::Result::None) return;
+        power_typing_ = false;
+        power_keys_.close();
+        gt3r::stop_text_input(power_window_), power_window_ = nullptr;
+        app.menu().suppress();
+        if (r == gt3r::TextKeyboard::Result::Cancel) return;
+        const int typed = digits.empty() ? 0 : std::atoi(digits.c_str());
+        // Stored in PS; rounded so a car showing exactly the typed HP is at the limit (<=).
+        const float factor = power_factor_ > 0 ? power_factor_ : 1.0f;
+        limits_.max_power = u16(std::clamp(int(std::lround(float(typed) / factor)), 0, 1500));
+        settings_changed();
         remember();
     }
 
@@ -1042,8 +1096,11 @@ private:
         const gt3r::UiRect input = chat_input_rect(), send = chat_send_rect();
         ui.fill_round(input.x, input.y, input.w, input.h, 4, colors::kBackground);
         ui.frame_round(input.x, input.y, input.w, input.h, 4, 1, colors::kAccent);
-        const std::string shown = chat_input_.empty() ? (app_.touch_ui() ? "Tap here to type..." : "Type a message...") : chat_input_ + "_";
-        ui.text(input.x + 6, input.y + 5, Ui::clip(shown, input.w - 12), chat_input_.empty() ? colors::kDim : colors::kText);
+        // The end of the text in view (a long message used to clip its newest characters).
+        std::string shown = chat_input_.empty() ? (app_.touch_ui() ? "Tap here to type..." : "Type a message...") : chat_input_ + "_";
+        for (size_t from = 0; !chat_input_.empty() && Ui::text_width(shown) > input.w - 12 && from < chat_input_.size();)
+            shown = "..." + chat_input_.substr(++from) + "_";
+        ui.text(input.x + 6, input.y + 5, shown, chat_input_.empty() ? colors::kDim : colors::kText);
         ui.fill_round(send.x, send.y, send.w, send.h, 4, kGreen.fill);
         ui.frame_round(send.x, send.y, send.w, send.h, 4, 1, kGreen.edge);
         ui.text_center_in(send.x, send.w, send.y + 5, "Send", colors::kText);
@@ -1249,12 +1306,13 @@ private:
         options.favorites = rt_.game().favorite_cars;
         options.now = {cpu_choices_[size_t(i)].label, cpu_choices_[size_t(i)].paint};
         options.allowed = [](const CarCatalog::Car& c) { return net::lobby().patch_problem(c.label).empty(); };
+        options.max_power_ps = net::lobby().host_member().limits.max_power;
         options.keep_open = [](App&) {
             net::Lobby& l = net::lobby();
             l.poll();
             return !l.closed() && l.active() && l.session().in_lobby();
         };
-        app_.push(make_car_picker(app_, cars_, options, [this, i](const PickedCar& picked) {
+        app_.push(make_makers_picker(app_, cars_, options, [this, i](const PickedCar& picked) {
             net::CarChoice& choice = cpu_choices_[size_t(i)];
             choice = net::CarChoice{};
             choice.label = picked.label;
@@ -1523,6 +1581,9 @@ private:
         if (!net::lobby().host() || (!h && !cross)) return;
         switch (row) {
         case kRPower: limits_.max_power = u16(std::clamp(int(limits_.max_power) + 25 * (h ? h : 1), 0, 1500)); break;
+        case kRCustomPower:
+            if (cross) ask_custom_power();
+            return; // typing finishes it (settings_changed/remember there)
         case kRGarage: limits_.garage_cars = !limits_.garage_cars; break;
         case kRAnyCar: limits_.any_car = !limits_.any_car; break;
         case kRNitrous: limits_.no_nitrous = !limits_.no_nitrous; break;
@@ -1546,19 +1607,21 @@ private:
                              : "Your car must meet these rules before you can ready up.",
                 colors::kDim);
         const std::string values[kRRows] = {r.max_power ? "Up to " + power_text(r.max_power) : std::string("No limit"),
+                                            host ? std::string("(type your ") + power_name_ + ")" : std::string(""),
                                             r.garage_cars ? "Allowed, with their parts and settings" : "Not allowed",
                                             r.no_nitrous ? "Off for every car" : "Allowed",
                                             r.any_car ? "Every car" : "Each player's favorites",
                                             r.cpu_tire >= 0 ? tire_name(r.cpu_tire) : std::string("Their own"), ""};
-        const char* labels[kRRows] = {"Power limit", "Garage cars", "Nitrous", "Cars", "CPU tires", "Back to the lobby"};
-        static const char* const kHelp[kRRows] = {"The car's power as it races, its parts and settings counted.",
+        const char* labels[kRRows] = {"Power limit", "Custom max power", "Garage cars", "Nitrous", "Cars", "CPU tires", "Back to the lobby"};
+        static const char* const kHelp[kRRows] = {"The car's power as it races, its parts and settings counted. Cars at or under it (<=) may race.",
+                                                  "Type your own max power number. Cars at or under it (<=) may race.",
                                                   "Gran Turismo mode's cars from your saved game.",
                                                   "Garage cars' nitrous kits: off makes them race without it.",
                                                   "Each player's favorites alone, or every car of the disc.",
                                                   "The tires the CPU cars race on (a car that cannot have them keeps its own).", ""};
         for (int i = 0; i < kRRows; ++i)
             draw_row(ui, i, 52 + float(i) * 18 + (i == kRBack ? 6 : 0), i == rules_sel_, labels[i], values[i], host || i == kRBack,
-                     host && i != kRBack, 160, 620);
+                     host && i != kRBack && i != kRCustomPower, 160, 620);
         if (kHelp[rules_sel_][0]) ui.text(36, 52 + float(kRRows) * 18 + 14, kHelp[rules_sel_], colors::kDim);
         const std::string why = ready_problem();
         ui.text(36, 52 + float(kRRows) * 18 + 32, Ui::clip(car_text() + (why.empty() ? std::string(" is allowed") : ": " + why), 580),
@@ -1910,11 +1973,18 @@ private:
         return &cars_->paints(label);
     }
     // The garage's cars the host lets race (their places in garage_).
-    std::vector<int> usable_garage() const {
+    std::vector<int> usable_garage() {
         std::vector<int> out;
-        if (!net::lobby().host_member().limits.garage_cars) return out;
-        for (size_t k = 0; k < garage_.size(); ++k)
-            if (net::lobby().patch_problem(garage_[k].choice.label).empty()) out.push_back(int(k));
+        const net::LobbyLimits& limits = net::lobby().host_member().limits;
+        if (!limits.garage_cars) return out;
+        for (size_t k = 0; k < garage_.size(); ++k) {
+            if (!net::lobby().patch_problem(garage_[k].choice.label).empty()) continue;
+            if (limits.max_power) { // as raced, at or under the limit (<=)
+                const int power = figures_of(garage_[k].choice).first;
+                if (power <= 0 || power > int(limits.max_power)) continue;
+            }
+            out.push_back(int(k));
+        }
         return out;
     }
     // A garage car (its place in garage_), or the disc car last chosen.
@@ -1942,6 +2012,7 @@ private:
         const bool any = net::lobby().host_member().limits.any_car;
         std::set<std::string> favorites(favorites_.begin(), favorites_.end());
         o.allowed = [any, favorites](const CarCatalog::Car& c) { return (any || favorites.count(c.label) > 0) && net::lobby().patch_problem(c.label).empty(); };
+        o.max_power_ps = net::lobby().host_member().limits.max_power; // only cars <= the limit appear
         o.keep_open = [](App&) {
             net::Lobby& l = net::lobby();
             l.poll();
@@ -1960,7 +2031,7 @@ private:
             announce();
             remember();
         };
-        app_.push(make_car_picker(app_, cars_, o, [this](const PickedCar& c) {
+        app_.push(make_makers_picker(app_, cars_, o, [this](const PickedCar& c) {
             take_garage(kDiscCar);
             const bool same = choice_.label == c.label;
             choice_.label = c.label, choice_.paint = u8(std::clamp(c.paint, 0, 127));
@@ -2176,6 +2247,11 @@ private:
     gt3r::TextKeyboard name_keys_;
     gt3r::TextKeyboard::Result name_typed_ = gt3r::TextKeyboard::Result::None;
     SDL_Window* name_window_ = nullptr;
+    bool power_typing_ = false, power_typing_started_ = false;
+    std::string power_query_;
+    gt3r::TextKeyboard power_keys_;
+    gt3r::TextKeyboard::Result power_typed_ = gt3r::TextKeyboard::Result::None;
+    SDL_Window* power_window_ = nullptr;
     gt3r::TextKeyboard chat_keys_;
     SDL_Window* chat_window_ = nullptr;
     int chat_quick_ = 0, chat_scroll_ = 0, chat_unread_ = 0, chat_focus_ = 0;

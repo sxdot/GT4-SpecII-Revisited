@@ -1,6 +1,6 @@
 // Quick race: any event of the game with any car, nothing to unlock, nothing written to the saved game. Gran Turismo mode's events
 // (each race of its event lists, championships' races one at a time), the license tests (the test itself, or a free run on its
-// course), the missions and Arcade's single race on any course, each with the player's choice of car and color (car_picker.h).
+// course), the missions and Arcade's single race on any course, each with the player's choice of car and color (makers_picker.h: the same makers layer as the online lobby).
 //
 // Pages: the event lists, an event list's events, then the setup (car, color, gearbox; Arcade: difficulty and laps; a license test:
 // the test or a free run) and Start. The race runs on menus of its own (a new game's, booted for it, holding every license, so
@@ -28,6 +28,7 @@
 
 #include "gt4r/app/app.h"
 #include "gt4r/app/car_picker.h"
+#include "gt4r/app/makers_picker.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/race_common.h"
 #include "gt4r/app/text_field.h"
@@ -190,7 +191,7 @@ public:
             return;
         }
         if (std::exchange(script_cars_, false)) {
-            app.push(make_car_picker(app, cars_, {"QUICK RACE: YOUR CAR", car_}, [this](const PickedCar& c) { car_ = c, keep(); }));
+            app.push(make_makers_picker(app, cars_, {"QUICK RACE: YOUR CAR", car_}, [this](const PickedCar& c) { car_ = c, keep(); }));
             return;
         }
         if (script_custom_start_) {
@@ -467,7 +468,7 @@ private:
                 CarPickerOptions o;
                 o.title = "QUICK RACE: YOUR CAR", o.now = car_;
                 if (prologue_) o.allowed = [this](const CarCatalog::Car& c) { return prologue_races_.count(c.label) > 0; }; // (its arcade's cars)
-                app_.push(make_car_picker(app_, cars_, o, [this](const PickedCar& c) { car_ = c, keep(); }));
+                app_.push(make_makers_picker(app_, cars_, o, [this](const PickedCar& c) { car_ = c, keep(); }));
             };
         });
         {
@@ -622,7 +623,7 @@ private:
         CarPickerOptions o;
         o.title = who < 0 ? std::string("CUSTOM RACE: YOUR CAR") : "CUSTOM RACE: OPPONENT " + std::to_string(who + 1);
         o.now = who < 0 ? custom_.car : custom_.opponents[size_t(who)];
-        app_.push(make_car_picker(app_, cars_, o, [this, who](const PickedCar& c) {
+        app_.push(make_makers_picker(app_, cars_, o, [this, who](const PickedCar& c) {
             if (who < 0) custom_.car = c;
             else if (who < int(custom_.opponents.size())) custom_.opponents[size_t(who)] = c;
             keep_custom();

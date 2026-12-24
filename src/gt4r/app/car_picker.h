@@ -118,6 +118,7 @@ struct CarPickerOptions {
     PickedCar now;                       // shown first (its maker's list, its color)
     // Which cars may be chosen (null: all); the others are not listed.
     std::function<bool(const CarCatalog::Car&)> allowed;
+    int max_power_ps = 0; // lobby power limit in PS (0: none): only cars at or under it (<=) are allowed
     bool colors = true; // a color page after the car (else paint 0, or now.paint when the car is now's)
     // The saved game's favorite cars (labels), shown with the picker's own favorites (below) in its
     // Favorites list and counted as favorites there. The online lobby passes its game's, so the
@@ -139,7 +140,15 @@ struct CarPickerOptions {
     std::function<void(int)> garage_chosen;
     // Called every frame while the picker is shown (the page under it does not run then); false closes it without a choice.
     std::function<bool(App&)> keep_open;
+    int start_tab = 0;        // old-section tab to open on (0 makers, 6 garage, 1 find, 2 fastest, 7 rally, 3 favorites, 4 recent, 5 every)
+    bool return_on_back = false; // opened over the v1 makers layer: Triangle / Makers tab returns there
 };
+
+// The maker's real country flag as 48x32 RGBA (empty: unknown maker), painted as the
+// makers grid paints it; the v1 makers layer draws it small on every maker tile.
+std::vector<u8> maker_flag_rgba(const std::string& maker_key);
+// Records a chosen car at the front of the Recent section (config [car_picker]).
+void record_recent_car(gt3r::IniDocument& config, const PickedCar& picked);
 
 // The menus' configuration for reading the disc's projects without running them (no data folder: nothing is written), in
 // the disc's language when `project` has it.

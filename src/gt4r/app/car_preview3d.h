@@ -36,13 +36,14 @@ public:
     // `neighbors` (label, paint) too so scrolling to them is immediate. True when the model was drawn;
     // false while it loads or when 3D is unavailable, so the caller's fallback picture stays.
     bool draw(App& app, const std::string& label, int paint, const SDL_FRect& dst,
-              const std::vector<std::pair<std::string, int>>& neighbors = {});
+              const std::vector<std::pair<std::string, int>>& neighbors = {}, bool spin = false);
 
     struct Card {
         std::string label;
         int paint = 0;
         SDL_FRect dst{};
         bool modeled = false; // out: the model was drawn (else the caller's fallback stays)
+        bool spin = false;    // the car slowly 360-spins by itself (turntable motion)
     };
     // Draws every card's model in one frame (slots are kept by position between calls). Each card's
     // `modeled` says whether its model was drawn.
@@ -52,9 +53,12 @@ private:
     struct Slot {
         std::shared_ptr<menu::LiveWidget> face; // the synthetic CarFace, kept so its car stays built
         std::string shown;                      // label#paint the face is set to
+        int spin_age = 0;                       // frames since the spin started (close -> back -> spin)
+        bool spinning = false;                  // the slot is in its spin (switching car/paint keeps it going)
     };
     Slot& slot(size_t i);
     void point(Slot& slot, const std::string& label, int paint);
+    void apply_spin(Slot& slot, bool spin); // close -> back -> slow 360 spin (car_preview3d.cpp)
 
     std::unique_ptr<MenuCars> cars_; // made on first use, when the app has a GPU
     std::vector<Slot> slots_;
