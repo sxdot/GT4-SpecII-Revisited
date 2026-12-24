@@ -147,7 +147,11 @@ public:
             for (const Pointer& a : app.pointer()) {
                 if (a.kind != Pointer::Kind::Click) continue;
                 for (int i = 0; i < kPages; ++i)
-                    if (tabs_[i].contains(a.x, a.y)) return turn_to(app, i);
+                    if (tabs_[i].contains(a.x, a.y)) {
+                        turn_to(app, i);
+                        if (i == kBoard && leaderboard_page_shown(app)) app.push(make_leaderboard_screen(app));
+                        return;
+                    }
             }
         if (m.pressed(PadButton::Triangle)) {
             back(app);
@@ -158,6 +162,7 @@ public:
         if (on_tabs_) {
             if (m.horizontal()) return turn_to(app, (page_ + m.horizontal() + kPages) % kPages, true);
             if (m.vertical() > 0 || m.pressed(PadButton::Cross)) on_tabs_ = false;
+            if (page_ == kBoard && m.pressed(PadButton::Cross) && leaderboard_page_shown(app)) app.push(make_leaderboard_screen(app));
             return;
         }
         const PageRows::Done done = rows_.update(app);
@@ -213,7 +218,7 @@ private:
         rows_.selected = 0, rows_.scroll.first = 0;
         on_tabs_ = keep_tabs;
         look_again_ = page == kMods || page == kDisc;
-        if (page == kBoard && board_.state() != net::BoardQuery::State::Asking) ask_board(""); // (afresh each visit)
+        if (page == kBoard && !leaderboard_page_shown(app) && board_.state() != net::BoardQuery::State::Asking) ask_board(""); // (afresh each visit)
     }
     void back(App& app) {
         if (page_ == kBoard && !board_.course().empty()) { // a track's times: back to every track's fastest
@@ -941,6 +946,13 @@ private:
             rows_.info("Online leaderboard", "open a Spec II disc to see it");
             return;
         }
+        // The page on the game's own menus (screen_leaderboard.cpp); what follows is for when that cannot be shown.
+        if (leaderboard_page_shown(app)) {
+            App* a = &app;
+            rows_.action("Online leaderboard", "every track's fastest laps, by class, drivetrain, car and tuning", "open it", [a] { a->push(make_leaderboard_screen(*a)); });
+            board_rows(app);
+            return;
+        }
         // (on a fresh visit the screen may have opened on this page: ask once)
         if (board_.state() == Q::State::Idle) ask_board("");
         const bool all = board_.course().empty();
@@ -984,6 +996,10 @@ private:
             break;
         }
         rows_.heading("");
+        board_rows(app);
+    }
+
+    void board_rows(App& app) {
         rows_.info("Your name there", Scoreboard::named(app) ? Scoreboard::player_name(app) + "  (set in Online battle)" : std::string("none yet: set it in Online battle"));
         rows_.action("See it on the web", "gtmods.site", "open the page", [] { SDL_OpenURL("https://gtmods.site/gt4-re-specii/leaderboards"); });
     }

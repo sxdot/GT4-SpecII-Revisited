@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 MAGIC = b"GT4D"
 VERSION = 1
-PUBLISH, WITHDRAW, BROWSE, ACK, LISTINGS, CHALLENGE, ERROR, SUBMIT_TIME, TIME_RESULT, TICKET_REQUEST, TICKET, BOARD_REQUEST, BOARD = range(1, 14)
+PUBLISH, WITHDRAW, BROWSE, ACK, LISTINGS, CHALLENGE, ERROR, SUBMIT_TIME, TIME_RESULT, TICKET_REQUEST, TICKET, BOARD_REQUEST, BOARD, BOARD_DETAILS = range(1, 15)
 # A best lap's answer: kept, not faster than the player's own, refused (the text says why), not taken now, or held for the
 # website's administrators to look at.
 TIME_SAVED, TIME_SLOWER, TIME_REFUSED, TIME_UNAVAILABLE, TIME_HELD = range(1, 6)
@@ -59,6 +59,8 @@ MAX_LAPS = 200
 BOARD_URL = os.environ.get("GT4R_BOARD_URL", SCORES_URL)
 BOARD_TTL = 30.0
 BOARD_TUNES = ("", "stock", "tuned")
+BOARD_CLASSES = ("", "gt300", "gt500", "rally")  # (as the website names them; the place is the number sent)
+BOARD_DRIVETRAINS = ("", "FF", "FR", "MR", "RR", "4WD")
 BOARD_REPLY_LIMIT = 1300  # (below the game's 1400-byte receive buffer, as LISTINGS)
 
 
@@ -211,28 +213,38 @@ def post_time(entry: dict) -> tuple[int, int, str]:
     return TIME_UNAVAILABLE, 0, "The scoreboard is not available now"
 
 
-def fetch_board(course: str, tune: str) -> list[dict] | None:
-    """The website's leaderboard: one track's 20 fastest, or with no track the fastest of each track. None when it does not
-    answer."""
-    query = "&".join(f"{k}={quote(v, safe='')}" for k, v in (("course", course), ("tune", tune)) if v)
+def fetch_board(course: str, tune: str, car_class: str = "", drivetrain: str = "", car: str = "") -> list[dict] | None:
+    """The website's leaderboard: one track's 20 fastest, or with no track the fastest of each track, of the cars asked for.
+    None when it does not answer."""
+    asked = (("course", course), ("tune", tune), ("class", car_class), ("drivetrain", drivetrain), ("car", car))
+    query = "&".join(f"{k}={quote(v, safe='')}" for k, v in asked if v)
     try:
         with urllib.request.urlopen(BOARD_URL + ("?" + query if query else ""), timeout=3) as response:
             times = json.load(response)["times"]
         return [{"course": str(t["course"]), "course_name": str(t.get("course_name") or t["course"]),
-                 "player": str(t["player"]), "car_name": str(t.get("car_name") or t["car"]),
-                 "time_ms": int(t["time_ms"]), "tune": 1 if t.get("tune") else 0} for t in times]
+                 "player": str(t["player"]), "car": str(t["car"]), "car_name": str(t.get("car_name") or t["car"]),
+                 "time_ms": int(t["time_ms"]), "tune": int(t.get("tune") or 0) & 255, "rank": min(int(t.get("rank") or 0), 65535),
+                 "class": _place(BOARD_CLASSES, t.get("class")), "drivetrain": _place(BOARD_DRIVETRAINS, t.get("drivetrain")),
+                 "set_at": max(0, min(int(t.get("set_at") or 0), 0xFFFFFFFF))} for t in times]
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
-def board_body(rows: list[dict], offset: int) -> bytes:
+def _place(names: tuple, name) -> int:
+    return names.index(name) if name in names else 0
+
+
+def board_body(rows: list[dict], offset: int, details: bool = False) -> bytes:
     """A BOARD reply: u8 status (1 ok), u16 total, u16 offset, u8 count, then the rows from offset that fit: str course,
-    str course name, str player, str car name, u32 time (ms), u8 tuned. The game asks again from offset + count for more."""
+    str course name, str player, str car name, u32 time (ms), u8 tuned. The game asks again from offset + count for more.
+    BOARD_DETAILS: the same, the last byte what was tuned (bits), then str car, u8 class, u8 drivetrain, u16 rank, u32 set at."""
     body = bytearray(struct.pack("<BHHB", TIME_SAVED, min(len(rows), 65535), min(offset, 65535), 0))
     count = 0
     for row in rows[offset:offset + 255]:
         encoded = (_string(row["course"][:40]) + _string(row["course_name"][:50]) + _string(row["player"][:16]) +
-                   _string(row["car_name"][:60]) + struct.pack("<IB", row["time_ms"], row["tune"]))
+                   _string(row["car_name"][:60]) + struct.pack("<IB", row["time_ms"], row["tune"] if details else 1 if row["tune"] else 0))
+        if details:
+            encoded += _string(row["car"][:64]) + struct.pack("<BBHI", row["class"], row["drivetrain"], row["rank"], row["set_at"])
         if len(body) + len(encoded) + 14 > BOARD_REPLY_LIMIT:
             break
         body += encoded
@@ -251,7 +263,7 @@ class Directory:
         self.tickets_rate: dict[str, tuple[float, int]] = {}
         self.posting = threading.BoundedSemaphore(4)  # best laps on their way to the website at once
         self.boards_rate: dict[str, tuple[float, int]] = {}
-        self.boards: dict[tuple[str, str], tuple[float, list[dict]]] = {}  # (course, tune): (when, rows)
+        self.boards: dict[tuple[str, ...], tuple[float, list[dict]]] = {}  # what was asked (fetch_board's): (when, rows)
         self.fetching = threading.Lock()  # one leaderboard asked of the website at a time
 
     def check_sessions(self):
@@ -277,9 +289,8 @@ class Directory:
             except Exception as e:  # (never stops listing lobbies)
                 print(f"session check failed: {e!r}", flush=True)
 
-    def board(self, course: str, tune: str) -> list[dict] | None:
+    def board(self, *key: str) -> list[dict] | None:
         """A leaderboard from the cache, or the website's when the cache has none newer than BOARD_TTL."""
-        key = (course, tune)
         with self.lock:
             kept = self.boards.get(key)
         if kept and time.time() - kept[0] < BOARD_TTL:
@@ -289,7 +300,7 @@ class Directory:
                 kept = self.boards.get(key)
             if kept and time.time() - kept[0] < BOARD_TTL:
                 return kept[1]
-            rows = fetch_board(course, tune)
+            rows = fetch_board(*key)
             if rows is None:
                 return kept[1] if kept else None  # (an older one rather than none)
             with self.lock:
@@ -424,15 +435,20 @@ class Directory:
                 else:
                     self._reply(sock, addr, TICKET, cookie, bytes((TIME_SAVED,)) + _string(make_ticket(player, course, car, time.time())))
             elif kind == BOARD_REQUEST:
-                # str course ("": the fastest of each track), u8 tune (0 both, 1 stock, 2 tuned), u16 offset
+                # str course ("": the fastest of each track), u8 tune (0 both, 1 stock, 2 tuned), u16 offset; then from games that
+                # read BOARD_DETAILS u8 1, u8 class, u8 drivetrain, str car (the others' requests are zeros from there on)
                 course, tune, offset = r.string(40).strip(), r.u8(), r.u16()
-                if tune >= len(BOARD_TUNES):
-                    raise ValueError("invalid tune")
-                rows = None if self._counted("boards_rate", BOARDS_PER_MINUTE, addr) else self.board(course, BOARD_TUNES[tune])
+                details = r.pos < len(r.body) and r.u8() == 1
+                car_class, drivetrain, car = (r.u8(), r.u8(), r.string(64).strip()) if details else (0, 0, "")
+                if tune >= len(BOARD_TUNES) or car_class >= len(BOARD_CLASSES) or drivetrain >= len(BOARD_DRIVETRAINS):
+                    raise ValueError("invalid board")
+                rows = None if self._counted("boards_rate", BOARDS_PER_MINUTE, addr) else \
+                    self.board(course, BOARD_TUNES[tune], BOARD_CLASSES[car_class], BOARD_DRIVETRAINS[drivetrain], car)
+                answer = BOARD_DETAILS if details else BOARD
                 if rows is None:
-                    self._reply(sock, addr, BOARD, cookie, struct.pack("<BHHB", TIME_UNAVAILABLE, 0, 0, 0))
+                    self._reply(sock, addr, answer, cookie, struct.pack("<BHHB", TIME_UNAVAILABLE, 0, 0, 0))
                 else:
-                    self._reply(sock, addr, BOARD, cookie, board_body(rows, offset))
+                    self._reply(sock, addr, answer, cookie, board_body(rows, offset, details))
             elif kind == SUBMIT_TIME:
                 status, rank, text = self._submit_time(r, addr)
                 self._reply(sock, addr, TIME_RESULT, cookie, struct.pack("<BH", status, rank) + _string(text[:120]))

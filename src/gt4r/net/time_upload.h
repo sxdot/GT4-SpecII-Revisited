@@ -8,6 +8,8 @@
 #include "gt4r/base/types.h"
 #include "net/socket.h"
 
+#include <atomic>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -64,34 +66,63 @@ class BoardQuery {
 public:
     enum class State { Idle, Asking, Ready, Failed };
     enum class Tune : u8 { Both = 0, Stock = 1, Tuned = 2 };
+    // Which cars' times: the website's filters. A directory older than the details answers for the tune alone (detailed()).
+    struct Filter {
+        Tune tune = Tune::Both;
+        u8 car_class = 0;  // kClasses' place (0: all)
+        u8 drivetrain = 0; // kDrivetrains' place (0: all)
+        std::string car;   // its label ("": all)
+        bool needs_details() const { return car_class || drivetrain || !car.empty(); }
+        bool operator==(const Filter&) const = default;
+    };
+    static constexpr const char* kClasses[] = {"", "GT300", "GT500", "Rally"};
+    static constexpr const char* kDrivetrains[] = {"", "FF", "FR", "MR", "RR", "4WD"};
     struct Row {
         std::string course, course_name, player, car_name;
         u32 time_ms = 0;
         bool tuned = false;
+        // With details (else as here):
+        u8 tune = 0; // what was tuned (kTune*)
+        std::string car;
+        u8 car_class = 0, drivetrain = 0;
+        u16 rank = 0;   // its place on its track
+        u32 set_at = 0; // Unix time
     };
     static constexpr size_t kMaxRows = 200;
 
     void set_server(std::string server) { server_ = std::move(server); }
-    void start(std::string course, Tune tune); // course "": the fastest of each track
-    void poll();                               // every frame
+    // course "": the fastest of each track. Never waits: a server's name is looked up on a thread of its own.
+    void start(std::string course, Filter filter);
+    void start(std::string course, Tune tune) { start(std::move(course), Filter{tune, 0, 0, {}}); }
+    void poll(); // every frame
     State state() const { return state_; }
     const std::vector<Row>& rows() const { return rows_; } // Ready
     const std::string& course() const { return course_; }
-    Tune tune() const { return tune_; }
+    const Filter& filter() const { return filter_; }
+    // Ready: the rows have their details and are the filter's (false: from an older directory, which knows only the tune).
+    bool detailed() const { return detailed_; }
 
     // A BOARD answer's body (after the cookie) into rows: false when it is not one. (Tests.)
-    static bool read_answer(ByteSpan body, u8& status, u16& total, u16& offset, std::vector<Row>& rows);
+    static bool read_answer(ByteSpan body, u8& status, u16& total, u16& offset, std::vector<Row>& rows, bool details = false);
 
 private:
+    void open();
     void send();
     std::string server_, course_;
-    Tune tune_ = Tune::Both;
+    Filter filter_;
+    bool detailed_ = false;
     std::vector<Row> rows_;
     gt3r::net::Address address_;
     gt3r::net::UdpSocket socket_;
     State state_ = State::Idle;
     double started_ms_ = 0, sent_ms_ = 0;
     u64 cookie_ = 0;
+    struct Lookup { // shared with its thread, which may outlive this
+        std::atomic<bool> done{false};
+        gt3r::net::Address address;
+        bool found = false;
+    };
+    std::shared_ptr<Lookup> lookup_;
 };
 
 class TimeUpload {

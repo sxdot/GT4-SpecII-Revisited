@@ -63,5 +63,10 @@ lets the website refuse a banned game under any name.
 `BOARD_REQUEST` (12): str track (empty: the fastest of each track), u8 cars (0 both, 1 stock, 2 tuned), u16 first row.
 `BOARD` (13): u8 status (1 ok, 4 not available), u16 rows in all, u16 first row, u8 rows here, then per row str track, str
 track name, str player, str car name, u32 time in ms, u8 tuned; under 1300 bytes, so the game asks again from the next row.
+A request may go on with u8 1, u8 class (0 all, 1 GT300, 2 GT500, 3 rally), u8 drivetrain (0 all, 1 FF, 2 FR, 3 MR, 4 RR, 5 4WD)
+and str car (its label; empty: all). It is answered by `BOARD_DETAILS` (14): as `BOARD`, but the row's last byte has what was
+tuned (1 settings, 2 parts, 4 tires), then str car, u8 class, u8 drivetrain, u16 place on its track, u32 when it was set (Unix
+time). An older directory answers such a request with `BOARD`, all cars; an older game's request is zeros there.
+
 The rows come from the website's `GT4R_BOARD_URL` (default: `GT4R_SCORES_URL`, a GET), kept 30 seconds; at most 60
 questions a minute from one address.

@@ -170,3 +170,41 @@ TEST(board_query_reads_its_rows_in_parts) {
     for (int i = 0; i < 2000000 && board.state() == net::BoardQuery::State::Asking; ++i) board.poll();
     CHECK(board.state() == net::BoardQuery::State::Failed);
 }
+
+// The website's filters go with the request, and a directory that knows them answers with every column.
+TEST(board_query_asks_with_filters_and_reads_details) {
+    Clock clock;
+    Server server;
+    CHECK(server.socket.open_local(0));
+    net::BoardQuery board;
+    board.set_server("127.0.0.1:" + std::to_string(server.socket.local_port()));
+    board.start("", net::BoardQuery::Filter{net::BoardQuery::Tune::Stock, 2, 5, "skyline_jgtc_00"});
+    CHECK(server.receive() && server.packet[5] == 12);
+    rv::Reader r(ByteSpan(server.packet + 6, 1194));
+    rv::get_u64(r);
+    CHECK(r.str().empty() && r.u8_() == 1 && r.u16_() == 0);
+    CHECK(r.u8_() == 1 && r.u8_() == 2 && r.u8_() == 5 && r.str() == "skyline_jgtc_00" && r.ok());
+    server.socket.send_to(server.from, answer(14, 0, [&](rv::Writer& w) {
+        w.u8_(1), w.u16_(1), w.u16_(0), w.u8_(1);
+        w.str("tsukuba"), w.str("Tsukuba Circuit"), w.str("A"), w.str("Skyline"), w.u32_(60000), w.u8_(6);
+        w.str("skyline_jgtc_00"), w.u8_(2), w.u8_(99), w.u16_(7), w.u32_(1797842379);
+    }));
+    for (int i = 0; i < 2000000 && board.state() == net::BoardQuery::State::Asking; ++i) board.poll();
+    CHECK(board.state() == net::BoardQuery::State::Ready && board.detailed() && board.rows().size() == 1);
+    const net::BoardQuery::Row& row = board.rows()[0];
+    CHECK(row.tuned && row.tune == 6 && row.car == "skyline_jgtc_00" && row.car_class == 2 && row.rank == 7 && row.set_at == 1797842379);
+    CHECK(row.drivetrain == 0); // (one this game does not know)
+}
+
+// A server's name is looked up off the menus' thread: start() returns at once, and the answer is taken up by poll().
+TEST(board_query_looks_a_name_up_without_waiting) {
+    Clock clock;
+    Server server;
+    CHECK(server.socket.open_local(0));
+    net::BoardQuery board;
+    board.set_server("localhost:" + std::to_string(server.socket.local_port()));
+    board.start("tsukuba", net::BoardQuery::Tune::Both);
+    CHECK(board.state() == net::BoardQuery::State::Asking);
+    for (int i = 0; i < 500 && !server.socket.wait_readable(10); ++i) board.poll();
+    CHECK(server.receive() && server.packet[5] == 12);
+}

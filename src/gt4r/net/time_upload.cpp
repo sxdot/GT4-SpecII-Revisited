@@ -10,6 +10,9 @@
 #include <array>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
+#include <system_error>
+#include <thread>
 
 namespace gt4r::net {
 
@@ -17,7 +20,7 @@ namespace {
 
 namespace rv = gt3r::net;
 constexpr char kMagic[] = {'G', 'T', '4', 'D'};
-constexpr u8 kVersion = 1, kChallenge = 6, kError = 7, kSubmitTime = 8, kTimeResult = 9, kTicketRequest = 10, kTicket = 11, kBoardRequest = 12, kBoard = 13;
+constexpr u8 kVersion = 1, kChallenge = 6, kError = 7, kSubmitTime = 8, kTimeResult = 9, kTicketRequest = 10, kTicket = 11, kBoardRequest = 12, kBoard = 13, kBoardDetails = 14;
 constexpr size_t kRequestSize = 1200, kMaxLaps = 200;
 
 // This build's key, as cmake/scores_key.cmake scrambled it (byte i at (i * 13 + 5) % 32, XORed with its place's mask).
@@ -63,6 +66,11 @@ std::string directory_host(const std::string& server) {
     if (!server.empty()) return server;
     const char* configured = std::getenv("GT4R_DIRECTORY_HOST");
     return configured && *configured ? configured : "gtmods.site";
+}
+
+// An address in digits ("127.0.0.1:47640", "[::1]:5"): known without asking anyone.
+bool numeric_host(const std::string& host) {
+    return host.find_first_not_of("0123456789.:") == std::string::npos || (!host.empty() && host[0] == '[');
 }
 
 void begin(rv::Writer& w, u8 kind, u64 cookie) {
@@ -140,12 +148,32 @@ void RaceTicket::poll() {
     else if (now - sent_ms_ >= TimeUpload::kRetryMs) send();
 }
 
-void BoardQuery::start(std::string course, Tune tune) {
-    course_ = std::move(course), tune_ = tune;
+void BoardQuery::start(std::string course, Filter filter) {
+    course_ = std::move(course), filter_ = std::move(filter), detailed_ = false;
     rows_.clear(), state_ = State::Asking, started_ms_ = rv::now_ms();
-    std::string why;
     socket_.close();
-    if ((!address_.valid() && !rv::resolve(directory_host(server_), RelayDirectory::kPort, address_, &why)) || !socket_.open_for(address_, &why)) {
+    if (address_.valid()) return open();
+    const std::string host = directory_host(server_);
+    if (numeric_host(host)) {
+        rv::resolve(host, RelayDirectory::kPort, address_);
+        return open();
+    }
+    // (a name's lookup can take seconds: the menus go on meanwhile, poll() takes its answer up)
+    if (lookup_) return;
+    lookup_ = std::make_shared<Lookup>();
+    try {
+        std::thread([lookup = lookup_, host] {
+            lookup->found = rv::resolve(host, RelayDirectory::kPort, lookup->address);
+            lookup->done.store(true, std::memory_order_release);
+        }).detach();
+    } catch (const std::system_error&) { // (no thread to be had)
+        lookup_.reset(), state_ = State::Failed;
+    }
+}
+
+void BoardQuery::open() {
+    std::string why;
+    if (!address_.valid() || !socket_.open_for(address_, &why)) {
         state_ = State::Failed;
         return;
     }
@@ -155,20 +183,28 @@ void BoardQuery::start(std::string course, Tune tune) {
 void BoardQuery::send() {
     rv::Writer w;
     begin(w, kBoardRequest, cookie_);
-    w.str(course_), w.u8_(u8(tune_)), w.u16_(u16(rows_.size()));
+    w.str(course_), w.u8_(u8(filter_.tune)), w.u16_(u16(rows_.size()));
+    w.u8_(1), w.u8_(filter_.car_class), w.u8_(filter_.drivetrain), w.str(filter_.car); // (the details asked for; an older directory reads on no further)
     if (w.data.size() < kRequestSize) w.data.resize(kRequestSize, 0);
     socket_.send_to(address_, w.data);
     sent_ms_ = rv::now_ms();
 }
 
-bool BoardQuery::read_answer(ByteSpan body, u8& status, u16& total, u16& offset, std::vector<Row>& rows) {
+bool BoardQuery::read_answer(ByteSpan body, u8& status, u16& total, u16& offset, std::vector<Row>& rows, bool details) {
     rv::Reader r(body);
     status = r.u8_(), total = r.u16_(), offset = r.u16_();
     const u8 count = r.u8_();
     std::vector<Row> got(count);
     for (Row& row : got) {
         row.course = r.str(), row.course_name = r.str(), row.player = r.str(), row.car_name = r.str();
-        row.time_ms = r.u32_(), row.tuned = r.u8_() != 0;
+        row.time_ms = r.u32_(), row.tune = r.u8_(), row.tuned = row.tune != 0;
+        if (!details) {
+            row.tune = 0;
+            continue;
+        }
+        row.car = r.str(), row.car_class = r.u8_(), row.drivetrain = r.u8_(), row.rank = r.u16_(), row.set_at = r.u32_();
+        if (row.car_class >= std::size(kClasses)) row.car_class = 0; // (one of a later website's)
+        if (row.drivetrain >= std::size(kDrivetrains)) row.drivetrain = 0;
     }
     if (!r.ok()) return false;
     rows = std::move(got);
@@ -177,6 +213,15 @@ bool BoardQuery::read_answer(ByteSpan body, u8& status, u16& total, u16& offset,
 
 void BoardQuery::poll() {
     if (state_ != State::Asking) return;
+    if (lookup_) {
+        if (!lookup_->done.load(std::memory_order_acquire)) {
+            if (rv::now_ms() - started_ms_ >= TimeUpload::kGiveUpMs) state_ = State::Failed; // (its answer is still taken for the next ask)
+            return;
+        }
+        const std::shared_ptr<Lookup> answer = std::exchange(lookup_, nullptr);
+        if (answer->found) address_ = answer->address;
+        return open();
+    }
     u8 bytes[1400];
     for (int i = 0; i < 8 && state_ == State::Asking; ++i) {
         rv::Address from;
@@ -190,13 +235,15 @@ void BoardQuery::poll() {
             if (cookie != cookie_) cookie_ = cookie, send();
         } else if (bytes[5] == kError) {
             state_ = State::Failed;
-        } else if (bytes[5] == kBoard) {
+        } else if (bytes[5] == kBoard || bytes[5] == kBoardDetails) {
+            const bool details = bytes[5] == kBoardDetails;
             u8 status = 0;
             u16 total = 0, offset = 0;
             std::vector<Row> got;
-            if (!read_answer(ByteSpan(bytes + 14, n - 14), status, total, offset, got)) continue;
+            if (!read_answer(ByteSpan(bytes + 14, n - 14), status, total, offset, got, details)) continue;
             if (status != 1) { state_ = State::Failed; break; }
             if (offset != rows_.size()) continue; // (an answer to an earlier ask)
+            detailed_ = details;
             for (Row& row : got) rows_.push_back(std::move(row));
             if (got.empty() || rows_.size() >= total || rows_.size() >= kMaxRows) state_ = State::Ready;
             else send(); // (the next part)

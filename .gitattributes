@@ -2,3 +2,7 @@
 # ours is kept whole. Needs, once per clone:  git config merge.ours.driver true
 README.md merge=ours
 docs/** merge=ours
+# Our menu projects: the scripts' checksums are of these bytes, on Windows too.
+*.ad text eol=lf
+*.mproject text eol=lf
+*.adc binary

@@ -50,10 +50,27 @@ is the step that would close most of these.
 
 ## Seeing the times in the game
 
-The Revisited menu's Leaderboard page (screen_settings.cpp) asks the lobby directory for them (`net::BoardQuery`): a
-BOARD_REQUEST (12) with the track (empty: the fastest of each track), which cars (0 both, 1 stock, 2 tuned) and the row to
-start from. The directory takes them from the website's `GET /api/v1/specii/times` (kept 30 s per question, at most 60
-questions a minute from an address) and answers BOARD (13): u8 status (1 ok, 4 not available), u16 rows in all, u16 first
-row, u8 rows here, then each row's track, track name, player, car name, time (u32 ms) and tuned (u8). An answer stays under
-1300 bytes, so a list comes in as many answers as it needs, each asked from the last one's end. The game has no HTTPS or
-JSON of its own, which is why the directory does the asking.
+The Revisited menu's Leaderboard opens a page of the game's own menus (`src/gt4r/app/screen_leaderboard.cpp`): a menu project of
+ours, `src/gt4r/menu/projects/leaderboard`, whose layout (`.mproject`) and Adhoc script (`.ad`, compiled to `.adc`) are embedded in
+the program and run by the menu runtime (docs/formats/script.md) beside the disc's projects. Its pictures, fonts, cursor and sounds
+are the open disc's: the `ranking` project's (the game's own online ranking) and the Options pages'. The script asks
+`main::leaderboard` (`src/gt4r/menu/leaderboard_page.h`) for everything it shows. After a change to the script run
+`tools/build-menu-projects.sh`; a test fails when the compiled one is out of date.
+
+It has the website's filters (track, car class, drivetrain, car, tuning), columns (place, track, time, driver, car, class,
+drivetrain, tuning, date) and sorting. With no track it lists each track's fastest lap (the website: each track's 20), a track
+chosen its 20. The tracks and cars offered are the disc's. A time chosen on a track shows that car's times alone; its line at the
+bottom has what was tuned and the gap to the fastest. The administrators' tools stay on the website.
+
+Settings > Leaderboard lists the times itself, by stock and tuned alone, when the page cannot be shown (a disc without those
+pictures, a script error, which gt4r.log tells); without a Spec II disc it asks for one.
+
+The times come from the lobby directory (`net::BoardQuery`): a BOARD_REQUEST (12) with the track (empty: the fastest of each
+track), which cars (0 both, 1 stock, 2 tuned), the row to start from, and then a 1, the class, the drivetrain and the car's label.
+The directory takes them from the website's `GET /api/v1/specii/times` (kept 30 s per question, at most 60 questions a minute from
+an address) and answers BOARD_DETAILS (14): u8 status (1 ok, 4 not available), u16 rows in all, u16 first row, u8 rows here, then
+each row's track, track name, player, car name, time (u32 ms), what was tuned (u8), car label, class (u8), drivetrain (u8), place
+(u16) and date (u32, Unix time). A directory from before the filters answers BOARD (13), the same up to the tuning, for every class,
+drivetrain and car: the page then leaves those columns empty and says so when one of those filters is set. An answer stays under
+1300 bytes, so a list comes in as many answers as it needs, each asked from the last one's end. The game has no HTTPS or JSON of its
+own, which is why the directory does the asking.

@@ -1,0 +1,1524 @@
+Project {
+	name string {"LeaderboardProject"}
+	has_script digit {1}
+	children [1] {
+		RootWindow {
+			name string {"BoardRoot"}
+			has_script digit {1}
+			children [25] {
+				ImageFace {
+					name string {"bg"}
+					image_path string {"image/ranking/checkbg.png"}
+				}
+				ColorFace {
+					name string {"shade"}
+					color [4] {
+						RGBA {0 0 0 160}
+						RGBA {0 0 0 160}
+						RGBA {0 0 0 0}
+						RGBA {0 0 0 0}
+					}
+					geometry rectangle {0 0 640 80}
+				}
+				TextFace {
+					name string {"Title"}
+					font string {"hb_24"}
+					align digit {3}
+					text_color RGBA {200 200 204 255}
+					text string {"Online Leaderboard"}
+					geometry rectangle {48 12 440 30}
+				}
+				TextFace {
+					name string {"Subtitle"}
+					font string {"hm_16"}
+					align digit {3}
+					text_color RGBA {154 154 161 255}
+					geometry rectangle {48 41 440 20}
+				}
+				ImageFace {
+					name string {"Logo"}
+					from_disk digit {1}
+					visible digit {0}
+					geometry rectangle {508 5 104 56}
+				}
+				Composite {
+					name string {"Header"}
+					geometry rectangle {48 108 552 21}
+					children [5] {
+						ImageFace {
+							name string {"bg"}
+							image_path string {"image/ranking/rank_border.png"}
+							texcoord [4] {
+								vector {0 0}
+								vector {0.932 0}
+								vector {0.932 0.0735}
+								vector {0 0.0735}
+							}
+							geometry rectangle {0 0 552 21}
+						}
+						TextFace {
+							name string {"pos"}
+							font string {"hn_14"}
+							align digit {4}
+							text_color RGBA {0 0 0 255}
+							geometry rectangle {0 0 46 21}
+						}
+						TextFace {
+							name string {"kind"}
+							font string {"hn_14"}
+							align digit {3}
+							text_color RGBA {0 0 0 255}
+							text string {"Class / Date"}
+							geometry rectangle {368 0 84 21}
+						}
+						TextFace {
+							name string {"name"}
+							font string {"hn_14"}
+							align digit {3}
+							text_color RGBA {0 0 0 255}
+							geometry rectangle {68 0 292 21}
+						}
+						TextFace {
+							name string {"time"}
+							font string {"hn_14"}
+							align digit {5}
+							text_color RGBA {0 0 0 255}
+							text string {"Time"}
+							geometry rectangle {456 0 90 21}
+						}
+					}
+				}
+				ScrollBox {
+					name string {"Scroll"}
+					geometry rectangle {48 130 568 252}
+					children [3] {
+						ListBox {
+							name string {"List"}
+							has_script digit {1}
+							can_focus digit {1}
+							clip digit {1}
+							direction digit {1}
+							cursor_align digit {3}
+							geometry rectangle {0 0 552 252}
+						}
+						ColorFace {
+							name string {"base"}
+							color [1] {
+								RGBA {0 0 0 120}
+							}
+							geometry rectangle {560 0 6 252}
+						}
+						ColorFace {
+							name string {"pinch"}
+							color [1] {
+								RGBA {154 154 161 255}
+							}
+							geometry rectangle {560 0 6 252}
+						}
+					}
+				}
+				Composite {
+					name string {"Message"}
+					geometry rectangle {48 200 552 90}
+					children [2] {
+						TextFace {
+							name string {"text"}
+							font string {"hm_16"}
+							align digit {4}
+							text_color RGBA {154 154 161 255}
+							geometry rectangle {0 0 552 30}
+						}
+						TextFace {
+							name string {"detail"}
+							font string {"hn_14"}
+							align digit {4}
+							text_color RGBA {120 120 126 255}
+							geometry rectangle {0 24 552 24}
+						}
+					}
+				}
+				Composite {
+					name string {"Retry"}
+					has_script digit {1}
+					can_focus digit {1}
+					geometry rectangle {264 266 120 33}
+					children [3] {
+						FrameImageFace {
+							name string {"bg"}
+							t_image_path string {"image/DesignWork/bt_3.png"}
+							b_image_path string {"image/DesignWork/bt_4.png"}
+							tl_image_path string {"image/DesignWork/bt_1.png"}
+							tr_image_path string {"image/DesignWork/bt_5.png"}
+							bl_image_path string {"image/DesignWork/bt_2.png"}
+							br_image_path string {"image/DesignWork/bt_6.png"}
+							frame_width digit {16}
+							frame_height digit {16}
+							geometry rectangle {0 0 120 32}
+						}
+						FrameImageFace {
+							name string {"bgf"}
+							t_image_path string {"image/DesignWork/bt_o3.png"}
+							b_image_path string {"image/DesignWork/bt_o4.png"}
+							tl_image_path string {"image/DesignWork/bt_o1.png"}
+							tr_image_path string {"image/DesignWork/bt_o5.png"}
+							bl_image_path string {"image/DesignWork/bt_o2.png"}
+							br_image_path string {"image/DesignWork/bt_o6.png"}
+							frame_width digit {16}
+							frame_height digit {16}
+							visible_condition digit {2}
+							visible_compare digit {2}
+							geometry rectangle {0 0 120 32}
+						}
+						TextFace {
+							name string {"label"}
+							font string {"hm_16"}
+							align digit {4}
+							text_color RGBA {0 0 0 255}
+							text string {"Try again"}
+							geometry rectangle {0 1 120 32}
+						}
+					}
+				}
+				TextFace {
+					name string {"lTrack"}
+					font string {"hn_14"}
+					align digit {3}
+					text_color RGBA {154 154 161 255}
+					scale_x digit {0.86}
+					scale_y digit {0.86}
+					text string {"Track"}
+					geometry rectangle {50 63 144 16}
+				}
+				TextFace {
+					name string {"lClass"}
+					font string {"hn_14"}
+					align digit {3}
+					text_color RGBA {154 154 161 255}
+					scale_x digit {0.86}
+					scale_y digit {0.86}
+					text string {"Car class"}
+					geometry rectangle {200 63 80 16}
+				}
+				TextFace {
+					name string {"lDrive"}
+					font string {"hn_14"}
+					align digit {3}
+					text_color RGBA {154 154 161 255}
+					scale_x digit {0.86}
+					scale_y digit {0.86}
+					text string {"Drivetrain"}
+					geometry rectangle {286 63 80 16}
+				}
+				TextFace {
+					name string {"lCar"}
+					font string {"hn_14"}
+					align digit {3}
+					text_color RGBA {154 154 161 255}
+					scale_x digit {0.86}
+					scale_y digit {0.86}
+					text string {"Car"}
+					geometry rectangle {372 63 144 16}
+				}
+				TextFace {
+					name string {"lTuning"}
+					font string {"hn_14"}
+					align digit {3}
+					text_color RGBA {154 154 161 255}
+					scale_x digit {0.86}
+					scale_y digit {0.86}
+					text string {"Tuning"}
+					geometry rectangle {522 63 80 16}
+				}
+				Composite {
+					name string {"Track"}
+					has_script digit {1}
+					can_focus digit {1}
+					cursor_align digit {3}
+					geometry rectangle {48 79 144 24}
+					children [3] {
+						FrameImageFace {
+							name string {"bg"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_compare digit {2}
+							image_path string {"image/arcade/common/popup_item_button.png"}
+							geometry rectangle {0 0 144 24}
+						}
+						FrameImageFace {
+							name string {"bga"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown_o1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown_o2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_condition digit {2}
+							visible_compare digit {2}
+							image_path string {"image/arcade/common/popup_item_button_o.png"}
+							geometry rectangle {0 0 144 24}
+						}
+						TextFace {
+							name string {"label"}
+							font string {"hn_14"}
+							align digit {3}
+							text_color RGBA {0 0 0 255}
+							text string {"All tracks"}
+							geometry rectangle {10 1 112 24}
+						}
+					}
+				}
+				OptionMenu {
+					name string {"Class"}
+					has_script digit {1}
+					cursor_align digit {3}
+					geometry rectangle {198 79 80 24}
+					children [4] {
+						FrameImageFace {
+							name string {"bg"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_compare digit {10}
+							image_path string {"image/arcade/common/popup_item_button.png"}
+						}
+						FrameImageFace {
+							name string {"bga"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown_o1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown_o2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_condition digit {2}
+							visible_compare digit {10}
+							image_path string {"image/arcade/common/popup_item_button_o.png"}
+						}
+						FrameImageFace {
+							name string {"bgi"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_condition digit {8}
+							visible_compare digit {8}
+							image_path string {"image/arcade/common/popup_item_button.png"}
+						}
+						Composite {
+							name string {"popup"}
+							geometry rectangle {0 0 80 24}
+							children [2] {
+								ColorFace {
+									name string {"shadow"}
+									color [1] {
+										RGBA {0 0 0 120}
+									}
+									geometry rectangle {2 2 80 24}
+								}
+								VBox {
+									name string {"vbox"}
+									geometry rectangle {0 0 80 24}
+									children [5] {
+										ColorFace {
+											name string {"bg"}
+											color [1] {
+												RGBA {191 191 191 230}
+											}
+										}
+										Composite {
+											name string {"All"}
+											geometry rectangle {0 0 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"All"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+										Composite {
+											name string {"GT300"}
+											geometry rectangle {0 24 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"GT300"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+										Composite {
+											name string {"GT500"}
+											geometry rectangle {0 48 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"GT500"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+										Composite {
+											name string {"Rally"}
+											geometry rectangle {0 72 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"Rally"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+				OptionMenu {
+					name string {"Drive"}
+					has_script digit {1}
+					cursor_align digit {3}
+					geometry rectangle {284 79 80 24}
+					children [4] {
+						FrameImageFace {
+							name string {"bg"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_compare digit {10}
+							image_path string {"image/arcade/common/popup_item_button.png"}
+						}
+						FrameImageFace {
+							name string {"bga"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown_o1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown_o2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_condition digit {2}
+							visible_compare digit {10}
+							image_path string {"image/arcade/common/popup_item_button_o.png"}
+						}
+						FrameImageFace {
+							name string {"bgi"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_condition digit {8}
+							visible_compare digit {8}
+							image_path string {"image/arcade/common/popup_item_button.png"}
+						}
+						Composite {
+							name string {"popup"}
+							geometry rectangle {0 0 80 24}
+							children [2] {
+								ColorFace {
+									name string {"shadow"}
+									color [1] {
+										RGBA {0 0 0 120}
+									}
+									geometry rectangle {2 2 80 24}
+								}
+								VBox {
+									name string {"vbox"}
+									geometry rectangle {0 0 80 24}
+									children [7] {
+										ColorFace {
+											name string {"bg"}
+											color [1] {
+												RGBA {191 191 191 230}
+											}
+										}
+										Composite {
+											name string {"All"}
+											geometry rectangle {0 0 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"All"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+										Composite {
+											name string {"FF"}
+											geometry rectangle {0 24 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"FF"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+										Composite {
+											name string {"FR"}
+											geometry rectangle {0 48 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"FR"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+										Composite {
+											name string {"MR"}
+											geometry rectangle {0 72 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"MR"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+										Composite {
+											name string {"RR"}
+											geometry rectangle {0 96 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"RR"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+										Composite {
+											name string {"AWD"}
+											geometry rectangle {0 120 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"4WD"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+				Composite {
+					name string {"Car"}
+					has_script digit {1}
+					can_focus digit {1}
+					cursor_align digit {3}
+					geometry rectangle {370 79 144 24}
+					children [3] {
+						FrameImageFace {
+							name string {"bg"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_compare digit {2}
+							image_path string {"image/arcade/common/popup_item_button.png"}
+							geometry rectangle {0 0 144 24}
+						}
+						FrameImageFace {
+							name string {"bga"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown_o1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown_o2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_condition digit {2}
+							visible_compare digit {2}
+							image_path string {"image/arcade/common/popup_item_button_o.png"}
+							geometry rectangle {0 0 144 24}
+						}
+						TextFace {
+							name string {"label"}
+							font string {"hn_14"}
+							align digit {3}
+							text_color RGBA {0 0 0 255}
+							text string {"All cars"}
+							geometry rectangle {10 1 112 24}
+						}
+					}
+				}
+				OptionMenu {
+					name string {"Tuning"}
+					has_script digit {1}
+					cursor_align digit {3}
+					geometry rectangle {520 79 80 24}
+					children [4] {
+						FrameImageFace {
+							name string {"bg"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_compare digit {10}
+							image_path string {"image/arcade/common/popup_item_button.png"}
+						}
+						FrameImageFace {
+							name string {"bga"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown_o1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown_o2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_condition digit {2}
+							visible_compare digit {10}
+							image_path string {"image/arcade/common/popup_item_button_o.png"}
+						}
+						FrameImageFace {
+							name string {"bgi"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_condition digit {8}
+							visible_compare digit {8}
+							image_path string {"image/arcade/common/popup_item_button.png"}
+						}
+						Composite {
+							name string {"popup"}
+							geometry rectangle {0 0 80 24}
+							children [2] {
+								ColorFace {
+									name string {"shadow"}
+									color [1] {
+										RGBA {0 0 0 120}
+									}
+									geometry rectangle {2 2 80 24}
+								}
+								VBox {
+									name string {"vbox"}
+									geometry rectangle {0 0 80 24}
+									children [4] {
+										ColorFace {
+											name string {"bg"}
+											color [1] {
+												RGBA {191 191 191 230}
+											}
+										}
+										Composite {
+											name string {"Both"}
+											geometry rectangle {0 0 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"All"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+										Composite {
+											name string {"Stock"}
+											geometry rectangle {0 24 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"Stock"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+										Composite {
+											name string {"Tuned"}
+											geometry rectangle {0 48 80 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 81 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"Tuned"}
+													geometry rectangle {10 1 68 24}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+				OptionMenu {
+					name string {"Order"}
+					has_script digit {1}
+					cursor_align digit {3}
+					geometry rectangle {48 401 140 24}
+					children [4] {
+						FrameImageFace {
+							name string {"bg"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_compare digit {10}
+							image_path string {"image/arcade/common/popup_item_button.png"}
+						}
+						FrameImageFace {
+							name string {"bga"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown_o1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown_o2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_condition digit {2}
+							visible_compare digit {10}
+							image_path string {"image/arcade/common/popup_item_button_o.png"}
+						}
+						FrameImageFace {
+							name string {"bgi"}
+							t_image_path string {"image/DesignWork/txtarea_3.png"}
+							b_image_path string {"image/DesignWork/txtarea_4.png"}
+							tl_image_path string {"image/DesignWork/txtarea_1.png"}
+							tr_image_path string {"image/DesignWork/popup_pulldown1.png"}
+							bl_image_path string {"image/DesignWork/txtarea_2.png"}
+							br_image_path string {"image/DesignWork/popup_pulldown2.png"}
+							frame_width digit {21}
+							frame_height digit {12}
+							visible_condition digit {8}
+							visible_compare digit {8}
+							image_path string {"image/arcade/common/popup_item_button.png"}
+						}
+						Composite {
+							name string {"popup"}
+							geometry rectangle {0 0 140 24}
+							children [2] {
+								ColorFace {
+									name string {"shadow"}
+									color [1] {
+										RGBA {0 0 0 120}
+									}
+									geometry rectangle {2 2 140 24}
+								}
+								VBox {
+									name string {"vbox"}
+									geometry rectangle {0 0 140 24}
+									children [9] {
+										ColorFace {
+											name string {"bg"}
+											color [1] {
+												RGBA {191 191 191 230}
+											}
+										}
+										Composite {
+											name string {"Default"}
+											geometry rectangle {0 0 140 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 141 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"Default order"}
+													geometry rectangle {10 1 128 24}
+												}
+											}
+										}
+										Composite {
+											name string {"Time"}
+											geometry rectangle {0 24 140 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 141 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"By time"}
+													geometry rectangle {10 1 128 24}
+												}
+											}
+										}
+										Composite {
+											name string {"Driver"}
+											geometry rectangle {0 48 140 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 141 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"By driver"}
+													geometry rectangle {10 1 128 24}
+												}
+											}
+										}
+										Composite {
+											name string {"ByCar"}
+											geometry rectangle {0 72 140 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 141 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"By car"}
+													geometry rectangle {10 1 128 24}
+												}
+											}
+										}
+										Composite {
+											name string {"ByClass"}
+											geometry rectangle {0 96 140 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 141 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"By class"}
+													geometry rectangle {10 1 128 24}
+												}
+											}
+										}
+										Composite {
+											name string {"ByDrive"}
+											geometry rectangle {0 120 140 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 141 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"By drivetrain"}
+													geometry rectangle {10 1 128 24}
+												}
+											}
+										}
+										Composite {
+											name string {"ByTuning"}
+											geometry rectangle {0 144 140 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 141 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"By tuning"}
+													geometry rectangle {10 1 128 24}
+												}
+											}
+										}
+										Composite {
+											name string {"Newest"}
+											geometry rectangle {0 168 140 24}
+											children [3] {
+												ColorFace {
+													name string {"bgf"}
+													color [1] {
+														RGBA {184 132 46 222}
+													}
+													visible_condition digit {2}
+													visible_compare digit {2}
+													geometry rectangle {-1 0 141 24}
+												}
+												ImageFace {
+													name string {"dot"}
+													color [1] {
+														RGBA {71 71 80 255}
+													}
+													image_path string {"image/system/dot.png"}
+													visible_condition digit {1}
+													visible_compare digit {1}
+													geometry rectangle {3 10 4 4}
+												}
+												TextFace {
+													name string {"label"}
+													font string {"hn_14"}
+													align digit {3}
+													text_color RGBA {0 0 0 255}
+													text string {"Newest first"}
+													geometry rectangle {10 1 128 24}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+				Composite {
+					name string {"Web"}
+					has_script digit {1}
+					can_focus digit {1}
+					geometry rectangle {196 397 120 33}
+					children [3] {
+						FrameImageFace {
+							name string {"bg"}
+							t_image_path string {"image/DesignWork/bt_3.png"}
+							b_image_path string {"image/DesignWork/bt_4.png"}
+							tl_image_path string {"image/DesignWork/bt_1.png"}
+							tr_image_path string {"image/DesignWork/bt_5.png"}
+							bl_image_path string {"image/DesignWork/bt_2.png"}
+							br_image_path string {"image/DesignWork/bt_6.png"}
+							frame_width digit {16}
+							frame_height digit {16}
+							geometry rectangle {0 0 120 32}
+						}
+						FrameImageFace {
+							name string {"bgf"}
+							t_image_path string {"image/DesignWork/bt_o3.png"}
+							b_image_path string {"image/DesignWork/bt_o4.png"}
+							tl_image_path string {"image/DesignWork/bt_o1.png"}
+							tr_image_path string {"image/DesignWork/bt_o5.png"}
+							bl_image_path string {"image/DesignWork/bt_o2.png"}
+							br_image_path string {"image/DesignWork/bt_o6.png"}
+							frame_width digit {16}
+							frame_height digit {16}
+							visible_condition digit {2}
+							visible_compare digit {2}
+							geometry rectangle {0 0 120 32}
+						}
+						TextFace {
+							name string {"label"}
+							font string {"hm_16"}
+							align digit {4}
+							text_color RGBA {0 0 0 255}
+							text string {"Web site"}
+							geometry rectangle {0 1 120 32}
+						}
+					}
+				}
+				TextFace {
+					name string {"Name"}
+					font string {"hn_14"}
+					align digit {5}
+					text_color RGBA {154 154 161 255}
+					geometry rectangle {324 401 234 24}
+				}
+				Composite {
+					name string {"Exit"}
+					has_script digit {1}
+					can_focus digit {1}
+					geometry rectangle {567 394 58 40}
+					children [2] {
+						ImageFace {
+							name string {"bga"}
+							image_path string {"image/labo/exit.png"}
+							visible_compare digit {2}
+						}
+						ImageFace {
+							name string {"bg"}
+							image_path string {"image/labo/exit_over.png"}
+							visible_condition digit {2}
+							visible_compare digit {2}
+						}
+					}
+				}
+				Composite {
+					name string {"ToolTip"}
+					geometry rectangle {0 438 640 42}
+					children [2] {
+						ColorFace {
+							name string {"bg"}
+							color [1] {
+								RGBA {0 0 0 255}
+							}
+						}
+						ToolTipFace {
+							name string {"tip"}
+							text_color RGBA {165 165 167 255}
+							scale_x digit {1.15}
+							scale_y digit {1.15}
+							geometry rectangle {0 8 640 34}
+						}
+					}
+				}
+				Composite {
+					name string {"hidden"}
+					visible digit {0}
+					geometry rectangle {0 0 640 480}
+					children [1] {
+						Composite {
+							name string {"Row"}
+							clip digit {1}
+							geometry rectangle {0 0 552 36}
+							children [13] {
+								ColorFace {
+									name string {"bgf"}
+									color [4] {
+										RGBA {184 132 46 70}
+										RGBA {184 132 46 10}
+										RGBA {184 132 46 10}
+										RGBA {184 132 46 70}
+									}
+									visible_condition digit {1}
+									visible_compare digit {1}
+								}
+								ImageFace {
+									name string {"logo"}
+									from_disk digit {1}
+									cache digit {1}
+									geometry rectangle {2 2 58 31}
+								}
+								TextFace {
+									name string {"rank"}
+									font string {"FC_26"}
+									align digit {4}
+									text_color RGBA {154 154 161 255}
+									visible_compare digit {1}
+									scale_x digit {0.9}
+									scale_y digit {0.9}
+									geometry rectangle {0 0 46 36}
+								}
+								TextFace {
+									name string {"rankActive"}
+									font string {"FC_26"}
+									align digit {4}
+									text_color RGBA {184 132 46 255}
+									visible_condition digit {1}
+									visible_compare digit {1}
+									scale_x digit {0.9}
+									scale_y digit {0.9}
+									geometry rectangle {0 0 46 36}
+								}
+								TextFace {
+									name string {"title"}
+									font string {"hm_16"}
+									align digit {3}
+									text_color RGBA {154 154 161 255}
+									visible_compare digit {1}
+									geometry rectangle {68 1 292 20}
+								}
+								TextFace {
+									name string {"titleActive"}
+									font string {"hm_16"}
+									align digit {3}
+									text_color RGBA {184 132 46 255}
+									visible_condition digit {1}
+									visible_compare digit {1}
+									geometry rectangle {68 1 292 20}
+								}
+								TextFace {
+									name string {"detail"}
+									font string {"hn_14"}
+									align digit {3}
+									text_color RGBA {120 120 126 255}
+									geometry rectangle {68 18 292 16}
+								}
+								TextFace {
+									name string {"kind"}
+									font string {"hn_14"}
+									align digit {3}
+									text_color RGBA {154 154 161 255}
+									geometry rectangle {368 1 84 20}
+								}
+								TextFace {
+									name string {"date"}
+									font string {"hn_14"}
+									align digit {3}
+									text_color RGBA {120 120 126 255}
+									geometry rectangle {368 18 84 16}
+								}
+								TextFace {
+									name string {"time"}
+									font string {"hm_16"}
+									align digit {5}
+									text_color RGBA {154 154 161 255}
+									visible_compare digit {1}
+									geometry rectangle {456 1 90 20}
+								}
+								TextFace {
+									name string {"timeActive"}
+									font string {"hm_16"}
+									align digit {5}
+									text_color RGBA {184 132 46 255}
+									visible_condition digit {1}
+									visible_compare digit {1}
+									geometry rectangle {456 1 90 20}
+								}
+								TextFace {
+									name string {"tag"}
+									font string {"hn_14"}
+									align digit {5}
+									text_color RGBA {120 120 126 255}
+									geometry rectangle {456 18 90 16}
+								}
+								ColorFace {
+									name string {"line"}
+									color [1] {
+										RGBA {58 58 60 255}
+									}
+									geometry rectangle {0 35 552 1}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

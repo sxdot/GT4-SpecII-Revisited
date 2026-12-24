@@ -1,0 +1,576 @@
+// The online leaderboard as a page of the game's own menus (docs/specs/scoreboard.md): the fastest lap of every track, and a
+// track's 20 fastest. Written for GT4 SpecII Revisited; runs in its menu runtime beside the disc's projects.
+//
+// What it shows comes from main::leaderboard (src/gt4r/menu/leaderboard_page.h). The pictures are the player's own disc's: the
+// ranking project's (the game's online ranking) and the Options pages'.
+//
+// Compile it with tools/build-menu-projects.sh after a change (leaderboard.adc is kept beside it).
+
+
+// main::leaderboard.state
+#define STATE_ASKING (1)
+#define STATE_READY (2)
+#define STATE_FAILED (3)
+
+#define ROWS_A_PAGE (6)
+
+// What the list offers in place of times.
+#define PICK_NOTHING (0)
+#define PICK_TRACK (1)
+#define PICK_MAKER (2)
+#define PICK_CAR (3)
+
+module LeaderboardProject
+{
+    function onLoad(context)
+    {
+        main::sound.load();
+        var found = context.loadGpb("/projects/ranking", "RankingRoot");
+        found = context.loadGpb("/projects/option", "MiscRoot") && found;
+        found = context.loadGpb("/projects/option", "OptionRoot") && found;
+        if (!found)
+        {
+            main::leaderboard.fail("the disc has no ranking or option pictures");
+            return;
+        }
+        context.createRenderContext(1);
+        var render_context = context.getRenderContext(0);
+        render_context.transition = main::menu::MColorTransition();
+        render_context.startPage(BoardRoot);
+    }
+
+    function onUnload(context)
+    {
+        main::sound.unload();
+    }
+
+    // The page again for another list, or the end without one: after the event being handled, as the game's pages change.
+    function changePage(context, again)
+    {
+        if (again)
+        {
+            context.transition.panOutIn(context);
+            context.startPage(BoardRoot);
+        }
+        else
+        {
+            context.transition.panOut(context);
+            context.transition.syncOut(context);
+            context.finish();
+        }
+        context.flushKeyEvent();
+    }
+}
+
+module LeaderboardProject::BoardRoot
+{
+    // The filters, kept from page to page.
+    static course = "";      // the track whose times are shown ("": every track's fastest)
+    static course_name = "";
+    static car_class = 0;    // 0 all, 1 GT300, 2 GT500, 3 rally
+    static drive = 0;        // 0 all, 1 FF, 2 FR, 3 MR, 4 RR, 5 4WD
+    static car = "";         // ("": every car)
+    static car_name = "";
+    static tune = 0;         // 0 stock and tuned, 1 stock, 2 tuned
+    static order = 0;        // the rows' order: main::leaderboard.sort's
+
+    static picking = 0;      // PICK_*
+    static track_row = 0;    // where the list of tracks was, for coming back to it
+    static watcher = nil;
+    static shown = -1;       // main::leaderboard.serial as last shown
+    static to_list = false;  // the focus goes to the list when its rows come
+    static leaving = false;
+
+    function setTip(text)
+    {
+        ToolTip::tip.value = text;
+    }
+
+    function setLabel(face, text)
+    {
+        face.text = text;
+        face.adjustScale();
+    }
+
+    function setBoth(row, name, text)
+    {
+        setLabel(row[name], text);
+        setLabel(row[name + "Active"], text);
+    }
+
+    function ask(context)
+    {
+        picking = PICK_NOTHING;
+        main::leaderboard.ask(course, tune, car_class, drive, car);
+        reflect(context);
+    }
+
+    function askAgain(context)
+    {
+        to_list = true;
+        ask(context);
+    }
+
+    function leave(context, again)
+    {
+        if (leaving)
+            return;
+        leaving = true;
+        context.pushEvent(main::menu::MFunctionEvent(changePage, context, again));
+    }
+
+    function goBack(context)
+    {
+        main::sound.play("cancel");
+        if (picking != PICK_NOTHING)
+        {
+            to_list = true;
+            picking = picking == PICK_CAR ? PICK_MAKER : PICK_NOTHING;
+            if (picking == PICK_MAKER)
+                main::leaderboard.pick(PICK_MAKER, 0);
+            reflect(context);
+        }
+        else if (course != "")
+        {
+            course = "";
+            leave(context, true);
+        }
+        else
+            leave(context, false);
+    }
+
+    // ---- The filters ----
+
+    function setClass(context, index)
+    {
+        car_class = index;
+        ask(context);
+    }
+
+    function setDrive(context, index)
+    {
+        drive = index;
+        ask(context);
+    }
+
+    function setTune(context, index)
+    {
+        tune = index;
+        ask(context);
+    }
+
+    function setOrder(context, index)
+    {
+        order = index;
+        reflect(context);
+    }
+
+    function setCar(context, code, name)
+    {
+        car = code;
+        car_name = name;
+        askAgain(context);
+    }
+
+    function openTrack(context, code, name)
+    {
+        picking = PICK_NOTHING;
+        course = code;
+        course_name = name;
+        leave(context, true);
+    }
+
+    // The list offers tracks, makers or a maker's cars.
+    function pick(context, what, of)
+    {
+        main::sound.play("ok");
+        picking = what;
+        to_list = true;
+        main::leaderboard.pick(what, of);
+        reflect(context);
+    }
+
+    function picked(context, index)
+    {
+        var board = main::leaderboard;
+        if (picking == PICK_MAKER && index > 0)
+        {
+            pick(context, PICK_CAR, index);
+            return;
+        }
+        main::sound.play("ok");
+        if (picking == PICK_TRACK)
+            openTrack(context, board.pickCode(index), board.pickName(index));
+        else
+            setCar(context, board.pickCode(index), board.pickCode(index) == "" ? "" : board.pickName(index));
+    }
+
+    // A row chosen: a track's 20 fastest, or a time's car alone (again: every car).
+    function chosen(context, index)
+    {
+        var board = main::leaderboard;
+        if (picking != PICK_NOTHING)
+            picked(context, index);
+        else if (course == "")
+        {
+            main::sound.play("ok");
+            track_row = index;
+            openTrack(context, board.getCourse(index), board.getCourseName(index));
+        }
+        else if (board.detailed)
+        {
+            main::sound.play("ok");
+            if (car == "")
+                setCar(context, board.getCarCode(index), board.getCar(index));
+            else
+                setCar(context, "", "");
+        }
+    }
+
+    // ---- The list ----
+
+    function fillPick(row, i)
+    {
+        row["logo"].visible = false;
+        row["line"].visible = false;
+        setBoth(row, "title", main::leaderboard.pickName(i));
+        row["titleActive"].y = 8;
+        row["title"].y = 8;
+    }
+
+    function fillRow(context, row, i)
+    {
+        var board = main::leaderboard;
+        if (course == "")
+        {
+            row["logo"].image_path = "piece/crs_logo/" + board.getCourse(i) + ".img";
+            row["logo"].doInitialize(context);
+            setBoth(row, "title", board.getCourseName(i));
+            setLabel(row["detail"], board.getPlayer(i) + "  /  " + board.getCar(i));
+        }
+        else
+        {
+            row["logo"].visible = false;
+            row["rank"].text = board.getPlace(i);
+            row["rankActive"].text = board.getPlace(i);
+            setBoth(row, "title", board.getPlayer(i));
+            setLabel(row["detail"], board.getCar(i));
+        }
+        setLabel(row["kind"], board.getKind(i));
+        setLabel(row["date"], board.getDate(i));
+        setBoth(row, "time", board.getTime(i));
+        setLabel(row["tag"], board.getTag(i));
+    }
+
+    function rowTip(index)
+    {
+        if (index < 0)
+            return "";
+        if (picking == PICK_TRACK)
+            return "Choose a track.";
+        if (picking == PICK_MAKER)
+            return "Choose a maker, then one of its cars.";
+        if (picking == PICK_CAR)
+            return "Choose a car.";
+        return main::leaderboard.getNote(index);
+    }
+
+    function setMessage(text, detail)
+    {
+        Message::text.text = text;
+        Message::detail.text = detail;
+        Message.visible = text != "";
+    }
+
+    function setHeads()
+    {
+        var tracks = course == "";
+        var names = tracks ? "Track / Driver / Car" : "Driver / Car";
+        if (picking == PICK_TRACK)
+            names = "Tracks";
+        else if (picking == PICK_MAKER)
+            names = "Makers";
+        else if (picking == PICK_CAR)
+            names = "Cars";
+        Header::name.text = names;
+        Header::pos.text = tracks || picking != PICK_NOTHING ? "" : "Pos.";
+        Header::kind.visible = picking == PICK_NOTHING;
+        Header::time.visible = picking == PICK_NOTHING;
+
+        setLabel(Track::label, tracks ? "All tracks" : course_name);
+        setLabel(Car::label, car == "" ? "All cars" : car_name);
+        var title = tracks ? "The fastest lap of every track" : course_name;
+        var summary = main::leaderboard.summary;
+        setLabel(Subtitle, summary == "" ? title : title + "   -   " + summary);
+    }
+
+    // The page as main::leaderboard stands now.
+    function reflect(context)
+    {
+        var board = main::leaderboard;
+        var list = Scroll::List;
+        var offers = picking != PICK_NOTHING;
+        var ready = board.state == STATE_READY && !board.lacks_filter;
+        shown = board.serial;
+        if (ready)
+            board.sort(order);
+        var count = offers ? board.pick_count : ready ? board.count : 0;
+        setHeads();
+
+        list.focus_callback = nil;
+        list.setItemCount(0);
+        list.setItemCount(count);
+        for (var i = 0; i < count; i++)
+        {
+            if (offers)
+                fillPick(list.getItemWidget(i, context), i);
+            else
+                fillRow(context, list.getItemWidget(i, context), i);
+        }
+        list.focus_callback = onRow;
+        Scroll.visible = count > 0;
+        Scroll::base.visible = count > ROWS_A_PAGE + 1;
+        Scroll::pinch.visible = count > ROWS_A_PAGE + 1;
+        Retry.visible = !offers && board.state == STATE_FAILED;
+
+        if (count > 0)
+        {
+            setMessage("", "");
+            if (offers)
+                list.focus_index = board.pickIndex(picking == PICK_TRACK ? course : car);
+            else if (course == "" && track_row < count)
+                list.focus_index = track_row;
+            if (to_list)
+                BoardRoot.setFocus(list);
+            to_list = false;
+            if (BoardRoot.getFocusedWidget() == list)
+                setTip(rowTip(list.focus_index));
+        }
+        else if (board.state == STATE_FAILED)
+        {
+            setMessage("The leaderboard could not be reached.", "");
+            BoardRoot.setFocus(Retry);
+        }
+        else
+        {
+            if (board.state != STATE_READY)
+                setMessage("Getting the times...", "");
+            else if (board.lacks_filter)
+                setMessage("The leaderboard's server cannot filter by this yet.", "Set Car class, Drivetrain and Car to All to see the times.");
+            else
+                setMessage(course == "" ? "No times yet" : "No times on this track yet",
+                           tune + car_class + drive > 0 || car != "" ? "with these filters" : "");
+            if (to_list)
+                BoardRoot.setFocus(Track);
+        }
+    }
+
+    // The list's focus went to another row.
+    function onRow(context, index, before)
+    {
+        if (BoardRoot.getFocusedWidget() == Scroll::List)
+            setTip(rowTip(index));
+    }
+
+    function onTick(context)
+    {
+        if (leaving || main::leaderboard.serial == shown)
+            return;
+        if (picking == PICK_NOTHING)
+            reflect(context);
+    }
+
+    function onInitialize(context)
+    {
+        Logo.visible = course != "";
+        if (course != "")
+        {
+            Logo.image_path = "piece/crs_logo/" + course + ".img";
+            Logo.doInitialize(context);
+        }
+        setLabel(Name, main::leaderboard.named ? "Your name: " + main::leaderboard.player_name : "Set your name in Online battle");
+
+        Scroll::List.setItemTemplate(context, hidden::Row);
+        Class.setIndex(context, car_class);
+        Drive.setIndex(context, drive);
+        Tuning.setIndex(context, tune);
+        Order.setIndex(context, order);
+
+        leaving = false;
+        to_list = true;
+        ask(context);
+
+        watcher = main::menu::MScriptWatcher(context, onTick);
+        watcher.interval = 1;
+        watcher.append();
+    }
+
+    function onFinalize(context)
+    {
+        if (watcher != nil)
+            watcher.remove();
+        watcher = nil;
+    }
+
+    function onCancel(context)
+    {
+        goBack(context);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LeaderboardProject::BoardRoot::Scroll::List
+{
+    function onFocusEnter(context, event)
+    {
+        setTip(rowTip(Scroll::List.focus_index));
+    }
+
+    function onActivate(context, event)
+    {
+        if (Scroll::List.focus_index >= 0)
+            chosen(context, Scroll::List.focus_index);
+        return EVENTRESULT_FILTER;
+    }
+
+    function onKeyPress(context, event)
+    {
+        var step = 0;
+        if (event.keysym == PS2_PAD_CTRL_L1)
+            step = -ROWS_A_PAGE;
+        else if (event.keysym == PS2_PAD_CTRL_R1)
+            step = ROWS_A_PAGE;
+        if (step == 0)
+            return EVENTRESULT_CONTINUE;
+
+        var before = Scroll::List.focus_index;
+        Scroll::List.focus_index += step;
+        if (Scroll::List.focus_index != before)
+            main::sound.play("select");
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LeaderboardProject::BoardRoot::Track
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("Every track, or one track's 20 fastest laps.");
+    }
+
+    function onActivate(context, event)
+    {
+        pick(context, PICK_TRACK, 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LeaderboardProject::BoardRoot::Class
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("Race cars of one class: GT300, GT500 or rally.");
+    }
+
+    function onValueChanged(context, index)
+    {
+        setClass(context, index);
+    }
+}
+
+module LeaderboardProject::BoardRoot::Drive
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("Cars with one drivetrain.");
+    }
+
+    function onValueChanged(context, index)
+    {
+        setDrive(context, index);
+    }
+}
+
+module LeaderboardProject::BoardRoot::Car
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("Every car, or one car's times.");
+    }
+
+    function onActivate(context, event)
+    {
+        pick(context, PICK_MAKER, 0);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LeaderboardProject::BoardRoot::Tuning
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("Cars as sold, tuned cars, or both.");
+    }
+
+    function onValueChanged(context, index)
+    {
+        setTune(context, index);
+    }
+}
+
+module LeaderboardProject::BoardRoot::Order
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("The order the times are listed in.");
+    }
+
+    function onValueChanged(context, index)
+    {
+        setOrder(context, index);
+    }
+}
+
+module LeaderboardProject::BoardRoot::Retry
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("Ask for the times again.");
+    }
+
+    function onActivate(context, event)
+    {
+        main::sound.play("ok");
+        askAgain(context);
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LeaderboardProject::BoardRoot::Web
+{
+    function onFocusEnter(context, event)
+    {
+        setTip("Open the leaderboard's page on gtmods.site.");
+    }
+
+    function onActivate(context, event)
+    {
+        main::sound.play("ok");
+        main::leaderboard.openWeb();
+        return EVENTRESULT_FILTER;
+    }
+}
+
+module LeaderboardProject::BoardRoot::Exit
+{
+    function onFocusEnter(context, event)
+    {
+        setTip(course == "" ? "Exit" : "Back to the list of tracks");
+    }
+
+    function onActivate(context, event)
+    {
+        goBack(context);
+        return EVENTRESULT_FILTER;
+    }
+}

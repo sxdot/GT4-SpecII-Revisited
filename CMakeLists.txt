@@ -181,7 +181,18 @@ file(GLOB_RECURSE GT4R_ENGINE_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/
 list(FILTER GT4R_ENGINE_SOURCES EXCLUDE REGEX "/src/gt4r/app/")
 add_library(gt4r_engine STATIC ${GT4R_ENGINE_SOURCES})
 target_include_directories(gt4r_engine PUBLIC src)
-target_link_libraries(gt4r_engine PUBLIC gt3r_engine PRIVATE speexdec)
+# Our own menu projects (src/gt4r/menu/projects, compiled by tools/build-menu-projects.sh), embedded: menu/leaderboard_page.cpp.
+set(GT4R_BOARD_PROJECT ${CMAKE_SOURCE_DIR}/src/gt4r/menu/projects/leaderboard/leaderboard)
+set(GT4R_MENU_PROJECTS_SRC ${CMAKE_BINARY_DIR}/generated/menu_projects_data.cpp)
+add_custom_command(OUTPUT ${GT4R_MENU_PROJECTS_SRC}
+  COMMAND ${CMAKE_COMMAND} -DOUT=${GT4R_MENU_PROJECTS_SRC} -DNAMESPACE=gt4r::menu_projects
+          -DNAMES=kLeaderboardLayout|kLeaderboardScript -DFILES=${GT4R_BOARD_PROJECT}.mproject|${GT4R_BOARD_PROJECT}.adc
+          -P ${GT3R_DIR}/cmake/EmbedFiles.cmake
+  DEPENDS ${GT4R_BOARD_PROJECT}.mproject ${GT4R_BOARD_PROJECT}.adc ${GT3R_DIR}/cmake/EmbedFiles.cmake
+  COMMENT "Embedding the menu projects"
+  VERBATIM)
+add_library(gt4r_menu_projects STATIC ${GT4R_MENU_PROJECTS_SRC})
+target_link_libraries(gt4r_engine PUBLIC gt3r_engine PRIVATE speexdec gt4r_menu_projects)
 if(IOS)
   set_target_properties(gt4r_engine PROPERTIES STATIC_LIBRARY_OPTIONS "${GT3R_LIBTOOL_QUIET}")
 endif()

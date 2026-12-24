@@ -112,8 +112,9 @@ class BestLaps(unittest.TestCase):
         cookie = self.directory._cookie(ADDR, int(d.time.time() // 30))
         asked = []
         rows = [{"course": "tsukuba", "course_name": "Tsukuba Circuit", "player": f"Racer{i}", "car_name": "Nissan CALSONIC SKYLINE (JGTC) '00",
-                 "time_ms": 60000 + i, "tune": i % 2} for i in range(30)]
-        fetch, d.fetch_board = d.fetch_board, lambda course, tune: asked.append((course, tune)) or rows
+                 "time_ms": 60000 + i, "tune": i % 2 * 5, "car": "skyline_jgtc_00", "class": 2, "drivetrain": 2, "rank": i + 1, "set_at": 1797842379}
+                for i in range(30)]
+        fetch, d.fetch_board = d.fetch_board, lambda *key: asked.append(key) or rows
         try:
             def ask(course, tune, offset):
                 body = d._string(course) + bytes((tune,)) + d.struct.pack("<H", offset)
@@ -133,8 +134,23 @@ class BestLaps(unittest.TestCase):
             self.assertLess(len(first), 30)  # (one reply does not hold them all: the game asks on)
             _, _, at, rest = ask("tsukuba", 2, len(first))
             self.assertEqual((at, rest[0][2]), (len(first), f"Racer{len(first)}"))
-            self.assertEqual(asked, [("tsukuba", "tuned")])  # (the second answer came from the cache)
-            d.fetch_board = lambda course, tune: None
+            self.assertEqual(asked, [("tsukuba", "tuned", "", "", "")])  # (the second answer came from the cache)
+            self.assertEqual(rest[1 - len(first) % 2][5], 1)  # (tuned is 1 to a game that knows no more)
+
+            # A game that reads the details: its filters asked of the website, and each row with the rest of its columns.
+            body = d._string("tsukuba") + b"\x00\x00\x00" + bytes((1, 2, 5)) + d._string("skyline_jgtc_00")
+            self.directory.handle(self.sock, d.Directory._packet(d.BOARD_REQUEST, cookie, body.ljust(1186, b"\0")), ADDR)
+            packet = self.sock.sent[-1]
+            self.assertEqual((packet[5], asked[-1]), (d.BOARD_DETAILS, ("tsukuba", "", "gt500", "4WD", "skyline_jgtc_00")))
+            self.assertLessEqual(len(packet), d.BOARD_REPLY_LIMIT)
+            r = d.Reader(packet[20:])
+            r.string(), r.string(), r.string(), r.string(), r.u32(), r.u8()
+            self.assertEqual((r.string(), r.u8(), r.u8(), r.u16(), r.u32()), ("skyline_jgtc_00", 2, 2, 1, 1797842379))
+            # An older game's request, zeros to its end.
+            body = d._string("tsukuba") + b"\x00\x00\x00"
+            self.directory.handle(self.sock, d.Directory._packet(d.BOARD_REQUEST, cookie, body.ljust(1186, b"\0")), ADDR)
+            self.assertEqual(self.sock.sent[-1][5], d.BOARD)
+            d.fetch_board = lambda *key: None
             self.assertEqual(ask("suzuka", 0, 0)[0], d.TIME_UNAVAILABLE)
         finally:
             d.fetch_board = fetch

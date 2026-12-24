@@ -58,7 +58,7 @@ SDL_AppResult SDL_AppInit(void** state, int argc, char** argv) {
                         "title or Gran Turismo mode's map (or their GT4R menu button) leaves it for the\n"
                         "home screen ([game] start = hub in config.ini: the home screen first).\n\n"
                         "  --browse <path>     open the asset browser on a file of the disc\n"
-                        "  --screen <name>     open game, hub, settings, controls, cars, courses, menus, race or\n"
+                        "  --screen <name>     open game, hub, settings, leaderboard, controls, cars, courses, menus, race or\n"
                         "                      cameraeditor (GT4R_CAMERA_EDITOR=<id>: that camera) at start\n"
                         "  --host              start in Online battle hosting a session; its code is printed\n"
                         "                      (\"Session code: ABCD-EFGH\"; hosted by address when no relay\n"
