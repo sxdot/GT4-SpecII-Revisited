@@ -137,10 +137,10 @@ bool add_suspend_row(StrobeMovie& pause, const std::string& words) {
     for (const Menu& menu : menus) {
         // The panel, a row taller.
         Movie::Shape body = pause.shapes[tracks[menu.panel].index];
-        const float foot = body.y1;
+        const float middle = (body.y0 + body.y1) / 2;
         for (Movie::Shape::Group& g : body.groups)
             for (Movie::Point& p : g.triangles)
-                if (std::fabs(p.y - foot) < 0.5f) p.y += menu.step;
+                if (p.y > middle) p.y += menu.step; // (its foot, with the notches of its corners)
         body.y1 += menu.step;
         pause.shapes.push_back(std::move(body));
         tracks[menu.panel].index = u16(pause.shapes.size() - 1);

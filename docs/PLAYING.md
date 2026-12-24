@@ -38,7 +38,7 @@ language, and the options' Language changes it.
    game's own (Gran Turismo 4's dialog button, Prologue's option button): a small square that opens to its name under the
    mouse, or the whole name when you play by touch; with your key or button for
    Select beside, under or on it. The title's own list also has **Leaderboards** (the online leaderboard, as on Gran Turismo
-   mode's map) and, while a race is suspended, **Resume Race** above Arcade Mode. Select on the map means the map's own button code can't be entered; the one on the Driving
+   mode's map) and, while a race is suspended, **Resume Race** above Arcade Mode (**Suspend & Exit** in a race's pause menu suspends it). Select on the map means the map's own button code can't be entered; the one on the Driving
    Missions page does the same (10,000,000 credits once more than 365 days have passed): Select, R2, Select, R2, L1, L2, L2,
    Select, L1, R1, Select, R1, Select. The home screen: *Play* (the game from the start: the opening movie, then
    the title), *Quick race*, *Saved games*, *Settings*, *Controls*, *Mods*, the *Car database*, the *Save editor*, *Discs...* (the disc library: switch to

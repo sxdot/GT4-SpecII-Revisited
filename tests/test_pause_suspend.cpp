@@ -38,6 +38,7 @@ StrobeMovie pause_menu() {
     StrobeMovie m;
     m.fps = 30;
     m.shapes = {box(0, 0, 192, 104), box(0, 0, 192, 134), box(0, 0, 4, 4), box(-71, -10, 71, 10)};
+    m.shapes[0].groups[0].triangles.push_back({0, 100}); // (a corner's notch, over the foot)
     m.actions = {Bytes{0x07, 0x00}, Bytes{0x06, 0x00}}; // stop, play
     m.sprites.resize(1);
     for (const char* words : {"CONTINUE", "EXIT", "Screen Setting", "RETRY"}) {
@@ -113,6 +114,7 @@ TEST(pause_suspend_row_makes_its_panels_taller) {
     CHECK(race::add_suspend_row(m, "Suspend & Exit"));
     const std::vector<StrobeMovie::Track>& t = m.sprites[0].tracks;
     CHECK(m.shapes[t[0].index].y1 == 134 && m.shapes[t[1].index].y1 == 164);
+    CHECK(m.shapes[t[0].index].groups[0].triangles.back().y == 130);
     CHECK(m.shapes[0].y1 == 104 && m.shapes[1].y1 == 134); // (other states' panels as they were)
     CHECK(t[2].key_at(1).y == 308 && t[2].key_at(4).y == 308 && t[2].key_at(5).y == 338 && t[2].key_at(8).y == 338);
 }
