@@ -701,7 +701,15 @@ module LobbyProject::LobbyRoot
 
     function onKeyPress(context, event)
     {
-        if (page != "room" || leaving || Ask.visible || Choice.visible)
+        if (leaving || Ask.visible || Choice.visible)
+            return EVENTRESULT_CONTINUE;
+        if (page == "view" && main::lobby.number("pages") > 1 && (event.keysym == PS2_PAD_CTRL_L1 || event.keysym == PS2_PAD_CTRL_R1))
+        {
+            main::sound.play("cursor");
+            act("", 0, "page", event.keysym == PS2_PAD_CTRL_L1 ? -1 : 1);
+            return EVENTRESULT_FILTER;
+        }
+        if (page != "room")
             return EVENTRESULT_CONTINUE;
         if (event.keysym == PS2_PAD_CTRL_SELECT)
         {
@@ -1211,6 +1219,9 @@ module LobbyProject::LobbyRoot::Choice
     {
         if (event.keysym == KEY_ACCEPT || event.keysym == KEY_CANCEL)
             return EVENTRESULT_CONTINUE;
+        // (the pointer beside the box had taken the cursor)
+        if (LobbyRoot.getFocusedWidget() == Choice)
+            LobbyRoot.setFocus(Choice::Box::Scroll::List);
         return EVENTRESULT_FILTER;
     }
 }
@@ -1248,7 +1259,7 @@ module LobbyProject::LobbyRoot::Ask
             return EVENTRESULT_CONTINUE;
         if (event.keysym == KEY_LEFT || event.keysym == KEY_RIGHT)
         {
-            LobbyRoot.setFocus(LobbyRoot.getFocusedWidget() == Ask::Box::Yes ? Ask::Box::No : Ask::Box::Yes);
+            LobbyRoot.setFocus(LobbyRoot.getFocusedWidget() == Ask::Box::No ? Ask::Box::Yes : Ask::Box::No);
             main::sound.play("cursor");
         }
         return EVENTRESULT_FILTER;

@@ -126,8 +126,8 @@ Every page, option, button, state and message of the lobby as it was at `d1a366f
 
 | What | Now |
 |---|---|
-| Makers with country and number of cars; a maker's cars | Script |
-| The makers' logos and flags | Left: a list of names |
+| Makers with logo, country (its letters) and number of cars; a maker's cars | Script |
+| The countries' flags | Left |
 | Lists: garage, find, fastest, rally, favorites, recent, every car | Script |
 | Find: name, sort (name, fastest, slowest), power, drivetrain, race cars only, clear, count | Script, typing native |
 | Colors with names and chips | Script |

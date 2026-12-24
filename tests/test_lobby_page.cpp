@@ -279,6 +279,9 @@ TEST(lobby_page_guest_and_question) {
     CHECK_EQ(l.last(), std::string("/0/answer/1"));
     l.key(menu::Key::Cancel);
     CHECK_EQ(l.last(), std::string("/0/answer/0"));
+    l.focus_on({"Ask"}); // the pointer beside its box: the keys find it again
+    l.key(menu::Key::Right);
+    CHECK_EQ(l.focus(), std::string("No"));
     l.show(room(2, false), 10);
     CHECK(!l.at({"Ask"}).visible());
     CHECK_EQ(l.focus(), std::string("Laps"));
@@ -305,6 +308,8 @@ TEST(lobby_page_changes_and_leaves) {
     cards.list("cards", {row("You", "Zonda"), row("Bob", "Mini")});
     l.show(cards);
     CHECK(l.at({"Cards", "Card1"}).visible() && !l.at({"Cards", "Card2"}).visible());
+    l.key(menu::Key::L1);
+    CHECK_EQ(l.last(), std::string("/0/page/-1"));
     l.focus_on({"Cards", "Next"});
     l.key(menu::Key::Accept);
     CHECK_EQ(l.last(), std::string("/0/page/1"));
