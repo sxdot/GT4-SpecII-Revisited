@@ -148,9 +148,9 @@ public:
         if (!developer_)
             for (const std::string& line : Ui::wrap(app.disc()->info().game == Game::Prologue
                                                         ? (app.touch_ui() ? "In the game, tap GT4R menu beside the title to come back here."
-                                                                          : "In the game, press {Select} on the title, or click GT4R menu beside it, to come back here.")
+                                                                          : "In the game, press {Select} on the title, or click the menu icon beside it, to come back here.")
                                                         : (app.touch_ui() ? "In the game, tap GT4R menu beside the title or Gran Turismo mode's map to come back here."
-                                                                          : "In the game, press {Select} on the title or Gran Turismo mode's map, or click GT4R menu beside them, to come back here."),
+                                                                          : "In the game, press {Select} on the title or Gran Turismo mode's map, or click the menu icon beside them, to come back here."),
                                                     280))
                 ui.text(340, y, line, colors::kDim), y += 12;
         y += 8;

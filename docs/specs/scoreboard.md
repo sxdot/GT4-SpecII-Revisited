@@ -58,7 +58,8 @@ are the open disc's: the `ranking` project's (the game's own online ranking) and
 `tools/build-menu-projects.sh`; a test fails when the compiled one is out of date.
 
 Gran Turismo mode's map has a place for it too, between the License Center and the Beginner Events (`src/gt4r/menu/map_leaderboard.h`):
-added to the map's layout as it loads, with the disc's `race/trophy.mdl` as its icon. Leaving the page comes back to the map.
+added to the map's layout as it loads, with the disc's `race/trophy.mdl` as its icon. The title's list has it as *Leaderboards* under
+*Gran Turismo Mode* (`src/gt4r/menu/title_page.h`). Leaving the page comes back to where it was opened.
 
 It has the website's filters (track, car class, drivetrain, car, tuning), columns (place, track, time, driver, car, class,
 drivetrain, tuning, date) and sorting. With no track it lists each track's fastest lap (the website: each track's 20), a track

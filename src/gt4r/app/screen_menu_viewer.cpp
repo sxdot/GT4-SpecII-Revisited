@@ -43,6 +43,7 @@
 #include "gt4r/menu/game_settings.h"
 #include "gt4r/menu/project.h"
 #include "gt4r/menu/race_natives.h"
+#include "gt4r/menu/title_page.h"
 #include "gt4r/menu/runtime.h"
 #include "gt4r/photo/photo_camera.h"
 #include "gt4r/menu/native.h"
@@ -332,6 +333,7 @@ private:
             if (!arg_.empty()) runtime_->game().next_menu_arg = arg_, arg_.clear();
             app_ = &app;
             online_ = std::make_unique<OnlineMenus>(app, *runtime_);
+            look_for_suspended_runs(app);
             runtime_->stream_playing = [&app] { return app.sound() && app.sound()->menu().is_playing_stream(); };
             runtime_->on_sound = [&app](const menu::SoundCall& call) {
                 audio::AppSound* sound = app.sound();
@@ -501,19 +503,25 @@ private:
             if (audio::AppSound* sound = app_->sound()) sound->stop();
     }
 
+    // The suspended races kept for the disc, read again when they change; the title's Resume race goes with them (menu/title_page.h).
+    void look_for_suspended_runs(App& app) {
+        if (!player_ || !app.disc()) return;
+        const std::string stamp = suspend_saves_of(app).stamp();
+        if (stamp != suspend_stamp_) {
+            suspend_stamp_ = stamp;
+            suspend_runs_ = suspend_saves_of(app).runs();
+        }
+        const bool any = !suspend_runs_.empty();
+        if (std::exchange(runtime_->title_resume, any) && !any) menu::drop_title_resume(*runtime_);
+    }
+
     void update_running(App& app, const MenuInput& m) {
         if (runtime_->take_suspend_exit()) {
             stop();
             if (player_) app.pop();
             return;
         }
-        if (player_ && app.disc()) {
-            const std::string stamp = suspend_saves_of(app).stamp();
-            if (stamp != suspend_stamp_) {
-                suspend_stamp_ = stamp;
-                suspend_runs_ = suspend_saves_of(app).runs();
-            }
-        }
+        look_for_suspended_runs(app);
         if (suspend_prompt_.active) {
             const SuspendPrompt::Choice c = suspend_prompt_.update(app, m);
             if (c == SuspendPrompt::Choice::Resume) {
@@ -582,14 +590,6 @@ private:
                 runtime_->advance();
             }
             return;
-        }
-        // Title screen discovery button click/tap.
-        if (resume_button_.w > 0 && where() == std::pair<std::string, std::string>{"arcade", "TopRoot"}) {
-            for (const gt3r::PointerInput::Action& a : app.pointer())
-                if (a.kind == gt3r::PointerInput::Action::Kind::Click && resume_button_.contains(a.x, a.y)) {
-                    cover(app, make_suspended_screen(app));
-                    return;
-                }
         }
         // Mods installed or switched since: their new cars into the menus' database and makers' lists (an online download).
         if (app.mods_generation() != mods_seen_) {
@@ -690,6 +690,10 @@ private:
             }
             if (runtime_->take_leaderboard_asked()) {
                 cover(app, make_leaderboard_screen(app));
+                return;
+            }
+            if (runtime_->take_resume_asked()) {
+                cover(app, make_suspended_screen(app));
                 return;
             }
             // The Status page's transfer asks which earlier game's save to take.
@@ -939,7 +943,6 @@ private:
         }
         if (player_) {
             draw_menu_button(ui, x, scale);
-            draw_resume_button(ui, x);
         }
         suspend_prompt_.render(*app_, ui);
         const size_t lines = player_ ? 0 : std::min<size_t>(log.size(), 26);
@@ -1054,8 +1057,8 @@ private:
     // the page, else over the page at its upper left (menu::app_button_over_page); moved clear of the on-screen controls, down
     // over the page (L1 is in that corner), else up.
     // `whole`: outside the game area, drawn across the whole window; `moved`: moved clear of the on-screen controls;
-    // `over`: over the page, no bar having room for it.
-    gt3r::UiRect menu_button_rect(App& app, const Ui& ui, float x, bool& whole, bool& moved, bool& over) const {
+    // `over`: over the page, no bar having room for it. `icon`: as the small square one.
+    gt3r::UiRect menu_button_rect(App& app, const Ui& ui, float x, bool& whole, bool& moved, bool& over, bool icon) const {
         constexpr float kMinBar = 60, kH = Ui::kHeight;
         float wx0 = 0, wy1 = kH; // the window's left edge and bottom, in UI units
         float safe_x0 = -1e9f;     // phones and tablets: the left edge clear of an iPhone's camera housing and the rounded corners
@@ -1079,6 +1082,7 @@ private:
             const menu::OverPage at = menu::app_button_over_page(page_id().first);
             b = {x + std::round(at.x * kH / 480), std::round(at.y * kH / 480), 74, 22}, over = true;
         }
+        if (icon) b.w = kIcon;
         const float y = b.y;
         if (over) {
             const std::vector<SDL_FRect> controls = app.touch_control_bounds();
@@ -1117,25 +1121,32 @@ private:
         // not shown; it is back with the focus out of the ring.
         if (!select_is_ours()) return void(button_shown_ = false);
         bool whole = false, moved = false, over = false;
-        gt3r::UiRect to = menu_button_rect(*app_, ui, x, whole, moved, over);
+        // Played without the touch screen (a keyboard, a mouse, a controller) it is a small square, which opens to its name under
+        // the mouse; for a finger it stays whole.
+        float mx = 0, my = 0;
+        const bool pointed = button_shown_ && app_->mouse_at(mx, my) && button_at_.contains(mx, my);
+        const bool icon = (!app_->touch_ui() || SDL_HasGamepad()) && !pointed;
+        gt3r::UiRect to = menu_button_rect(*app_, ui, x, whole, moved, over, icon);
         // The player's own key or button for Select is shown with it, unless the on-screen controls have moved it; on a touch
         // screen only with a controller connected. Under it in the bar beside the page, beside it in the bar under the page; over
         // the page, in the button itself, clear of what the page shows there.
         const bool prompt = !moved && (!app_->touch_ui() || SDL_HasGamepad());
-        const float inside = prompt && over ? std::ceil(Ui::text_width("{Select}")) + 8 : 0;
+        const float inside = prompt && over && !icon ? std::ceil(Ui::text_width("{Select}")) + 8 : 0;
         to.w += inside;
         const gt3r::UiRect b = menu_button_ = slide_menu_button(to);
-        float mx = 0, my = 0;
+        const bool small = b.w < 48; // (no room for the name yet)
         const bool hover = app_->mouse_at(mx, my) && b.contains(mx, my);
         fade_menu_button(hover);
         const bool under = b.right() <= x && b.bottom() + 14 <= Ui::kHeight;
         auto draw = [&](float dx, float dy) {
             const gt3r::UiRect d{b.x + dx, b.y + dy, b.w, b.h};
-            const bool game = draw_game_button(d, inside);
-            if (!game) ui.button(d, inside > 0 ? "GT4R menu {Select}" : "GT4R menu", hover, false);
-            if (!prompt || (over && !game)) return;
+            const bool game = draw_game_button(d, inside, !small);
+            if (!game) ui.button(d, small ? "" : inside > 0 ? "GT4R menu {Select}" : "GT4R menu", hover, false);
+            if (small) // (a menu's three lines)
+                for (int i = 0; i < 3; ++i) ui.fill(d.x + d.w / 2 - 5, d.y + d.h / 2 - 5 + float(i) * 4, 10, 2, game ? Color{24, 20, 10} : colors::kText);
+            if (!prompt || (over && (!game || inside <= 0))) return;
             if (over) ui.text(d.right() - inside, d.y + 8, "{Select}", Color{24, 20, 10});
-            else if (under) ui.text_center_in(d.x, d.w, d.bottom() + 3, "{Select}", colors::kText);
+            else if (under) ui.text(std::max(d.x, d.x + (d.w - Ui::text_width("{Select}")) / 2), d.bottom() + 3, "{Select}", colors::kText);
             else ui.text(d.right() + 5, d.y + 8, "{Select}", colors::kText);
         };
         if (whole) app_->touch_overlay().draw_whole_window(ui, draw);
@@ -1197,8 +1208,8 @@ private:
     }
     // Drawn at `d`, at its own height (a frame's corners need it: a lower one folds them over), its parts' rectangles as wide
     // as it, its lit face as lit as button_lit_, "GT4R menu" on it, narrowed to fit, with `free` UI units at its right left for
-    // the key's name. False when the disc has no such button.
-    bool draw_game_button(const gt3r::UiRect& d, float free) {
+    // the key's name; not `named`, without the words. False when the disc has no such button.
+    bool draw_game_button(const gt3r::UiRect& d, float free, bool named) {
         if (!live_drawer_ || !runtime_) return false;
         const std::optional<GameButton> g = game_button();
         if (!g) return false;
@@ -1222,6 +1233,7 @@ private:
             const menu::Rect r = part->data.rect("geometry").value_or(menu::Rect{0, 0, own.w, own.h});
             // (The label clear of the button's sides; Prologue's font draws a little wider than it measures.)
             const bool label = name == g->label;
+            if (label && !named) continue;
             const float part_x = label ? std::max(r.x, 6.0f) : r.x;
             const float part_w = label ? std::min(r.x + r.w + w - own.w, w - (runtime_->is_prologue() ? 12 : 6)) - part_x - free / scale : r.w + w - own.w;
             LiveWidget c = copy(*part, part_x, r.y, std::max(1.0f, part_w), std::max(1.0f, r.h + h - own.h), lit ? button_lit_ : 1);
@@ -1358,6 +1370,7 @@ private:
     std::unique_ptr<menu::Runtime> runtime_;
     u32 mods_seen_ = 0; // App::mods_generation when the menus last looked
     // The GT4R menu button: where it is drawn now (slide_menu_button) and how lit (fade_menu_button), and when they last moved.
+    static constexpr float kIcon = 22; // its width as the small square
     gt3r::UiRect button_at_{};
     bool button_shown_ = false;
     Uint64 button_time_ = 0, button_fade_time_ = 0;
@@ -1430,24 +1443,7 @@ private:
     long long credits_ = -1; // a scripted run's credits; -1: the game's own
     std::optional<menu::RaceRequest> race_; // what the running menus asked for at their end
     App* app_ = nullptr;                    // set when the menus start running
-    void draw_resume_button(Ui& ui, float x) {
-        resume_button_ = {};
-        if (!player_ || suspend_runs_.empty() || (loading_ && loading_->active()) || suspend_prompt_.active) return;
-        if (where() != std::pair<std::string, std::string>{"arcade", "TopRoot"}) return;
-        if (!app_ || !app_->disc() || app_->disc()->info().game == Game::Prologue) return;
-        const float bw = 96.0f, bh = 22.0f;
-        float bx = menu_button_.w > 0 ? menu_button_.x : std::max(8.0f, x > bw + 12.0f ? 6.0f : 12.0f);
-        bx = std::clamp(bx, 4.0f, std::max(4.0f, ui.width() - bw - 4.0f));
-        float by = menu_button_.w > 0 ? std::max(8.0f, menu_button_.y - bh - 6.0f) : Ui::kHeight - 74.0f;
-        by = app_->touch_overlay().clear_above({bx, by, bw, bh}).y;
-        resume_button_ = {bx, by, bw, bh};
-        float mx = 0, my = 0;
-        const bool hover = app_->mouse_at(mx, my) && resume_button_.contains(mx, my);
-        ui.button(resume_button_, "Resume race", hover, hover, false);
-    }
-
     gt3r::UiRect menu_button_{};            // the button beside the page as last drawn (UI units), empty when not shown (way())
-    gt3r::UiRect resume_button_{};          // title-screen "Resume race" button when a suspended race exists
     std::optional<race::suspend::Checkpoint> pending_resume_;
     bool resume_launched_ = false;
     std::string suspend_stamp_;
