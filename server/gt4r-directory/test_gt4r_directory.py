@@ -150,6 +150,12 @@ class BestLaps(unittest.TestCase):
             body = d._string("tsukuba") + b"\x00\x00\x00"
             self.directory.handle(self.sock, d.Directory._packet(d.BOARD_REQUEST, cookie, body.ljust(1186, b"\0")), ADDR)
             self.assertEqual(self.sock.sent[-1][5], d.BOARD)
+            # A leaderboard's further parts are no more questions; a part of one not asked for before is.
+            self.directory.boards_rate.clear()
+            self.assertEqual({ask("tsukuba", 2, 1)[0] for _ in range(d.BOARDS_PER_MINUTE + 5)}, {d.TIME_SAVED})
+            self.assertEqual([ask("tsukuba", 2, 0)[0] for _ in range(d.BOARDS_PER_MINUTE + 1)], [d.TIME_SAVED] * d.BOARDS_PER_MINUTE + [d.TIME_UNAVAILABLE])
+            self.assertEqual(ask("autumn", 0, 1)[0], d.TIME_UNAVAILABLE)
+            self.directory.boards_rate.clear()
             d.fetch_board = lambda *key: None
             self.assertEqual(ask("suzuka", 0, 0)[0], d.TIME_UNAVAILABLE)
         finally:

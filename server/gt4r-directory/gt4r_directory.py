@@ -54,6 +54,7 @@ SCORES_KEY = os.environ.get("GT4R_SCORES_KEY", "")
 TIMES_PER_MINUTE = 20
 TICKETS_PER_MINUTE = 20
 BOARDS_PER_MINUTE = 60
+BOARD_PARTS_PER_MINUTE = 1200  # the further parts of a leaderboard already here: a long one takes several
 MAX_LAPS = 200
 # The leaderboard as the game's Leaderboards page asks for it (BOARD_REQUEST): the website's times, kept a little while.
 BOARD_URL = os.environ.get("GT4R_BOARD_URL", SCORES_URL)
@@ -263,6 +264,7 @@ class Directory:
         self.tickets_rate: dict[str, tuple[float, int]] = {}
         self.posting = threading.BoundedSemaphore(4)  # best laps on their way to the website at once
         self.boards_rate: dict[str, tuple[float, int]] = {}
+        self.parts_rate: dict[str, tuple[float, int]] = {}
         self.boards: dict[tuple[str, ...], tuple[float, list[dict]]] = {}  # what was asked (fetch_board's): (when, rows)
         self.fetching = threading.Lock()  # one leaderboard asked of the website at a time
 
@@ -442,8 +444,11 @@ class Directory:
                 car_class, drivetrain, car = (r.u8(), r.u8(), r.string(64).strip()) if details else (0, 0, "")
                 if tune >= len(BOARD_TUNES) or car_class >= len(BOARD_CLASSES) or drivetrain >= len(BOARD_DRIVETRAINS):
                     raise ValueError("invalid board")
-                rows = None if self._counted("boards_rate", BOARDS_PER_MINUTE, addr) else \
-                    self.board(course, BOARD_TUNES[tune], BOARD_CLASSES[car_class], BOARD_DRIVETRAINS[drivetrain], car)
+                key = (course, BOARD_TUNES[tune], BOARD_CLASSES[car_class], BOARD_DRIVETRAINS[drivetrain], car)
+                with self.lock:
+                    part = offset > 0 and key in self.boards
+                limited = self._counted("parts_rate", BOARD_PARTS_PER_MINUTE, addr) if part else self._counted("boards_rate", BOARDS_PER_MINUTE, addr)
+                rows = None if limited else self.board(*key)
                 answer = BOARD_DETAILS if details else BOARD
                 if rows is None:
                     self._reply(sock, addr, answer, cookie, struct.pack("<BHHB", TIME_UNAVAILABLE, 0, 0, 0))

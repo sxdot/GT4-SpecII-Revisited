@@ -71,7 +71,7 @@ pictures, a script error, which gt4r.log tells); without a Spec II disc it asks 
 The times come from the lobby directory (`net::BoardQuery`): a BOARD_REQUEST (12) with the track (empty: the fastest of each
 track), which cars (0 both, 1 stock, 2 tuned), the row to start from, and then a 1, the class, the drivetrain and the car's label.
 The directory takes them from the website's `GET /api/v1/specii/times` (kept 30 s per question, at most 60 questions a minute from
-an address) and answers BOARD_DETAILS (14): u8 status (1 ok, 4 not available), u16 rows in all, u16 first row, u8 rows here, then
+an address, a list's further parts not counted) and answers BOARD_DETAILS (14): u8 status (1 ok, 4 not available), u16 rows in all, u16 first row, u8 rows here, then
 each row's track, track name, player, car name, time (u32 ms), what was tuned (u8), car label, class (u8), drivetrain (u8), place
 (u16) and date (u32, Unix time). A directory from before the filters answers BOARD (13), the same up to the tuning, for every class,
 drivetrain and car: the page then leaves those columns empty and says so when one of those filters is set. An answer stays under
