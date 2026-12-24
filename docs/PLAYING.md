@@ -640,7 +640,7 @@ stop on a pause, a replay, the menus and the end of a run.
 
 ## Racing others (Online battle)
 
-*Online battle* on the home screen, or Arcade's *Multi-LAN Race*, opens the online lobby: up to six copies of the game
+*Online battle* on the home screen, or *Online Battle* on Arcade's Mode Selection page, opens the online lobby: up to six copies of the game
 race each other, each player with their own car. Every copy needs a disc of the same region: the US and Korean releases
 race each other, and the European, Japanese, Simplified Chinese and Traditional Chinese releases each race only their own
 (their cars handle differently). A modified copy, or a release the game has not been tested with, meets only the same files.

@@ -10,6 +10,7 @@
 #include "gt4r/menu/game_settings.h"
 #include "gt4r/menu/photo_natives.h"
 #include "gt4r/menu/logger.h"
+#include "gt4r/menu/arcade_online.h"
 #include "gt4r/menu/map_leaderboard.h"
 
 #include "gt4r/menu/no_card.h"
@@ -613,6 +614,7 @@ void Runtime::start_project(const std::string& asked, const std::string& languag
     }
     answer_photo_destination(*root_widget_);
     if (config_.map_leaderboard && name == "gtmode") add_map_leaderboard(*this, *root_widget_);
+    if (network_adaptor && name == "arcade") reword_arcade_online(*project_, config_.language);
     // A new transition and cursor for each project: the scripts set theirs in onLoad.
     if (auto render = render_context_.as<Object>()) render->set("transition", Value{}), render->set("cursor_visible", Value::integer(1));
     // onLoad on every widget that has one, the children before their parent, the project
@@ -1172,6 +1174,7 @@ void Runtime::open_page(const std::shared_ptr<LiveWidget>& page, bool replace, s
     auto after = [this, weak, then = std::move(then)](Vm&, const Value&) {
         if (auto p = weak.lock())
             if (std::find(pages_.begin(), pages_.end(), p) != pages_.end()) {
+                if (network_adaptor) show_arcade_online(*p);
                 focus_first(*p);
                 transition_page_opened(vm_->attribute(render_context_, "transition"));
             }
