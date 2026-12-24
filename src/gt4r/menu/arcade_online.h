@@ -4,13 +4,19 @@
 // online races it is shown again, under the name the home screen gives them.
 
 #include <string>
+#include <string_view>
 
 namespace gt4r::menu {
 
 struct LiveWidget;
 class Project;
 
-// The button's name and its help line, in English (the disc's own words stay in the other languages).
+// The button's name and its help line in a language of the disc's projects; null in any other, whose own words stay.
+struct ArcadeOnlineText {
+    const char* name = nullptr;
+    const char* help = nullptr;
+};
+ArcadeOnlineText arcade_online_text(std::string_view language);
 void reword_arcade_online(Project& arcade, const std::string& language);
 
 // The button and its plate shown: once the page's onInitialize, which hides them, has run. Nothing on any other page.

@@ -7,6 +7,9 @@
 #include "gt4r/menu/runtime.h"
 #include "gt4r/menu/runtime_internal.h"
 
+#include <string_view>
+#include <utility>
+
 using namespace gt4r;
 using script::Value;
 
@@ -70,4 +73,14 @@ TEST(arcade_online_needs_online_races_and_its_page) {
     menu::Runtime on(nothing);
     on.network_adaptor = true;
     CHECK(!shown(opened(on, "OtherRoot"), "LANBattle"));
+}
+
+TEST(arcade_online_is_named_in_the_discs_languages) {
+    static constexpr std::pair<const char*, const char*> kNames[] = {
+        {"US", "Online Battle"}, {"ES", "Batalla en línea"}, {"FR", "Combat en ligne"}, {"IT", "Sfida online"}, {"DE", "Online-Kampf"}};
+    for (const auto& [language, name] : kNames) {
+        const menu::ArcadeOnlineText t = menu::arcade_online_text(language);
+        CHECK(t.name && std::string_view(t.name) == name && t.help && std::string_view(t.help).find(name) != std::string_view::npos);
+    }
+    CHECK(!menu::arcade_online_text("JP").name);
 }
