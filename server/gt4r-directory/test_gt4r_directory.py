@@ -118,6 +118,7 @@ class BestLaps(unittest.TestCase):
         try:
             def ask(course, tune, offset):
                 body = d._string(course) + bytes((tune,)) + d.struct.pack("<H", offset)
+                self.directory.rate.clear()  # (more a second here than a game asks)
                 self.directory.handle(self.sock, d.Directory._packet(d.BOARD_REQUEST, cookie, body), ADDR)
                 packet = self.sock.sent[-1]
                 self.assertEqual(packet[5], d.BOARD)
