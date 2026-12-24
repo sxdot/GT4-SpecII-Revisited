@@ -72,7 +72,9 @@ language, and the options' Language changes it.
    with any of its arcade's cars, at its three difficulties (no custom race).
    Its first item, *Custom race*, is your own race: any course, the laps, your car and color and your place on the grid, and
    up to as many opponents as the course's field holds, each any car in any color. *Fill the grid like Arcade* draws the
-   opponents as Arcade does for your car at its difficulty level (-10 to +10); then change any of them. The race is Arcade's
+   opponents as Arcade does for your car at its difficulty level (-10 to +10); then change any of them (raising the number of
+   opponents keeps those already there). With more than six cars the race's page shows six places at a time: Up / Down, {L1} /
+   {R1} or the mouse wheel show the others. The race is Arcade's
    single race (its start, tires and pages). Gran Turismo 4 sets no skill per driver (Arcade's difficulty only chooses which
    cars race), and no race of the game has a catch-up: the opponents drive as Arcade's do. *Save as...* keeps a race under a
    name (the same name replaces it); saved races follow *Custom race* in the list ({Square} deletes one).

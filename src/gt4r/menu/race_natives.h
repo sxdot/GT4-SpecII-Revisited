@@ -39,6 +39,11 @@ struct QuickWork {
     std::map<std::string, s32> ints;
     // The player's car for its catalog line (getCatPs, getCatTq).
     std::string player_car;
+    // The disc's pages have six rows for the cars. With a longer field they show six places of it from this one: as a page opens,
+    // those up to the player's, or `scrolled_to` while the app writes others (app/grid_rows.h; -1: none).
+    static constexpr int kPageRows = 6;
+    int scrolled_to = -1;
+    int first_row() const;
 
     QuickWork();
     s32 get(const std::string& name) const;

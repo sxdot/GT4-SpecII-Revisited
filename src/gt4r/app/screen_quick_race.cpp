@@ -531,6 +531,14 @@ private:
         if (int(custom_.opponents.size()) > most) custom_.opponents.resize(size_t(std::max(0, most)));
         if (custom_.place > int(custom_.opponents.size())) custom_.place = -1;
     }
+    // More opponents, `count` in all: the ones there stay (the player may have chosen them), the new ones as Arcade draws them.
+    void add_opponents(int count) {
+        const std::vector<PickedCar> kept = custom_.opponents;
+        fill_like_arcade(count);
+        if (int(custom_.opponents.size()) == count) std::copy(kept.begin(), kept.end(), custom_.opponents.begin());
+        else
+            while (!kept.empty() && int(custom_.opponents.size()) < count) custom_.opponents.push_back(kept[custom_.opponents.size() % kept.size()]); // (Arcade draws none)
+    }
     // `count` opponents as Arcade draws them for the player's car on the course at Arcade's level (GameRoot.set_enemy_cars in
     // Arcade's own script: MCarData.PickUpEnemyCars around the car's evaluation); places past what it drew keep their cars.
     void fill_like_arcade(int count) {
@@ -594,12 +602,15 @@ private:
             r.choice("Opponents", counts, size_t(now - 1), [this](size_t i) {
                 const int n = int(i) + 1;
                 if (n < int(custom_.opponents.size())) custom_.opponents.resize(size_t(n));
-                else if (n > int(custom_.opponents.size())) fill_like_arcade(n);
+                else if (n > int(custom_.opponents.size())) add_opponents(n);
                 fit_field(), keep_custom();
             });
             std::vector<std::string> places;
             const int cars = int(custom_.opponents.size()) + 1;
-            for (int k = 1; k <= cars; ++k) places.push_back(k == 1 ? std::string("1st (pole)") : k == 2 ? "2nd" : k == 3 ? "3rd" : std::to_string(k) + "th");
+            for (int k = 1; k <= cars; ++k) {
+                const int unit = k / 10 % 10 == 1 ? 0 : k % 10;
+                places.push_back(k == 1 ? std::string("1st (pole)") : std::to_string(k) + (unit == 1 ? "st" : unit == 2 ? "nd" : unit == 3 ? "rd" : "th"));
+            }
             const int mine = custom_.place < 0 ? cars - 1 : std::min(custom_.place, cars - 1);
             r.choice("Your place", places, size_t(mine), [this, cars](size_t i) { custom_.place = int(i) == cars - 1 ? -1 : int(i), keep_custom(); });
             std::vector<std::string> levels;

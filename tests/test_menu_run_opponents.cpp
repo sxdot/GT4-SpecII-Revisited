@@ -187,6 +187,21 @@ TEST(disc_menu_arcade_dirt_entries) {
         if (!race->entries[size_t(i)].empty()) CHECK(race->entry_enemies[size_t(i)] == "gt4sample_d_" + race->entries[size_t(i)]);
 }
 
+// The race menus' six rows with a longer field: the six places up to the player's as a page opens, every place when it scrolls.
+TEST(menu_grid_rows_of_a_long_field) {
+    menu::QuickWork w;
+    const auto first = [&w](size_t cars, int player, int scrolled) {
+        w.rows.assign(cars, menu::QuickRow{});
+        w.set("playerGridNumber", player), w.scrolled_to = scrolled;
+        return w.first_row();
+    };
+    CHECK(first(6, 5, -1) == 0 && first(6, 0, -1) == 0 && first(2, 1, -1) == 0 && first(0, -1, -1) == 0);
+    CHECK(first(15, 14, -1) == 9); // (10th to 15th)
+    CHECK(first(15, 0, -1) == 0 && first(15, 5, -1) == 0 && first(15, 6, -1) == 1);
+    CHECK(first(32, 31, -1) == 26 && first(32, 31, 0) == 0 && first(32, 0, 26) == 26 && first(32, 0, 40) == 26);
+    CHECK(first(6, 5, 3) == 0);
+}
+
 // getCurrentPower: PS in Gran Turismo 4 whatever the unit; in Spec II the player's unit (its garage page writes it with the
 // unit's name), getCurrentPowerUnitPS in PS. A 552.5 PS car is 545 HP, not 553.
 TEST(menu_current_power_unit) {

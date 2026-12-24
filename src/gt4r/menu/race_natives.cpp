@@ -160,6 +160,11 @@ s32 QuickWork::get(const std::string& name) const {
     return it == ints.end() ? 0 : it->second;
 }
 
+int QuickWork::first_row() const {
+    const int last = std::max(0, int(rows.size()) - kPageRows);
+    return std::clamp(scrolled_to >= 0 ? scrolled_to : int(get("playerGridNumber")) - (kPageRows - 1), 0, last);
+}
+
 std::string QuickWork::take_command() {
     std::string c = command;
     command = "COMMAND_NOTHING";
@@ -202,7 +207,7 @@ void install_race_natives(Runtime& rt, script::Module& menu) {
                 continue;
             }
             // The disc menu has six grid widgets. Keep the full race order in QuickWork
-            // and show the player in the final visible row when starting further back.
+            // and show the six places up to the player's when starting further back (first_row).
             o->property(n, [work, n] {
                 const s32 value = work().get(n);
                 if (n == "numberOfEntries") return number(std::min<s32>(value, 6));
@@ -223,7 +228,7 @@ void install_race_natives(Runtime& rt, script::Module& menu) {
         auto row = [work](Args a) -> const QuickRow* {
             s32 i = arg_int(a, 0, -1);
             const QuickWork& w = work();
-            if (i == 5 && w.get("playerGridNumber") > 5) i = w.get("playerGridNumber");
+            if (i >= 0) i += w.first_row();
             return i >= 0 && size_t(i) < w.rows.size() ? &w.rows[size_t(i)] : nullptr;
         };
         o->method("getGridCarName", [r, row](Vm& vm, const Value&, Args a) {

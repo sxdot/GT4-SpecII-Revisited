@@ -29,6 +29,7 @@
 #include "gt4r/net/lobby.h"
 #include "gt4r/app/menu_painter.h"
 #include "gt4r/app/game_options.h"
+#include "gt4r/app/grid_rows.h"
 #include "gt4r/app/options_tiles.h"
 #include "gt4r/app/replay_picture.h"
 #include "gt4r/app/race_common.h"
@@ -6093,6 +6094,7 @@ public:
             // The race's menus over the scene.
             const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
             if (painter_) painter_->draw(*menus_, x, scale);
+            grid_rows_.draw(*menus_, ui, x, scale);
             if (const float cover = menus_->fade_cover(); cover > 0) ui.fill(0, 0, ui.width(), Ui::kHeight, Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
             if (const std::string told = Scoreboard::status(); !told.empty()) {
                 const float w = Ui::text_width(told) + 24;
@@ -8115,7 +8117,9 @@ private:
             send_menu_keys(*menus_, m);
             if (painter_) painter_->pointer(app, *menus_); // (taps and drags on the pages, as on the menus' own screen)
             options_tiles_.take_accept(*menus_);
+            grid_rows_.take_keys(app, *menus_);
             step_menus(app, dt);
+            grid_rows_.tidy(*menus_);
             options_tiles_.tidy(*menus_); // (drawn as ours after the page's own changes this picture)
             if (const OptionsTiles::Tile tile = options_tiles_.take_wanted(); tile == OptionsTiles::Tile::Screen) return app.push(make_settings_screen(app, kDisplayPage));
             else if (tile == OptionsTiles::Tile::Controller) return app.push(make_controls_screen(app, 0, true, ControlsSection::Top, running_game_options(menus_->game())));
@@ -9391,6 +9395,7 @@ private:
     }
     menu::Runtime* menus_ = nullptr;    // the race's menus run on these (from the menus that asked)
     OptionsTiles options_tiles_;        // the Options' Screen and Settings tiles there
+    GridRows grid_rows_;                // the car table of a field of more than six
     std::unique_ptr<menu::Runtime> own_menus_; // a scripted run's
     std::string sequence_;              // the race sequence ("single_race")
     std::unique_ptr<MenuPainter> painter_;
