@@ -555,7 +555,7 @@ std::unique_ptr<Screen> make_controls_screen(App& app, int player = 0, bool to_g
 constexpr int kDisplayPage = 0, kDiscPage = 4, kModsPage = 5, kBoardPage = 6;
 std::unique_ptr<Screen> make_settings_screen(App& app, int page = 0, const std::string& install = {});
 // The online leaderboard on the game's own menus (screen_leaderboard.cpp); whether it can be shown: a Spec II disc is open and the
-// page did not fail on it (then the settings' Leaderboard page lists the times itself).
+// page did not fail on it. The settings' Leaderboard page always lists the times too.
 bool leaderboard_page_shown(App& app);
 std::unique_ptr<Screen> make_leaderboard_screen(App& app);
 // Settings > Controls > Touch screen > Layout: the on-screen controls placed, sized and hidden (screen_touch_editor.cpp).

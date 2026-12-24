@@ -50,7 +50,7 @@ is the step that would close most of these.
 
 ## Seeing the times in the game
 
-The Revisited menu's Leaderboard opens a page of the game's own menus (`src/gt4r/app/screen_leaderboard.cpp`): a menu project of
+The first row of the Revisited menu's Leaderboard opens a page of the game's own menus (`src/gt4r/app/screen_leaderboard.cpp`): a menu project of
 ours, `src/gt4r/menu/projects/leaderboard`, whose layout (`.mproject`) and Adhoc script (`.ad`, compiled to `.adc`) are embedded in
 the program and run by the menu runtime (docs/formats/script.md) beside the disc's projects. Its pictures, fonts, cursor and sounds
 are the open disc's: the `ranking` project's (the game's own online ranking) and the Options pages'. The script asks
@@ -65,8 +65,9 @@ drivetrain, tuning, date) and sorting. With no track it lists each track's faste
 chosen its 20. The tracks and cars offered are the disc's. A time chosen on a track shows that car's times alone; its line at the
 bottom has what was tuned and the gap to the fastest. The administrators' tools stay on the website.
 
-Settings > Leaderboard lists the times itself, by stock and tuned alone, when the page cannot be shown (a disc without those
-pictures, a script error, which gt4r.log tells); without a Spec II disc it asks for one.
+Settings > Leaderboard lists the times plainly too, by stock and tuned alone, with the page above as its first row; the row is left
+out when the page cannot be shown (a disc without those pictures, a script error, which gt4r.log tells). Without a Spec II disc it
+asks for one.
 
 The times come from the lobby directory (`net::BoardQuery`): a BOARD_REQUEST (12) with the track (empty: the fastest of each
 track), which cars (0 both, 1 stock, 2 tuned), the row to start from, and then a 1, the class, the drivetrain and the car's label.
