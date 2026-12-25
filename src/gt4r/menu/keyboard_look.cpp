@@ -75,7 +75,7 @@ KeyboardSpot keyboard_spot(const KeyboardKey& key, bool number) {
     case K::Delete: return at(328, 0, kLong);
     case K::Paste: return at(328, 1, kLong);
     case K::Done: return {336, kTop + 2 * kKeyboardPitch, 64, 62, 2, 2};
-    case K::Shift: return at(kLeft, 4, kLong);
+    case K::Shift: return at(kLeft, 4, kLong - 2); // (the sign after it starts on the letters' pitch)
     case K::Space: return at(144, 4, 182);
     case K::Cancel: return at(328, 4, kLong);
     case K::Char: break;
@@ -98,7 +98,7 @@ std::string keyboard_layout(const std::vector<KeyboardKey>& keys, bool number) {
     add(color_face("body", 0, 76, kKeyboardW, kKeyboardH - 76, "171 171 177 178"));
     add(color_face("tray", 8, 77, 394, kKeyboardH - 77 - 8, "88 86 91 255"));
     add("TextFace { name string {\"name\"} " + rect(0, 1, kKeyboardW, 20) + "text_color RGBA {192 192 192 255} font string {\"hm_16\"} scale_x digit {0.7} scale_y digit {0.7} }\n");
-    add("InputTextFace { name string {\"input\"} " + rect(16, 28, 376, 40) + "text_color RGBA {184 132 46 255} font string {\"hb_24\"} adjust_scale digit {1} }\n");
+    add("InputTextFace { name string {\"input\"} " + rect(16, 28, 376, 40) + "text_color RGBA {184 132 46 255} font string {\"hb_24\"} align digit {3} adjust_scale digit {1} }\n");
     for (size_t i = 0; i < keys.size(); ++i) {
         const KeyboardSpot s = keyboard_spot(keys[i], number);
         std::string key = "Composite { name string {\"key_" + std::to_string(i) + "\"} " + rect(s.x, s.y, s.w, s.h) + "children [4] {\n";

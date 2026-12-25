@@ -63,8 +63,10 @@ public:
             const menu::KeyboardSpot s = menu::keyboard_spot(key_of(cap), number);
             cap.r = {x + (menu::kKeyboardX + s.x) * scale, y + (menu::kKeyboardY + s.y) * scale, s.w * scale, s.h * scale};
         }
-        ui.text_center(y + (menu::kKeyboardY + menu::kKeyboardH) * scale + 7,
-                       "{Cross}: type   {Square}: delete   {Start}: " + done + "   {Triangle}: cancel", colors::kText);
+        // (The buttons where the pages have their help line, in its place.)
+        const float foot = ui.safe().bottom() - 24;
+        ui.fill(0, foot, ui.width(), ui.height() - foot, Color{0, 0, 0, 255});
+        ui.text_center(foot + 8, "{Cross}: type   {Square}: delete   {Start}: " + done + "   {Triangle}: cancel", colors::kText);
         return true;
     }
 
