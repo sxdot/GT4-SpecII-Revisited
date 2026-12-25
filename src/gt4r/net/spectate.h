@@ -6,6 +6,7 @@
 // client.
 
 #include "gt4r/net/car_choice.h"
+#include "gt4r/net/car_state.h"
 #include "gt4r/net/online_race.h"
 #include "gt4r/race/race_flow.h"
 
@@ -19,6 +20,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
