@@ -51,7 +51,7 @@ std::string plate(const char* name, const KeyboardKey& key, const KeyboardSpot& 
 std::string words(const char* name, const KeyboardKey& key, const KeyboardSpot& s, bool chosen, bool number) {
     const bool enter = key.kind == KeyboardKey::Done && !number, sign = key.kind == KeyboardKey::Char;
     std::string out = std::string("TextFace { name string {\"") + name + "\"} " +
-                      (enter ? rect(4, 0, 58, 32) : sign ? rect(0, 0, 30, 30) : rect(4, 0, s.w - 10, 30)) + "text_color RGBA {" + (chosen ? "1 1 1" : "160 160 160") + " 255} adjust_scale digit {1} ";
+                      (enter ? rect(4, 0, 58, 32) : sign ? rect(0, 0, s.w <= kKeyboardPitch ? 30 : s.w, 30) : rect(4, 0, s.w - 10, 30)) + "text_color RGBA {" + (chosen ? "1 1 1" : "160 160 160") + " 255} adjust_scale digit {1} ";
     if (!sign && !enter) out += "scale_x digit {0.85} scale_y digit {0.85} ";
     return out + "}\n";
 }
