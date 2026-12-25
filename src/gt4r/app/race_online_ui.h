@@ -29,7 +29,6 @@ public:
     void draw_race(Ui& ui, const net::NetRace& net, const std::vector<Label>& labels, const std::vector<int>& places);
     // Before the start: the players the race waits for.
     void draw_waiting(Ui& ui, const net::NetRace& net);
-    // The pause window. `host`: leaving ends the race for everyone once nobody races.
     // Under the results: what they wait for, and the keys.
     void draw_results_hint(Ui& ui, const net::NetRace& net, bool host);
     // A race left before its end: the others' list, until the host goes back.

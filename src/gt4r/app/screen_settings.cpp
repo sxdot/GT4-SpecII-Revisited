@@ -1240,7 +1240,6 @@ private:
             };
             question_.ask(std::move(q));
         });
-        });
         if (!app.vfs() || app.vfs()->mods().empty()) return;
         rows_.heading("The upper one wins where two change the same file");
         for (const settings::ModPlace& place : places(app))

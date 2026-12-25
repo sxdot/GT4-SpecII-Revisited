@@ -23,8 +23,8 @@ const char* kMap = R"(Project {
 				ScrollWindow { name string {"ScrollWindow"} geometry rectangle {0 0 640 440} children [1] {
 					Composite { name string {"clip"} children [1] {
 						Composite { name string {"space"} geometry rectangle {0 0 1440 1080} children [2] {
-							Composite { name string {"License"} can_focus digit {1} geometry rectangle {496 665 88 65}
-								navigate_source region {208 -25 272 39} navigate_target region {208 -25 272 39} }
+							Composite { name string {"DealerAustralia"} can_focus digit {1} geometry rectangle {826 951 88 36}
+								navigate_source region {294 -215 358 -151} navigate_target region {294 -215 358 -151} }
 							Composite { name string {"NoticeBase"} geometry rectangle {0 0 640 480} }
 						} }
 					} }
@@ -54,7 +54,7 @@ TEST(map_leaderboard_is_a_place_that_asks_for_it) {
     menu::add_map_leaderboard(rt, *top->project());
     menu::add_map_leaderboard(rt, *top->project()); // (once)
     CHECK(space->children.size() == 3 && space->children[1]->name == "Leaderboard" && space->children[2]->name == "NoticeBase");
-    rt.set_focus(*top, space->child("License"));
+    rt.set_focus(*top, space->child("DealerAustralia"));
     rt.settle();
     rt.key(menu::Key::Right);
     rt.settle();
@@ -65,7 +65,7 @@ TEST(map_leaderboard_is_a_place_that_asks_for_it) {
     CHECK(rt.take_leaderboard_asked() && !rt.take_leaderboard_asked() && !rt.finished());
     rt.key(menu::Key::Left);
     rt.settle();
-    CHECK(top->focus.lock() == space->child("License") && heard == "on_enter Leaderboard;on_leave Leaderboard;");
+    CHECK(top->focus.lock() == space->child("DealerAustralia") && heard == "on_enter Leaderboard;on_leave Leaderboard;");
 }
 
 TEST(map_leaderboard_needs_the_map_and_the_emblem) {

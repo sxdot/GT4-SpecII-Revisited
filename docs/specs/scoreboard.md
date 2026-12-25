@@ -57,7 +57,7 @@ are the open disc's: the `ranking` project's (the game's own online ranking) and
 `main::leaderboard` (`src/gt4r/menu/leaderboard_page.h`) for everything it shows. After a change to the script run
 `tools/build-menu-projects.sh`; a test fails when the compiled one is out of date.
 
-Gran Turismo mode's map has a place for it too, between the License Center and the Beginner Events (`src/gt4r/menu/map_leaderboard.h`):
+Gran Turismo mode's map has a place for it too, between Australia and the Original Circuits (`src/gt4r/menu/map_leaderboard.h`):
 added to the map's layout as it loads, with the disc's `race/trophy.mdl` as its icon. The title's list has it as *Leaderboards* under
 *Gran Turismo Mode* (`src/gt4r/menu/title_page.h`). Leaving the page comes back to where it was opened.
 

@@ -14,15 +14,15 @@ using script::Vm;
 namespace {
 
 // As the layout has the map's other places (its light and camera theirs). The navigate regions are the place's square in the keys'
-// grid, from its corner.
+// grid, from its corner: a little right of Australia's and under it, left under the Original Circuits'.
 constexpr const char* kPlace = R"(Composite {
     name string {"Leaderboard"}
     has_script digit {1}
     can_focus digit {1}
     tooltip digit {1}
-    geometry rectangle {588 757 88 72}
-    navigate_source region {276 -117 340 -53}
-    navigate_target region {276 -117 340 -53}
+    geometry rectangle {1012 994 88 72}
+    navigate_source region {188 -226 252 -162}
+    navigate_target region {188 -226 252 -162}
     tooltip_key string {"RevisitedLeaderboard"}
     children [2] {
         TextFace {
