@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/features-any%20resolution-c0182f?style=flat-square&labelColor=1a1f36" alt="any resolution">
 </p>
 <p align="center">
-  <a href="https://discord.gg/qb6rJGQPKZ"><img src="https://img.shields.io/badge/Discord-GT4%20SpecII%20Revisited%20%26%20GT%20Mod%20Manager-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" height="32"></a>
+  <a href="https://discord.gg/FAaYMn8AFM"><img src="https://img.shields.io/badge/Discord-GT4%20SpecII%20Revisited%20%26%20GT%20Mod%20Manager-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" height="32"></a>
   <a href="https://github.com/sxdot/GT4-SpecII-Revisited/discussions"><img src="https://img.shields.io/badge/GitHub-Discussions-24292f?style=for-the-badge&logo=github&logoColor=white" alt="Discussions" height="32"></a>
 </p>
 
