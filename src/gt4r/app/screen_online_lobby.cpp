@@ -478,7 +478,7 @@ private:
         }
         case kSpectators:
             r = gt3r::lobby_row_of(kSpectators, "Spectators", !host ? "Set by the host" : spectators_ ? "Allowed" : "Not allowed", host, host,
-                                   host ? "Others may watch your races. No player's connection carries it but yours, and only a little" : "");
+                                   host ? "Others may watch your races. Only your connection sends a little more" : "");
             break;
         case kWear: r = gt3r::lobby_row_of(kWear, "Tire wear", rules.tire_wear ? "On" : "Off", host, host); break;
         case kBoost:
@@ -1300,7 +1300,7 @@ private:
         internet_sel_ = std::clamp(internet_sel_, 0, rows - 1);
         bool back = false;
         if (watch_) { // (the note says what it waits for)
-            internet_note_ = "Spectate " + (watch_name_.empty() ? rv::format_code(watch_->code()) : watch_name_) + ": " + watch_text() + "  Back: cancel";
+            if (!face_) internet_note_ = "Spectate " + (watch_name_.empty() ? rv::format_code(watch_->code()) : watch_name_) + ": " + watch_text() + "  Back: cancel";
             pointer_.clear();
             if (m.pressed(PadButton::Triangle) || m.pressed(PadButton::Circle)) stop_watching(), internet_note_.clear();
             return;
@@ -2727,7 +2727,7 @@ private:
         rows.back().enabled = host;
         rows.push_back(face_choice("Lobby list", {"Public", "Private"}, host ? int(lobby_private_) : -1, note("Private: hidden from the lobby lists, joined with the code only."), host));
         if (!host) rows.back().value = "Set by the host";
-        rows.push_back(face_choice("Spectators", {"Not allowed", "Allowed"}, host ? int(spectators_) : -1, note("Others may watch your races. It does not slow anyone down."), host));
+        rows.push_back(face_choice("Spectators", {"Not allowed", "Allowed"}, host ? int(spectators_) : -1, note("Others may watch your races. Only your connection sends a little more."), host));
         if (!host) rows.back().value = "Set by the host";
         std::vector<std::string> ghosts;
         int ghost = -1;

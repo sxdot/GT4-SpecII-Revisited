@@ -23,6 +23,7 @@ using rv::Writer;
 constexpr u8 kCardVersion = 1, kNoteVersion = 1;
 constexpr double kWatchEvery = 2000, kFirstEvery = 500; // the spectator's asking, until the first answer and after it
 constexpr double kClockWindow = 10000;                  // the states the clock is read from
+constexpr double kNewLobbyMs = 1500;                    // a refusal is not taken yet this soon after asking
 constexpr size_t kKept = 128;                           // states kept a car (12 s)
 
 u32 ms32(s64 v) { return v < 0 ? 0 : u32(std::min<s64>(v, 0xFFFFFFF0) + 1); }
@@ -359,6 +360,8 @@ void Spectator::take(ByteSpan data, double now) {
         const u32 card = r.u32_();
         const u8 parts = r.u8_();
         if (!r.ok() || s > u8(sp::WatchState::Full)) return;
+        // (a lobby just made: its host's first word of spectators may still be on its way)
+        if (!answered_ && s == u8(sp::WatchState::NotAllowed) && now - opened_ < kNewLobbyMs) return;
         answered_ = true;
         watch_ = sp::WatchState(s), spectators_ = spectators;
         if (watch_ == sp::WatchState::NotAllowed) return fail("The host does not allow spectators.");
