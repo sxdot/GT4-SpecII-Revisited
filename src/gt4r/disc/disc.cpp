@@ -50,6 +50,9 @@ constexpr KnownSpecII kKnownSpecII[] = {
     // opening movie, 39 more songs and their index (bgm/us/ads.inf); its cars are v1.10's, every one alike. The patch goes on
     // plain v1.10 only: it and the PSP cars patch each refuse an image that has the other.
     {"acf3afaace281b83", "Gran Turismo 4 Spec II v1.10 with the NTSC-J intro and combined music patch"},
+    // Both (MD5 1227111e9f54f5db3ff8506ce5a7c6b0): the music patch's image with the PSP cars patch's 526 files and program, made
+    // by a patch of our own for the music patch's image. No file is changed by both; its cars are the PSP cars image's.
+    {"4a85806acf9bb3df", "Gran Turismo 4 Spec II v1.10 with the PSP cars and combined music patches"},
     // v1.10 with "GT4 LM Restoration V2.4" (MD5 f96baf355476e23e6d26447c514907ce): 13 cars' specifications and 27 events.
     {"74451b990dd7631d", "Gran Turismo 4 Spec II v1.10 with the LM Restoration patch", true},
     // Both (MD5 c21581d9e8336683f59ab4cd7a3a5d60). Neither patch goes on the other's image: this one is the music patch's image
@@ -78,7 +81,7 @@ std::string missing_file_message(const std::string& path) {
 }
 #define GT4R_PLAYABLE_DISCS                                                                                                       \
     "GT4 SpecII Revisited plays only Gran Turismo 4 Spec II v1.10, or Spec II v1.10 with the PSP cars patch, the LM Restoration " \
-    "patch (V2.4), the NTSC-J intro and combined music patch, or LM Restoration with the PSP cars patch, the music patch or both, made from the USA " \
+    "patch (V2.4), the NTSC-J intro and combined music patch, or two or all three of these together, made from the USA " \
     "Gran Turismo 4 Online Public Beta image (SCUS-97436)."
 const char* const kNotADiscImage = "This file is not a disc image (.iso or .chd). " GT4R_PLAYABLE_DISCS;
 const char* const kOtherGame = "This is not a Gran Turismo 4 Spec II disc image. " GT4R_PLAYABLE_DISCS;

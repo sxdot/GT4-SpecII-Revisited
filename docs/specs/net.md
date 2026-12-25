@@ -443,7 +443,7 @@ relay server that asks for a newer version is answered on the page by a text of 
 the relay's own update notices are not used.
 
 Every Spec II disc has the one id `gt4-specii`: v1.10, and v1.10 with the PSP cars patch, the NTSC-J intro and combined music
-patch (its cars are all v1.10's), LM Restoration V2.4, or LM Restoration with either of the others or both. The cars that are alike build alike (compared by digest).
+patch (its cars are all v1.10's), LM Restoration V2.4, or two or all three of these together. The cars that are alike build alike (compared by digest).
 The PSP cars patch adds 33 cars and changes two (`hsr2_concept_89`, `slr_mclaren_03`); LM Restoration adds none and changes 13,
 those two the same way. A car races only when every player's disc has the same make of it (`net/psp_cars.*`, `car_version`):
 the PSP patch's 33 while every player has that patch, LM Restoration's other 11 while every player has it or nobody has, the two
