@@ -7542,7 +7542,7 @@ private:
     void ask_online_pause(App& app) {
         PageQuestion::Question q;
         q.title = "Pause", q.yes = "Leave", q.no = "Race On", q.dim = 0;
-        q.lines = {"The race goes on: your car rolls on without you."};
+        q.lines = {"The race goes on:", "your car rolls on without you."};
         q.on_yes = [this, &app] { ask_online_leave(app); };
         q.on_no = [this] { close_pause("continue"); };
         pause_question_.ask(std::move(q));

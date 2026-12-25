@@ -202,8 +202,8 @@ void Updates::ask(App& app) {
     const net::GameVersion need = min_online_.known() ? min_online_ : latest_;
     PageQuestion::Question q;
     q.title = req ? "Update Required" : "Update Available";
-    q.lines = {req ? "Online play needs GT4 SpecII Revisited " + need.number() + " or newer. You have " + mine + ". Offline play is not affected."
-                   : "GT4 SpecII Revisited " + latest_.number() + " is available. You have " + mine + "."};
+    if (req) q.lines = {"Online play needs GT4 SpecII Revisited " + need.number() + " or newer.", "You have " + mine + ". Offline play is not affected."};
+    else q.lines = {"GT4 SpecII Revisited " + latest_.number() + " is available.", "You have " + mine + "."};
     q.on_yes = q.on_no = [this, &app] { close_dialog(app, true); };
     if (!started_by_launcher()) { // (a launcher installs the releases: OK alone)
         const gt3r::net::UpdateLinks l = links();

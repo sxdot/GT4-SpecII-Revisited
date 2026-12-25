@@ -46,7 +46,7 @@ bool valid_game(ByteSpan payload);
 // into the release's at the file.
 // Online: GT4 Online's (SCUS-97436) and so Spec II's (docs/formats/save.md "GT4 Online's and Spec II's save"): bigger car
 // records, options and profile, another small generator in the coding and bigger garage slots.
-enum class Layout : u8 { Us, Japan, Online };
+enum class Layout : u8 { Us, Japan, Online }; // (the numbers are kept in a suspended race: sim/suspend_chunks.h save_layout)
 // "BISCPS-17001", "BISCAJ-30007": Japan; "BASCUS-97436": Online; any other the US layout.
 Layout layout_of_product(const std::string& product);
 size_t payload_size(Layout l);

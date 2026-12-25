@@ -484,7 +484,7 @@ bool fill_career_capture(sim::suspend::LaunchShell& launch, const menu::RaceRequ
         return true;
     }
     launch.career_linked = 1;
-    launch.save_layout = save.layout() == save::Layout::Japan ? 1 : 0;
+    launch.save_layout = u8(save.layout());
     launch.garage_slot = request.garage_slot;
     launch.race = request.race;
     if (!save.connected()) {
@@ -546,8 +546,7 @@ bool career_unchanged(const sim::suspend::LaunchShell& launch, const save::GameS
         set_err(error, "checkpoint has no base saved game");
         return false;
     }
-    const save::Layout expected_layout = launch.save_layout == 1 ? save::Layout::Japan : save::Layout::Us;
-    if (save.layout() != expected_layout) {
+    if (u8(save.layout()) != launch.save_layout) {
         set_err(error, "saved game layout does not match the suspended race");
         return false;
     }
@@ -578,8 +577,7 @@ bool restore_career(const sim::suspend::LaunchShell& launch, const save::GameSav
         set_err(error, "checkpoint has no base saved game");
         return false;
     }
-    const save::Layout expected_layout = launch.save_layout == 1 ? save::Layout::Japan : save::Layout::Us;
-    if (save.layout() != expected_layout) {
+    if (u8(save.layout()) != launch.save_layout) {
         set_err(error, "saved game layout does not match the suspended race");
         return false;
     }

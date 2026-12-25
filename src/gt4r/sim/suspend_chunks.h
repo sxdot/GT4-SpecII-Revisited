@@ -130,7 +130,7 @@ struct LaunchShell {
     // ---- the saved game the race belongs to (empty shell for a race without one) ----
     u8 career_linked = 0;   // a GT Mode sequence, or an arcade race in a garage car
     u8 base_save_existed = 0;
-    u8 save_layout = 0;     // 0 Us/Europe, 1 Japan
+    u8 save_layout = 0;     // 0 Us/Europe, 1 Japan, 2 Online (GT4 Online, Spec II)
     std::string save_card_id;  // the card/folder the game is saved in
     u32 garage_key = 0, garage_serial = 0;
     // The save on disk at the launch and the live game at the capture, each hashed over the canonical scoped

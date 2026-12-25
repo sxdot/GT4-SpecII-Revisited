@@ -151,12 +151,13 @@ TEST(suspend_career_launch_predicates) {
     CHECK(!race::suspend::moves_career_on(launch, make_request("championship", 1, "x")));
 }
 
-TEST(suspend_career_us_and_japan_roundtrip) {
+TEST(suspend_career_each_layout_roundtrip) {
     const Codes codes = test_codes();
     const std::string dir_us = fresh_dir("gt4r-suspend-career-us");
     const std::string dir_jp = fresh_dir("gt4r-suspend-career-jp");
     GameSave save_us(dir_us, codes, {}, "BASCUS-97328");
     GameSave save_jp(dir_jp, codes, {}, "BISCPS-17001");
+    GameSave save_online(fresh_dir("gt4r-suspend-career-online"), codes, {}, "BASCUS-97436"); // (Spec II's product)
 
     GameState base_us = make_career_state(codes);
     CHECK(save_us.save_new(base_us, "USProfile") == Result::Ok);
@@ -164,6 +165,11 @@ TEST(suspend_career_us_and_japan_roundtrip) {
     base_jp.unit_language = "JP";
     base_jp.options["language_for_unit"] = std::string("JP");
     CHECK(save_jp.save_new(base_jp, "JPProfile") == Result::Ok);
+    GameState base_online = make_career_state(codes);
+    CHECK(save_online.save_new(base_online, "OnlineProfile") == Result::Ok);
+    const auto online_rec = save_online.read_garage_record(1, base_online.garage_key);
+    CHECK(online_rec && online_rec->bytes == base_online.garage[1].record->bytes);
+    CHECK(save_online.read_garage_money(base_online.garage_key) == base_online.money);
 
     // Same career content normalized from US (0x3A080) and Japan (0x3A0A0) yields the exact same SHA-256.
     const auto norm_us = save_us.read_normalized_game();
@@ -182,10 +188,11 @@ TEST(suspend_career_us_and_japan_roundtrip) {
         CHECK(h_us == h_jp);
     }
 
-    // Exercise both layouts end-to-end with unsaved in-memory career deltas (including non-riding garage_slot 1,
+    // Exercise every layout end-to-end with unsaved in-memory career deltas (including non-riding garage_slot 1,
     // championship Series, RaceSession, new course B-spec marks, and riding_car = -1).
     for (const auto& [save, base_ptr] : {std::pair<const GameSave*, const GameState*>{&save_us, &base_us},
-                                         std::pair<const GameSave*, const GameState*>{&save_jp, &base_jp}}) {
+                                         std::pair<const GameSave*, const GameState*>{&save_jp, &base_jp},
+                                         std::pair<const GameSave*, const GameState*>{&save_online, &base_online}}) {
         GameState live = *base_ptr;
         live.money += 10000;
         live.score += 15;
@@ -225,7 +232,7 @@ TEST(suspend_career_us_and_japan_roundtrip) {
         CHECK(race::suspend::fill_career_capture(launch, req, *save, live, codes, &err));
         CHECK(err.empty());
         CHECK(launch.career_linked == 1 && launch.base_save_existed == 1);
-        CHECK(launch.save_layout == (save->layout() == save::Layout::Japan ? 1 : 0));
+        CHECK(launch.save_layout == (save == &save_us ? 0 : save == &save_jp ? 1 : 2));
         CHECK(race::suspend::career_unchanged(launch, *save, codes, &err));
 
         // Round-trip LaunchShell through full GT4SUSP1 container.

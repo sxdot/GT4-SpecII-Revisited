@@ -411,10 +411,9 @@ std::optional<Bytes> GameSave::read_normalized_game() const {
     if (!connected() || prologue_ || earlier_japan()) return std::nullopt;
     const std::optional<Bytes> file = read(name_);
     if (!file) return std::nullopt;
-    const std::optional<Bytes> file_payload = unscramble(*file, 0);
-    std::optional<Bytes> normalized = file_payload ? from_layout(*file_payload, layout_) : std::nullopt;
-    if (!normalized || !valid_game(*normalized)) return std::nullopt;
-    return normalized;
+    std::optional<FilePayload> read_in = read_file_payload(*file, layout_);
+    if (!read_in || !valid_game(read_in->payload)) return std::nullopt;
+    return std::move(read_in->payload);
 }
 
 std::optional<s64> GameSave::read_garage_money(u32 garage_key) const {
@@ -422,7 +421,7 @@ std::optional<s64> GameSave::read_garage_money(u32 garage_key) const {
     std::optional<Bytes> garage = read("garage");
     if (!garage || garage->size() < kHeader) return std::nullopt;
     u8* h = garage->data();
-    decode_header(h, garage_key);
+    decode_header(h, garage_key, cipher_of(garage_layout(garage->size(), layout_)));
     if (get32(h + 0x38) != garage_key) return std::nullopt;
     return s64(u64(get32(h)) << 32 | get32(h + 4));
 }
@@ -430,14 +429,18 @@ std::optional<s64> GameSave::read_garage_money(u32 garage_key) const {
 std::optional<menu::CarRecord> GameSave::read_garage_record(int slot, u32 garage_key) const {
     if (!connected() || prologue_ || earlier_japan() || slot < 0 || size_t(slot) >= GameState::kGarageSize) return std::nullopt;
     std::optional<Bytes> garage = read("garage");
-    if (!garage || garage->size() < kHeader + (size_t(slot) + 1) * kSlotSize) return std::nullopt;
+    if (!garage) return std::nullopt;
+    const Layout garage_in = garage_layout(garage->size(), layout_);
+    const SlotFormat format = slot_format(garage_in);
+    const size_t at = kHeader + size_t(slot) * format.size;
+    if (garage->size() < at + format.size) return std::nullopt;
     u8* h = garage->data();
-    decode_header(h, garage_key);
+    decode_header(h, garage_key, cipher_of(garage_in));
     if (get32(h + 0x38) != garage_key) return std::nullopt;
-    const std::optional<Bytes> rec = decode_slot(ByteSpan(garage->data() + kHeader + size_t(slot) * kSlotSize, kSlotSize), garage_key, u32(slot));
+    const std::optional<Bytes> rec = decode_slot(ByteSpan(garage->data() + at, format.size), garage_key, u32(slot), format);
     if (!rec || rec->size() < CarRecord::kSize) return std::nullopt;
     menu::CarRecord out;
-    std::memcpy(out.bytes.data(), rec->data(), CarRecord::kSize);
+    std::memcpy(out.bytes.data(), record_from_layout(*rec, garage_in).data(), CarRecord::kSize);
     return out;
 }
 

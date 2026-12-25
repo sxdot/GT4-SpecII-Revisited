@@ -34,7 +34,7 @@ void validate_launch_shell(const LaunchShell& v) {
     need(v.machine_line <= 1 && v.wrong_way <= 1, "invalid GLCH shell switch");
     need(v.laps_ms.size() <= kMaxLapRows, "GLCH lap rows over cap");
     need(v.career_linked <= 1 && v.base_save_existed <= 1, "invalid GLCH career switch");
-    need(v.save_layout <= 1, "invalid GLCH save layout");
+    need(v.save_layout <= 2, "invalid GLCH save layout");
     need(v.series_entrants.size() <= kMaxEntries, "GLCH series entrants over cap");
     need(v.series_entrant_paints.size() == v.series_entrants.size() || v.series_entrant_paints.empty(),
          "GLCH series entrant paints do not match entrants");
@@ -232,7 +232,7 @@ LaunchShell parse_launch_shell(ByteSpan bytes) {
     // The saved game the race belongs to.
     v.career_linked = r.u8v(), v.base_save_existed = r.u8v(), v.save_layout = r.u8v();
     need(v.career_linked <= 1 && v.base_save_existed <= 1, "invalid GLCH career switch");
-    need(v.save_layout <= 1, "invalid GLCH save layout");
+    need(v.save_layout <= 2, "invalid GLCH save layout");
     v.save_card_id = r.str32();
     v.garage_key = r.u32v(), v.garage_serial = r.u32v();
     {

@@ -35,8 +35,8 @@ language, and the options' Language changes it.
    or click or tap the **R-Spec Menu** button beside it. The button and Select do the same on Gran Turismo mode's map. Leaving
    saves the game first, as it saves itself (Options, Miscellaneous, Autosave). (On Prologue's board, while a sign has the
    focus Select is the board's and the button is hidden: Triangle first goes back to its menu.) The button is drawn as the
-   game's own (Gran Turismo 4's dialog button, Prologue's option button): a small square that opens to its name under the
-   mouse, or the whole name when you play by touch; with your key or button for
+   game's own (Gran Turismo 4's dialog button, Prologue's option button): a small square with its name beside it, or the whole
+   name on the button when you play by touch; with your key or button for
    Select beside, under or on it. The title's own list also has **Leaderboards** (the online leaderboard, as on Gran Turismo
    mode's map) and, while a race is suspended, **Resume Race** above Arcade Mode (**Suspend & Exit** in a race's pause menu suspends it). Select on the map means the map's own button code can't be entered; the one on the Driving
    Missions page does the same (10,000,000 credits once more than 365 days have passed): Select, R2, Select, R2, L1, L2, L2,

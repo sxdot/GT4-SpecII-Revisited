@@ -89,7 +89,7 @@ For career-linked races (`race/suspend_career.cpp`: any GT Mode sequence, or an 
 Quick race is never career-linked):
 
 - `career_sha256()` hashes a layout-normalized canonical `Layout::Us` (`0x3A080`) payload (domain `GT4CAREER1\0`,
-  so US/Europe and Japan saves share the same hash shape) plus garage header `money`, garage slot identities, the
+  so US/Europe, Japan and Online saves (GT4 Online, Spec II) share the same hash shape; `save_layout` 0, 1, 2) plus garage header `money`, garage slot identities, the
   suspended race's own `0x4B8` `CarRecord`, `race_units` + matching `mod_race_units` entry, non-zero `course_record`
   B-spec marks (`+0x228`), `machine_record`, `license_record`, and the championship block.
 - Arcade-only state is excluded (`garage_serial`, available cars/courses, favorites, presents, used-car week/sold,
