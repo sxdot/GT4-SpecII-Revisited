@@ -3,6 +3,7 @@
 #include "gt4r/app/app.h"
 #include "gt4r/formats/db/mod_cars.h"
 #include "gt4r/net/identity.h"
+#include "gt4r/net/psp_cars.h"
 #include "gt4r/net/version_check.h"
 #include "gt4r/race/race_display.h"
 #include "gt4r/sim/car_spec.h"
@@ -38,6 +39,12 @@ bool laps_modded(App& app) {
             if (f.starts_with("specdb") || f.starts_with("crs/")) return true;
     }
     return false;
+}
+
+// A car whose specifications LM Restoration changes: its laps would stand among those of v1.10's car. (The two it changes as
+// the PSP cars patch does are taken, as from that patch's disc.)
+bool other_make(App& app, const std::string& car) {
+    return app.disc() && app.disc()->info().lm_restoration && net::car_version(car, net::SpecIIDisc::LmRestoration) == 3;
 }
 
 std::string new_player_id() {
@@ -80,13 +87,13 @@ bool Scoreboard::may_upload(App& app) {
     // (A scripted run uploads only with a directory of its own named, as net/time_upload.cpp reads it: never to the public board.)
     const char* directory = std::getenv("GT4R_DIRECTORY_HOST");
     if (app.scripted() && !(directory && *directory)) return false;
-    // (Every disc the game starts: Spec II v1.10 made from the USA Online Beta, with or without the PSP cars patch.)
+    // (Every disc the game starts: Spec II v1.10 made from the USA Online Beta, plain or with a patch that disc.cpp knows.)
     // (No name yet still counts: the run gets its ticket and, after it, the game asks for a name: race screen ask_best_lap.)
     return enabled(app) && net::can_sign_laps() && app.disc() && app.disc()->info().specii && app.db() && app.vfs() && !laps_modded(app);
 }
 
 void Scoreboard::start_run(App& app, const std::string& course, const std::string& car) {
-    if (course.empty() || car.empty() || !may_upload(app) || app.db()->mod_cars().def(car)) return;
+    if (course.empty() || car.empty() || !may_upload(app) || app.db()->mod_cars().def(car) || other_make(app, car)) return;
     net::race_ticket().start(player_id(app), course, car);
 }
 
@@ -110,6 +117,7 @@ std::optional<net::BestLap> Scoreboard::candidate(App& app, const std::string& s
         if (f.entry == 0) lap.car = f.car;
     if (course.empty() || lap.car.empty()) return no("its track or car is not known");
     if (app.db()->mod_cars().def(lap.car)) return no("a mod car", "Not for the leaderboard: mod cars cannot go on it");
+    if (other_make(app, lap.car)) return no("a car LM Restoration changes", "Not for the leaderboard: the LM Restoration patch changes this car");
     lap.disc = "gt4:" + app.disc()->info().digest; // (by the disc's files: the website keeps it with the time)
     lap.course = course, lap.time_ms = r.best_lap_ms;
     if (!r.equipment) return no("the car's parts are not known");

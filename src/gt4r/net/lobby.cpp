@@ -161,7 +161,7 @@ std::optional<Member> decode_member(ByteSpan data) {
     while (next) {
         if (next == 'S') {
             const u8 disc = r.u8_();
-            m.disc = disc <= u8(SpecIIDisc::PspCars) ? SpecIIDisc(disc) : SpecIIDisc::None;
+            m.disc = disc <= u8(SpecIIDisc::PspLm) ? SpecIIDisc(disc) : SpecIIDisc::None;
         } else if (next == 'T' && (flags & 1)) {
             m.limits.tires = u16(r.u16_() & kAllTires);
         } else if (next == 'U' && (flags & 1)) {
@@ -650,18 +650,21 @@ bool Lobby::synced() const {
 
 bool Lobby::heard(int index) const { return members_.count(id_of(index)) != 0; }
 
-bool Lobby::discs_mixed() const {
-    bool plain = mine_.disc == SpecIIDisc::Plain, patched = mine_.disc == SpecIIDisc::PspCars;
-    for (int i = 0; i < count(); ++i) {
-        const SpecIIDisc d = member(i).disc;
-        plain = plain || d == SpecIIDisc::Plain, patched = patched || d == SpecIIDisc::PspCars;
-    }
-    return plain && patched;
-}
-
 std::string Lobby::patch_problem(const std::string& label) const {
-    if (!psp_patch_car(label) || !discs_mixed()) return {};
-    return "only when every player has the PSP cars patch";
+    const bool psp = psp_patch_car(label), lm = lm_patch_car(label);
+    if (!psp && !lm) return {};
+    int version = -1;
+    bool differs = false;
+    const auto see = [&](SpecIIDisc d) {
+        if (d == SpecIIDisc::None) return;
+        const int v = car_version(label, d);
+        differs = differs || (version >= 0 && v != version), version = v;
+    };
+    see(mine_.disc);
+    for (int i = 0; i < count(); ++i) see(member(i).disc);
+    if (!differs) return {};
+    if (psp && lm) return "only when every player has the PSP cars or LM Restoration patch, or nobody has";
+    return psp ? "only when every player has the PSP cars patch" : "only when every player has the LM Restoration patch, or nobody has";
 }
 
 std::string Lobby::cpu_problem() const {

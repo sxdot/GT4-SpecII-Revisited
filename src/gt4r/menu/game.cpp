@@ -3,6 +3,7 @@
 
 #include "gt4r/sim/equipment.h"
 
+#include <algorithm>
 #include <bit>
 #include <cstdio>
 #include <cstdlib>
@@ -357,6 +358,25 @@ void fresh_course_unit(Bytes& b, size_t at, bool speed) {
 }
 
 } // namespace
+
+void GameState::PlayList::fit(u32 pieces) {
+    pieces = std::min<u32>(pieces, u32(row.size()));
+    const u32 had = std::min<u32>(rows, u32(row.size()));
+    rows = pieces;
+    for (u32 i = had; i < pieces; ++i) row[i] = Row{}, row[i].played = 1, row[i].enabled = 0;
+    if (pieces >= had) return;
+    for (u32 i = pieces; i < had; ++i) row[i] = Row{};
+    for (gt3r::s8 Row::*place : {&Row::order, &Row::order2}) {
+        std::vector<Row*> placed;
+        for (u32 i = 0; i < pieces; ++i)
+            if (row[i].*place >= 0) placed.push_back(&row[i]);
+        std::stable_sort(placed.begin(), placed.end(), [place](const Row* a, const Row* b) { return a->*place < b->*place; });
+        for (size_t i = 0; i < placed.size(); ++i) placed[i]->*place = gt3r::s8(i);
+    }
+    position = 0;
+    none = std::none_of(row.begin(), row.begin() + pieces, [](const Row& r) { return r.enabled != 0; });
+    for (u32 i = 0; i < pieces; ++i) row[i].played = !row[i].enabled;
+}
 
 void GameState::new_game() {
     // The play lists as the option's constructor leaves them (seeds 0x3355, 0x3476).

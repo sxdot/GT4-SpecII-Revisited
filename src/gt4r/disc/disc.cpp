@@ -41,10 +41,25 @@ constexpr KnownDisc kKnownDiscs[] = {
 struct KnownSpecII {
     const char* digest;
     const char* description;
+    bool lm_restoration = false;
 };
 constexpr KnownSpecII kKnownSpecII[] = {
     {"20cef37740c50897", "Gran Turismo 4 Spec II v1.10"},
     {"e50371cad6aaaf4e", "Gran Turismo 4 Spec II v1.10 with the PSP cars patch"}, // v1.0.1 of the patch
+    // v1.10 with the patch "GT4 Spec II NTSC-J Intro + Combined Music" (the image's MD5 740d2f5f4c0a22842ea1fcc7d4e92a64): the
+    // opening movie, 39 more songs and their index (bgm/us/ads.inf); its cars are v1.10's, every one alike. The patch goes on
+    // plain v1.10 only: it and the PSP cars patch each refuse an image that has the other.
+    {"acf3afaace281b83", "Gran Turismo 4 Spec II v1.10 with the NTSC-J intro and combined music patch"},
+    // v1.10 with "GT4 LM Restoration V2.4" (MD5 f96baf355476e23e6d26447c514907ce): 13 cars' specifications and 27 events.
+    {"74451b990dd7631d", "Gran Turismo 4 Spec II v1.10 with the LM Restoration patch", true},
+    // Both (MD5 c21581d9e8336683f59ab4cd7a3a5d60). Neither patch goes on the other's image: this one is the music patch's image
+    // with LM Restoration's 43 files put in its volume, made by a patch of its own for the music patch's image.
+    {"88d22dfb634e4121", "Gran Turismo 4 Spec II v1.10 with the LM Restoration and combined music patches", true},
+    // The PSP cars patch with LM Restoration (MD5 cd5dd2e855b729e763158679590401ac), and with the music patch too (MD5
+    // 451cd866eec38ffef0e48ed448da7540): images of our own as well, their patches for the two images above. The tables both
+    // change are put together row by row; LM Restoration's 8 new rows have other numbers than on its own disc.
+    {"bca2ee1956540564", "Gran Turismo 4 Spec II v1.10 with the PSP cars and LM Restoration patches", true},
+    {"f4c70db353c6349c", "Gran Turismo 4 Spec II v1.10 with the PSP cars, LM Restoration and combined music patches", true},
 };
 
 } // namespace
@@ -62,7 +77,8 @@ std::string missing_file_message(const std::string& path) {
                                         : "This file is not there: " + path + ". It may have been moved or renamed, or be on a drive that is not connected.";
 }
 #define GT4R_PLAYABLE_DISCS                                                                                                       \
-    "GT4 SpecII Revisited plays only Gran Turismo 4 Spec II v1.10, or Spec II v1.10 with the PSP cars patch, made from the USA " \
+    "GT4 SpecII Revisited plays only Gran Turismo 4 Spec II v1.10, or Spec II v1.10 with the PSP cars patch, the LM Restoration " \
+    "patch (V2.4), the NTSC-J intro and combined music patch, or LM Restoration with the PSP cars patch, the music patch or both, made from the USA " \
     "Gran Turismo 4 Online Public Beta image (SCUS-97436)."
 const char* const kNotADiscImage = "This file is not a disc image (.iso or .chd). " GT4R_PLAYABLE_DISCS;
 const char* const kOtherGame = "This is not a Gran Turismo 4 Spec II disc image. " GT4R_PLAYABLE_DISCS;
@@ -75,18 +91,18 @@ const char* const kUnreadable = "This Gran Turismo 4 disc image could not be rea
 const char* playable_discs() { return GT4R_PLAYABLE_DISCS; }
 
 std::string disc_refusal(const DiscInfo& info) {
-    // Spec II: only the releases tested (kKnownSpecII: v1.10 made from the USA Online Beta, and it with the PSP cars patch
-    // v1.0.1). An older Spec II, a modified one, another patch's or one made from another disc (Spec II is made from the USA
-    // Online Beta only) builds other cars from the same names, which online races cannot share.
+    // Spec II: only the releases tested (kKnownSpecII: v1.10 made from the USA Online Beta, and it with the
+    // patches listed there). An older Spec II, a modified one,
+    // another patch's or one made from another disc (Spec II is made from the USA Online Beta only) builds other cars from the same names, which online races cannot share.
     if (info.specii && info.verified) return {};
     if (info.specii && info.serial != "SCUS_974.36")
         return "This Spec II image is made from another disc" +
                (gt3r::short_serial(info.serial).empty() ? std::string() : " (" + gt3r::short_serial(info.serial) + ")") +
                ", not from the USA Gran Turismo 4 Online Public Beta. " + playable_discs();
     if (info.specii)
-        return "This Spec II image (files " + info.digest + ") is not Spec II v1.10 or v1.10 with the PSP cars patch v1.0.1: an "
-               "older Spec II, a modified copy or another patch. Make it again from the USA Gran Turismo 4 Online Public Beta "
-               "with Spec II v1.10. " + playable_discs();
+        return "This Spec II image (files " + info.digest + ") is not Spec II v1.10, plain or with patches this game "
+               "knows: an older Spec II, a modified copy or another patch. Make it again "
+               "from the USA Gran Turismo 4 Online Public Beta with Spec II v1.10. " + playable_discs();
     return std::string("This is a ") + game_name(info.game) + " disc image" + (info.serial.empty() ? std::string() : " (" + info.key + ")") +
            ", not Spec II. GT4 Revisited plays those. " + playable_discs();
 }
@@ -245,7 +261,7 @@ std::unique_ptr<Disc> Disc::open_image(const std::string& path, std::string& pro
     if (info.specii) {
         info.description = info.psp_cars ? "Gran Turismo 4 Spec II with the PSP cars patch" : "Gran Turismo 4 Spec II";
         for (const KnownSpecII& k : kKnownSpecII)
-            if (info.digest == k.digest) info.description = k.description, info.verified = true;
+            if (info.digest == k.digest) info.description = k.description, info.verified = true, info.lm_restoration = k.lm_restoration;
     }
     for (const KnownDisc& k : kKnownDiscs)
         if (info.serial == k.serial && info.version == k.version) {

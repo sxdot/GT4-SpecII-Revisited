@@ -560,16 +560,21 @@ for (const char* nothing : {"applyRaceDisplayMode", "applyMenuDisplayMode"})
         auto p = std::make_shared<Object>("MPlayList");
         GameState::PlayList* l = list;
         Runtime* r = &rt;
-        auto rows = [s, l, r]() -> u32 {
-            if (!l->rows) {
+        auto pieces = std::make_shared<std::optional<u32>>(); // the disc's count, read once (0: no index)
+        auto rows = [l, r, pieces]() -> u32 {
+            if (!*pieces) {
+                *pieces = 0;
                 for (const std::string& path : {"bgm/" + r->region() + "/ads.inf", std::string("bgm/us/ads.inf")}) {
                     const std::optional<Bytes> inf = r->reader()(path);
                     if (!inf || inf->size() < 0x14 + 3 * 8) continue;
                     auto w = [&inf](size_t o) { return u32((*inf)[o]) | u32((*inf)[o + 1]) << 8 | u32((*inf)[o + 2]) << 16 | u32((*inf)[o + 3]) << 24; };
-                    if (w(0x0C) >= 3) l->rows = std::min<u32>(w(0x14 + 2 * 8 + 4), 128);
+                    if (w(0x0C) >= 3) *pieces = std::min<u32>(w(0x14 + 2 * 8 + 4), 128);
                     break;
                 }
             }
+            const u32 count = **pieces;
+            if (!l->rows) l->rows = count;
+            else if (count && l->rows != count) l->fit(count); // (a game saved with a disc of more or fewer songs)
             return std::min<u32>(l->rows, 128);
         };
         p->property("play_data", [s, l, rows, r] {
