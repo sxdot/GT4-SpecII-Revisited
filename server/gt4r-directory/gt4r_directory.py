@@ -62,7 +62,7 @@ BOARD_TTL = 30.0
 BOARD_TUNES = ("", "stock", "tuned")
 BOARD_CLASSES = ("", "gt300", "gt500", "rally")  # (as the website names them; the place is the number sent)
 BOARD_DRIVETRAINS = ("", "FF", "FR", "MR", "RR", "4WD")
-BOARD_REPLY_LIMIT = 1300  # (below the game's 1400-byte receive buffer, as LISTINGS)
+REPLY_LIMIT = 1200  # a datagram that every way to a player carries: a VPN's (1280 with its headers) drops a longer one whole
 
 
 RELAY_PORT = 47631
@@ -246,7 +246,7 @@ def board_body(rows: list[dict], offset: int, details: bool = False) -> bytes:
                    _string(row["car_name"][:60]) + struct.pack("<IB", row["time_ms"], row["tune"] if details else 1 if row["tune"] else 0))
         if details:
             encoded += _string(row["car"][:64]) + struct.pack("<BBHI", row["class"], row["drivetrain"], row["rank"], row["set_at"])
-        if len(body) + len(encoded) + 14 > BOARD_REPLY_LIMIT:
+        if len(body) + len(encoded) + 14 > REPLY_LIMIT:
             break
         body += encoded
         count += 1
@@ -481,8 +481,7 @@ class Directory:
                     encoded = (_string(row["relay"][:64]) + _string(row["code"][:16]) + _string(row["name"][:32]) +
                                _string(row["track"][:40]) + _string(row["track_name"][:50]) +
                                bytes((len(row["players"]), row["player_limit"], int(row["racing"]))))
-                    # Keep UDP replies below the game's 1400-byte receive buffer.
-                    if len(body) + len(encoded) + 14 > 1300:
+                    if len(body) + len(encoded) + 14 > REPLY_LIMIT:
                         break
                     body += encoded
                     actual += 1

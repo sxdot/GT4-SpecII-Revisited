@@ -77,5 +77,5 @@ an address, a list's further parts not counted) and answers BOARD_DETAILS (14): 
 each row's track, track name, player, car name, time (u32 ms), what was tuned (u8), car label, class (u8), drivetrain (u8), place
 (u16) and date (u32, Unix time). A directory from before the filters answers BOARD (13), the same up to the tuning, for every class,
 drivetrain and car: the page then leaves those columns empty and says so when one of those filters is set. An answer stays under
-1300 bytes, so a list comes in as many answers as it needs, each asked from the last one's end. The game has no HTTPS or JSON of its
+1200 bytes, so a list comes in as many answers as it needs, each asked from the last one's end. The game has no HTTPS or JSON of its
 own, which is why the directory does the asking.

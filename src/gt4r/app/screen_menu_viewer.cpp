@@ -204,7 +204,7 @@ public:
         }
         if (runtime_) {
             sync_wide_mode();
-            return update_running(app, m);
+            return update_running(app, m, dt);
         }
         if (player_) { // the menus left (or failed to start: the error shown until a key)
             if (error_.empty() || m.pressed(PadButton::Cross) || m.pressed(PadButton::Triangle)) app.pop();
@@ -515,17 +515,17 @@ private:
         if (std::exchange(runtime_->title_resume, any) && !any) menu::drop_title_resume(*runtime_);
     }
 
-    void update_running(App& app, const MenuInput& m) {
+    void update_running(App& app, const MenuInput& m, double dt) {
         if (runtime_->take_suspend_exit()) {
             stop();
             if (player_) app.pop();
             return;
         }
         look_for_suspended_runs(app);
-        if (suspend_prompt_.active) {
-            const SuspendPrompt::Choice c = suspend_prompt_.update(app, m);
+        if (suspend_prompt_.active()) {
+            const SuspendPrompt::Choice c = suspend_prompt_.update(app, dt);
             if (c == SuspendPrompt::Choice::Resume) {
-                const u64 id = suspend_prompt_.run_id;
+                const u64 id = suspend_prompt_.run_id();
                 const auto it = std::find_if(suspend_runs_.begin(), suspend_runs_.end(),
                                              [id](const race::suspend::SuspendedRun& r) { return r.probe.resume && r.probe.resume->run_id == id; });
                 if (it != suspend_runs_.end()) {
@@ -575,7 +575,7 @@ private:
                 pending_start_.reset();
                 cover(app, make_suspended_screen(app));
             } else if (c == SuspendPrompt::Choice::StartAnyway) {
-                end_suspended_run(app, suspend_prompt_.run_id);
+                end_suspended_run(app, suspend_prompt_.run_id());
                 suspend_stamp_.clear();
                 if (pending_start_) {
                     RaceStart start = std::move(*pending_start_);
@@ -944,7 +944,7 @@ private:
         if (player_) {
             draw_menu_button(ui, x, scale);
         }
-        suspend_prompt_.render(*app_, ui);
+        suspend_prompt_.render(ui);
         const size_t lines = player_ ? 0 : std::min<size_t>(log.size(), 26);
         for (size_t i = 0; i < lines; ++i) ui.text(2, 14 + float(i) * 12, Ui::clip(log[log.size() - lines + i], x - 4), colors::kDim);
         if (!player_) {
@@ -1121,8 +1121,8 @@ private:
         // not shown; it is back with the focus out of the ring.
         if (!select_is_ours()) return void(button_shown_ = false);
         bool whole = false, moved = false, over = false;
-        // Played without the touch screen (a keyboard, a mouse, a controller) it is a small square, which opens to its name under
-        // the mouse; for a finger it stays whole.
+        // Played without the touch screen (a keyboard, a mouse, a controller) it is a small square with its name beside it where the
+        // page leaves room, a whole button under the mouse; for a finger it stays whole.
         float mx = 0, my = 0;
         const bool pointed = button_shown_ && app_->mouse_at(mx, my) && button_at_.contains(mx, my);
         const bool icon = (!app_->touch_ui() || SDL_HasGamepad()) && !pointed;
@@ -1146,6 +1146,13 @@ private:
                 for (int i = 0; i < 3; ++i) ui.fill(d.x + d.w / 2 - 6, d.y + d.h / 2 - 6 + float(i) * 5, 12, 2, Color{24, 24, 30});
             } else if (!game) {
                 ui.button(d, inside > 0 ? "R-Spec Menu {Select}" : "R-Spec Menu", hover, false);
+            }
+            if (small && icon && !over) { // its name beside it, in the bar
+                if (!under) return ui.text(d.right() + 5, d.y + 8, prompt ? "R-Spec Menu  {Select}" : "R-Spec Menu", colors::kText);
+                if (d.right() + 5 + Ui::text_width("R-Spec") <= x + dx) {
+                    ui.text(d.right() + 5, d.y + 2, "R-Spec", colors::kText);
+                    ui.text(d.right() + 5, d.y + 13, "Menu", colors::kText);
+                }
             }
             if (!prompt || (over && (!game || inside <= 0))) return;
             if (over) ui.text(d.right() - inside, d.y + 8, "{Select}", Color{24, 20, 10});

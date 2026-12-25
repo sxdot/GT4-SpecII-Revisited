@@ -205,7 +205,7 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
   a crash is its last line; your name is taken out of the paths); the version. *Updates*: *Check for updates* at startup
   (the default) or only when asked; at startup it asks the internet server (none when you chose none), and *Check now* asks that
   one or else `gt3r.gameversions.com`. When a newer release exists, or online races need a newer one, a window over the home
-  screen or the title says so once per release, with *Download update*, *Later* and *Release notes*; playing on this
+  screen or the title says so once per release, with *Download*, *Later* and *Release Notes*; playing on this
   machine and over the local network is never blocked. When a launcher that installs and updates the game started it
   (`RECOMPLAUNCHER=1`, as RecompLauncher sets), the launcher brings the updates: the check (*Online version check* there)
   only tells you when online races need a newer version, in a window with OK alone, and there is no *Download update*.
@@ -664,7 +664,7 @@ Gran Turismo 4: Prologue has no such race. Leaving the lobby goes back to where 
    dirt or snow tires.
 4. Each guest readies up; the host's *Start race* begins once everyone is ready and every car races on every copy (a car
    another copy's disc builds differently is named). *Remove a player* is the host's.
-5. The race goes on for nobody's pause: Start opens a window to leave it. The names stand over the cars, the map has the
+5. The race goes on for nobody's pause: Start opens the game's dialog box over it, to race on or leave. The names stand over the cars, the map has the
    players' letters, the list at the right the order. A player whose connection goes leaves the race; the others race on.
 6. After the results everyone is back in the lobby for another race.
 

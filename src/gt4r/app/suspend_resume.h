@@ -5,6 +5,7 @@
 // career-linked checkpoint.
 
 #include "gt4r/app/app.h"
+#include "gt4r/app/page.h"
 #include "gt4r/race/suspend_checkpoint.h"
 #include "gt4r/race/suspend_saves.h"
 #include "sim/exact/suspend_chunks.h"
@@ -29,21 +30,21 @@ std::unique_ptr<Screen> make_suspended_screen(App& app);
 // make_suspended_race_screen().
 std::unique_ptr<Screen> make_resumed_game_screen(App& app, race::suspend::Checkpoint&& cp);
 
-// Reusable modal prompt drawn over MenuViewer when launching a career-advancing race while a resumable suspended
-// race exists.
-struct SuspendPrompt {
+// The question over the menus when a career-advancing race is launched while a resumable suspended race exists.
+class SuspendPrompt {
+public:
     enum class Choice { None, Resume, StartAnyway, Cancel };
-    bool active = false;
-    int selected = 0; // 0 Resume, 1 Start new race (deletes it), 2 Cancel
-    std::string title;
-    std::string detail;
-    u64 run_id = 0;
-    mutable float ui_w = 640.0f;
 
     void open(const race::suspend::SuspendedRun& run);
-    void close() { active = false; }
-    Choice update(App& app, const MenuInput& m);
-    void render(App& app, Ui& ui) const;
+    bool active() const { return question_.open(); }
+    u64 run_id() const { return run_id_; }
+    Choice update(App& app, double dt); // None until it is answered
+    void render(Ui& ui) { question_.render(ui); }
+
+private:
+    PageQuestion question_;
+    Choice choice_ = Choice::None;
+    u64 run_id_ = 0;
 };
 
 } // namespace gt4r

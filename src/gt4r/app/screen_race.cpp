@@ -6282,9 +6282,9 @@ public:
         }
         if (paused_) {
             if (online_) {
-                online_ui_.draw_pause(ui, gt3r::net::online().is_host(), pause_leaving_);
-            } else if (suspend_dialog_ != SuspendDialog::None) {
-                draw_suspend_dialog(ui);
+                pause_question_.render(ui);
+            } else if (pause_question_.open()) {
+                pause_question_.render(ui);
             } else if (pause_ && hud_) {
                 hud_->draw_movie(*pause_shown_, *pause_);
             } else {
@@ -6292,8 +6292,8 @@ public:
                 ui.text_center(Ui::kHeight / 2 - 10, "PAUSED", colors::kText);
                 ui.text_center(Ui::kHeight / 2 + 6, Ui::expand_prompts(suspend_offered() ? "{Start}: go on   {Square}: suspend & exit   {Triangle}: leave the race" : "{Start}: go on   {Triangle}: leave the race"), colors::kDim);
             }
-            if (!online_ && suspend_dialog_ == SuspendDialog::None) draw_song(app, ui, true);
-            if (suspend_dialog_ == SuspendDialog::None && free_photo_allowed()) draw_free_photo_hint(app, ui);
+            if (!online_ && !pause_question_.open()) draw_song(app, ui, true);
+            if (!pause_question_.open() && free_photo_allowed()) draw_free_photo_hint(app, ui);
         } else if (song_shown_ > 0) {
             draw_song(app, ui, false);
         }
@@ -7375,7 +7375,7 @@ private:
         pause_result_.clear();
         pause_song_hold_ = {}; // (L1 / R1 repeat only after a press on this pause)
         if (online_) { // (a window over the race, which goes on and is heard)
-            pause_leaving_ = false;
+            ask_online_pause(app);
             return;
         }
         race_->pause_sound(true);
@@ -7437,25 +7437,13 @@ private:
 
     void update_pause(App& app, const MenuInput& m, double dt) {
         if (online_) { // (the race goes on under the window)
-            if (pause_leaving_) {
-                if (m.pressed(PadButton::Cross)) {
-                    close_pause("continue");
-                    pause_leaving_ = false;
-                    online_->retire();
-                    online_left_ = gt3r::net::online().is_host() && !online_->lost();
-                    if (!online_left_) app.pop();
-                } else if (m.pressed(PadButton::Triangle) || m.pressed(PadButton::Circle)) {
-                    pause_leaving_ = false;
-                }
-            } else if (m.pressed(PadButton::Start) || m.pressed(PadButton::Triangle)) {
-                close_pause("continue");
-            } else if (m.pressed(PadButton::Square)) {
-                pause_leaving_ = true;
-            }
+            if (m.pressed(PadButton::Start)) return close_pause("continue");
+            if (!pause_question_.open()) return ask_online_pause(app); // (its box closed by nothing we know: again)
+            pause_question_.update(app, dt);
             return;
         }
-        if (suspend_dialog_ != SuspendDialog::None) {
-            update_suspend_dialog(app, m);
+        if (pause_question_.open()) {
+            pause_question_.update(app, dt);
         } else {
             // Ours: R3 (or its hint tapped) the free photo mode over the race held still; it comes back to this pause.
             if ((m.pressed(PadButton::R3) || free_photo_hint_tapped(app)) && free_photo_allowed()) return open_free_photo(app);
@@ -7511,8 +7499,7 @@ private:
         }
     }
     void close_pause(std::string result) { // (by value: the result given is often pause_result_ itself)
-        suspend_dialog_ = SuspendDialog::None;
-        suspend_error_.clear();
+        pause_question_.close();
         paused_ = false;
         pause_.reset();
         pause_result_.clear();
@@ -7543,44 +7530,35 @@ private:
     void ask_suspend(App& app) {
         if (!suspend_offered()) return open_pause(app);
         if (!suspend_saves_of(app).manual_holds_other(race_->run_id_u64())) return perform_manual_suspend(app);
-        suspend_dialog_ = SuspendDialog::Replace, suspend_sel_ = 0;
-    }
-    int suspend_dialog_rows() const { return suspend_dialog_ == SuspendDialog::Replace ? 2 : 1; }
-    static gt3r::UiRect suspend_dialog_row(float ui_width, int i) {
-        const float pw = 300.0f;
-        return {(ui_width - pw) * 0.5f + 20.0f, 148.0f + float(i) * 26.0f, pw - 40.0f, 22.0f};
-    }
-
-    void update_suspend_dialog(App& app, const MenuInput& m) {
-        const auto back = [&] { suspend_dialog_ = SuspendDialog::None, suspend_error_.clear(), open_pause(app); };
-        if (m.pressed(PadButton::Triangle)) return back();
-        const int count = suspend_dialog_rows();
-        suspend_sel_ = std::clamp(suspend_sel_ + m.vertical(), 0, count - 1);
-        bool press = m.pressed(PadButton::Cross);
-        for (const gt3r::PointerInput::Action& a : app.pointer()) {
-            if (a.kind != gt3r::PointerInput::Action::Kind::Click) continue;
-            for (int i = 0; i < count; ++i)
-                if (suspend_dialog_row(ui_w_, i).contains(a.x, a.y)) suspend_sel_ = i, press = true;
-        }
-        if (!press) return;
-        if (suspend_dialog_ == SuspendDialog::Replace && suspend_sel_ == 0) perform_manual_suspend(app);
-        else back();
+        PageQuestion::Question q;
+        q.title = "Suspended Race", q.yes = "Replace", q.no = "Cancel", q.yes_first = true;
+        q.lines = {"Replace your suspended race?", "The one kept now is deleted."};
+        q.on_yes = [this, &app] { perform_manual_suspend(app); };
+        q.on_no = [this, &app] { open_pause(app); };
+        pause_question_.ask(std::move(q));
     }
 
-    void draw_suspend_dialog(Ui& ui) const {
-        ui.fill(0, 0, ui.width(), Ui::kHeight, Color{0, 0, 0, 175});
-        const bool replace = suspend_dialog_ == SuspendDialog::Replace;
-        const float pw = 300.0f, ph = replace ? 100.0f : 74.0f, px = (ui.width() - pw) * 0.5f, py = 112.0f;
-        ui.fill_round(px, py, pw, ph, 6, colors::kPanel);
-        ui.frame_round(px, py, pw, ph, 6, 1, Color{255, 255, 255, 60});
-        ui.text_center_in(px, pw, py + 12, replace ? "Replace your suspended race?" : "The race is not suspended", colors::kAccent);
-        const char* labels[2] = {replace ? "REPLACE" : "BACK", "CANCEL"};
-        for (int i = 0; i < suspend_dialog_rows(); ++i) ui.button(suspend_dialog_row(ui.width(), i), labels[i], suspend_sel_ == i, false, suspend_sel_ == i);
-        float ey = py + ph + 8.0f;
-        for (const std::string& line : suspend_error_.empty() ? std::vector<std::string>{} : Ui::wrap(suspend_error_, pw)) {
-            ui.text_center_in(px, pw, ey, line, colors::kBad);
-            ey += 12.0f;
-        }
+    // An online race's pause: a box over the race, which goes on.
+    void ask_online_pause(App& app) {
+        PageQuestion::Question q;
+        q.title = "Pause", q.yes = "Leave", q.no = "Race On", q.dim = 0;
+        q.lines = {"The race goes on: your car rolls on without you."};
+        q.on_yes = [this, &app] { ask_online_leave(app); };
+        q.on_no = [this] { close_pause("continue"); };
+        pause_question_.ask(std::move(q));
+    }
+    void ask_online_leave(App& app) {
+        PageQuestion::Question q;
+        q.title = "Leave the Race", q.yes = "Leave", q.no = "Race On", q.dim = 0;
+        q.lines = {gt3r::net::online().is_host() ? "Leave the race? The others race on; the lobby stays." : "Leave the race? The lobby stays."};
+        q.on_yes = [this, &app] {
+            close_pause("continue");
+            online_->retire();
+            online_left_ = gt3r::net::online().is_host() && !online_->lost();
+            if (!online_left_) app.pop();
+        };
+        q.on_no = [this] { close_pause("continue"); };
+        pause_question_.ask(std::move(q));
     }
 
     static bool is_disk_full_error(const std::string& err) {
@@ -7590,7 +7568,6 @@ private:
     void perform_manual_suspend(App& app) {
         if (!race_ || writing_suspend_) return;
         writing_suspend_ = true;
-        suspend_error_.clear();
         const race::suspend::SuspendSaves saves = suspend_saves_of(app);
         const std::optional<u64> gen = saves.store(race::suspend::SaveKind::Manual).next_generation();
         bool ok = false;
@@ -7607,14 +7584,16 @@ private:
         writing_suspend_ = false;
         if (race::suspend::manual_capture_result_action(ok) == race::suspend::ManualCaptureResultAction::StayPaused) {
             LOG_WARN("Suspend: manual save failed: %s", err.c_str());
-            suspend_error_ = race::suspend::failure_message(is_disk_full_error(err) ? race::suspend::FailureKind::SaveDiskFull
-                                                                                     : race::suspend::FailureKind::SaveWriteFailed);
-            suspend_dialog_ = SuspendDialog::Failed, suspend_sel_ = 0;
+            PageQuestion::Question q;
+            q.title = "The race is not suspended", q.warning = true;
+            q.lines = {"The race is not suspended.", race::suspend::failure_message(is_disk_full_error(err) ? race::suspend::FailureKind::SaveDiskFull
+                                                                                                             : race::suspend::FailureKind::SaveWriteFailed)};
+            q.on_yes = [this, &app] { open_pause(app); };
+            pause_question_.ask(std::move(q));
             return;
         }
         saves.remove_background_of(race_->run_id_u64());
         leaving_ = true;
-        suspend_dialog_ = SuspendDialog::None;
         paused_ = false;
         pause_.reset();
         race_->pause_sound(false);
@@ -8089,7 +8068,7 @@ private:
 
     void update_quick(App& app, const MenuInput& m, double dt) {
         ask_best_lap(app);
-        if (upload_question_.open()) return upload_question_.update(app); // (the menus wait; its button is not theirs)
+        if (upload_question_.open()) return upload_question_.update(app, dt); // (the menus wait; its button is not theirs)
         try {
             // The Options (app/options_tiles.h): Screen and Settings ask, OK opens ours over the race.
             options_tiles_.tidy(*menus_);
@@ -9208,7 +9187,7 @@ private:
     std::unique_ptr<Race> race_;
     bool section_told_ = false; // (`section=1`: the device test was told the scene is ready)
     OnlineRaceUi online_ui_;
-    bool online_left_ = false, pause_leaving_ = false; // an online race left before its end; the pause window asks
+    bool online_left_ = false; // an online race left before its end
     std::unique_ptr<net::NetRace> online_; // an online race between its machines (null: a race of this one)
     std::unique_ptr<RaceHud> hud_;
     std::unique_ptr<PrologueHud> prologue_hud_; // (Prologue's display, when the disc's is not Gran Turismo 4's)
@@ -9264,13 +9243,9 @@ private:
     std::unique_ptr<race::StrobePlayer> pause_;
     std::string pause_result_;
     bool pause_exit_ = false, pause_retry_ = false;
-    enum class SuspendDialog { None, Replace, Failed }; // "Replace your suspended race?"; why it was not suspended
-    SuspendDialog suspend_dialog_ = SuspendDialog::None;
-    int suspend_sel_ = 0;
     bool writing_suspend_ = false, leaving_ = false, career_linked_ = false;
     bool resumed_ = false; // a resumed race's world, built without a start of its own (rebuild_resumed)
     race::suspend::BackgroundSuspendEpisode bg_episode_;
-    std::string suspend_error_;
     bool saved_replay_ = false; // the screen plays a saved replay (then leaves)
     race::ReplayStart saved_start_;                  // that replay's start (take_saved_race),
     std::pair<std::string, int> saved_mode_{"", -1}; // its race's mode and number by its file,
@@ -9297,6 +9272,7 @@ private:
     std::string caption_for_, caption_title_, caption_artist_; // the replay's music caption (for the piece caption_for_)
     std::optional<net::BestLap> best_lap_; // a finished run's, to ask about (ask_best_lap)
     PageQuestion upload_question_;
+    PageQuestion pause_question_; // over the pause: another race suspended already, a suspend that failed; an online race's pause
     bool demo_ = false, reported_ = false; // the run is a demonstration; its result was given
     gt3r::race::SongSkipHold song_hold_, pause_song_hold_; // (ours: the song controls held)
     double song_shown_ = 0;                                // a skip while driving shows the song this long more

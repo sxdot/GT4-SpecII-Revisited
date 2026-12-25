@@ -1,0 +1,10 @@
+Project {
+	name string {"DialogProject"}
+	has_script digit {1}
+	children [1] {
+		RootWindow {
+			name string {"DialogRoot"}
+			has_script digit {1}
+		}
+	}
+}

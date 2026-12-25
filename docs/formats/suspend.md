@@ -132,7 +132,7 @@ checkpoint is written only of a log that sweeps back to the state its writer is 
 - **Pause & lifecycle:** the pause menu has a **Suspend & Exit** row under Screen Settings for a race that can be
   suspended (`race/pause_suspend.*` adds it to the disc's movie in memory, a copy of its own EXIT row whose script calls
   `EXIT_MENU("suspend")`; `MENU_NORMAL` and `MENU_RETRY`, their panel a row taller). It suspends at once, and asks
-  **Replace your suspended race?** only when `manual_holds_other()` is true. **Exit** is the game's own again: at once, or
+  **Replace your suspended race?**, in the game's dialog box (`app/game_dialog.h`), only when `manual_holds_other()` is true. **Exit** is the game's own again: at once, or
   its "Are you sure?" in Gran Turismo mode's races. Manual saves write `zstd` level 3 to
   the manual slot, clear the run's older background save, and exit without posting a result (staying paused on failure
   without touching any prior save). Backgrounding (`SDL_EVENT_WILL_ENTER_BACKGROUND` /

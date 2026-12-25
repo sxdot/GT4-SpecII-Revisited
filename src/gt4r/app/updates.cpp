@@ -171,7 +171,6 @@ bool Updates::open_notes() const { return open_web_page(links().notes); }
 void Updates::open_dialog() {
     const Prompt kind = prompt();
     if (kind == Prompt::None) return;
-    if (!dialog_.open) dialog_.focus = 0; // Download update
     dialog_.open = true;
     dialog_.kind = kind;
     shown_ = rv::prompt_version(latest_, min_online_);
@@ -196,17 +195,28 @@ void Updates::close_dialog(App& app, bool later) {
     dialog_.wait_release = true;
 }
 
-void Updates::activate(App& app, int item) {
-    if (started_by_launcher()) return close_dialog(app, true); // (OK: its only button)
-    switch (item) {
-    case 0: open_download(), close_dialog(app, false); break; // Download update
-    case 1: close_dialog(app, true); break;                     // Later
-    case 2: open_notes(); break;                                // Release notes (the dialog stays)
-    default: break;
+// The question itself, in the game's dialog box (app/page.h). Release notes leaves it open: asked again.
+void Updates::ask(App& app) {
+    const bool req = dialog_.kind == Prompt::Required;
+    const std::string mine = ours().to_string();
+    const net::GameVersion need = min_online_.known() ? min_online_ : latest_;
+    PageQuestion::Question q;
+    q.title = req ? "Update Required" : "Update Available";
+    q.lines = {req ? "Online play needs GT4 SpecII Revisited " + need.number() + " or newer. You have " + mine + ". Offline play is not affected."
+                   : "GT4 SpecII Revisited " + latest_.number() + " is available. You have " + mine + "."};
+    q.on_yes = q.on_no = [this, &app] { close_dialog(app, true); };
+    if (!started_by_launcher()) { // (a launcher installs the releases: OK alone)
+        const gt3r::net::UpdateLinks l = links();
+        q.yes = "Download", q.no = "Later", q.yes_first = true;
+        q.on_yes = [this, &app] { open_download(), close_dialog(app, false); };
+        if (!l.notes.empty() && l.notes != l.download) q.other = "Release Notes", q.on_other = [this, &app] { open_notes(), ask(app); };
     }
+    question_.ask(std::move(q));
 }
 
-void Updates::dialog_update(App& app) {
+void Updates::drop_dialog() { question_.close(), dialog_ = {}; }
+
+void Updates::dialog_update(App& app, double dt) {
     const gt3r::MenuInput& m = app.menu();
     if (!dialog_.open) { // closed: until its button is let go
         bool held = false;
@@ -214,76 +224,12 @@ void Updates::dialog_update(App& app) {
         if (!held) dialog_.wait_release = false;
         return;
     }
-    const gt3r::net::UpdateLinks l = links();
-    const bool launcher = started_by_launcher(); // (OK alone)
-    const bool notes = !launcher && !l.notes.empty() && l.notes != l.download;
-    for (const gt3r::PointerInput::Action& a : app.pointer()) {
-        int hit = -1;
-        for (int i = 0; i < 3; ++i)
-            if (dialog_.items[i].w > 0 && dialog_.items[i].contains(a.x, a.y)) hit = i;
-        if (hit < 0) continue;
-        if (a.kind == gt3r::PointerInput::Action::Kind::Hover) dialog_.focus = hit;
-        else if (a.kind == gt3r::PointerInput::Action::Kind::Click) {
-            dialog_.focus = hit;
-            return activate(app, hit);
-        }
-    }
-    if (const int h = m.horizontal(); h && dialog_.focus < 2 && !launcher) dialog_.focus = h > 0 ? 1 : 0;
-    if (const int v = m.vertical()) dialog_.focus = v > 0 && notes ? 2 : v < 0 && dialog_.focus == 2 ? 0 : dialog_.focus;
-    if (m.pressed(PadButton::Cross) || m.pressed(PadButton::Start)) activate(app, dialog_.focus);
-    else if (m.pressed(PadButton::Circle) || m.pressed(PadButton::Triangle)) activate(app, 1);
+    if (!question_.open()) ask(app);
+    question_.update(app, dt);
 }
 
 void Updates::dialog_render(Ui& ui) {
-    for (gt3r::UiRect& r : dialog_.items) r = {};
-    if (!dialog_.open) return;
-    const bool req = dialog_.kind == Prompt::Required;
-    const std::string mine = ours().to_string();
-    const std::string title = req ? "Update required to play online" : "Update available";
-    const net::GameVersion need = min_online_.known() ? min_online_ : latest_;
-    const std::string body = req ? "Online play needs GT4 SpecII Revisited " + need.number() + " or newer. You have " + mine + ". Offline play is not affected."
-                                 : "GT4 SpecII Revisited " + latest_.number() + " is available. You have " + mine + ".";
-    const gt3r::net::UpdateLinks l = links();
-    const bool launcher = started_by_launcher(); // (a launcher installs the releases: OK alone)
-    const bool notes = !launcher && !l.notes.empty() && l.notes != l.download;
-
-    ui.fill(0, 0, ui.width(), ui.height(), Color{0, 0, 0, 160}); // modal: the screen behind dims
-    const float w = std::floor(std::min(ui.width() - 32, 340.0f));
-    const float pad = 14, bh = 24, lh = 16;
-    const std::vector<std::string> lines = Ui::wrap(body, w - 2 * pad);
-    const float h = pad + 2 * Ui::kTitleCap + 12 + 11 * float(lines.size()) + 12 + bh + (notes ? 8 + lh : 0) + pad;
-    const float x = std::floor((ui.width() - w) / 2), y = std::floor((ui.height() - h) / 2);
-    ui.fill_round(x, y, w, h, 6, colors::kPanel);
-    ui.frame_round(x, y, w, h, 6, 1, req ? colors::kBad : colors::kOutline);
-    float ty = y + pad;
-    ui.text_big(x + pad, ty, title, 2, req ? colors::kBad : colors::kAccent);
-    ty += 2 * Ui::kTitleCap + 12;
-    for (const std::string& line : lines) {
-        ui.text(x + pad, ty, line, colors::kText);
-        ty += 11;
-    }
-    ty += 12 - 11 + Ui::kChar;
-    if (launcher) {
-        dialog_.items[0] = {x + pad, ty, w - 2 * pad, bh};
-        ui.button(dialog_.items[0], "OK", true, false, true);
-        return;
-    }
-    const float bw = std::floor((w - 2 * pad - 8) / 2);
-    dialog_.items[0] = {x + pad, ty, bw, bh};
-    dialog_.items[1] = {x + pad + bw + 8, ty, bw, bh};
-    ui.button(dialog_.items[0], "Download update", dialog_.focus == 0, false, true);
-    ui.button(dialog_.items[1], "Later", dialog_.focus == 1, false);
-    if (notes) {
-        const char* label = "Release notes";
-        const float tw = Ui::text_width(label) + 16;
-        dialog_.items[2] = {std::floor(x + (w - tw) / 2), ty + bh + 8, tw, lh};
-        const gt3r::UiRect& r = dialog_.items[2];
-        const bool f = dialog_.focus == 2;
-        if (f) ui.fill_round(r.x, r.y, r.w, r.h, 4, colors::kHighlight);
-        const float cy = std::floor(r.y + (r.h - Ui::kChar) / 2);
-        ui.text_center_in(r.x, r.w, cy, label, f ? colors::kAccent : colors::kDim);
-        ui.fill(r.x + 8, cy + Ui::kChar + 2, r.w - 16, 1, f ? colors::kAccent : colors::kDim); // a link
-    }
+    if (dialog_.open) question_.render(ui);
 }
 
 std::string Updates::badge_text() const {

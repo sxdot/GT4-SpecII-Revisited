@@ -182,16 +182,18 @@ list(FILTER GT4R_ENGINE_SOURCES EXCLUDE REGEX "/src/gt4r/app/")
 add_library(gt4r_engine STATIC ${GT4R_ENGINE_SOURCES})
 target_include_directories(gt4r_engine PUBLIC src)
 # Our own menu projects (src/gt4r/menu/projects, compiled by tools/build-menu-projects.sh), embedded: menu/leaderboard_page.cpp,
-# menu/lobby_page.cpp.
+# menu/lobby_page.cpp, menu/dialog_page.cpp.
 set(GT4R_BOARD_PROJECT ${CMAKE_SOURCE_DIR}/src/gt4r/menu/projects/leaderboard/leaderboard)
 set(GT4R_LOBBY_PROJECT ${CMAKE_SOURCE_DIR}/src/gt4r/menu/projects/lobby/lobby)
+set(GT4R_DIALOG_PROJECT ${CMAKE_SOURCE_DIR}/src/gt4r/menu/projects/dialog/dialog)
 set(GT4R_MENU_PROJECTS_SRC ${CMAKE_BINARY_DIR}/generated/menu_projects_data.cpp)
 add_custom_command(OUTPUT ${GT4R_MENU_PROJECTS_SRC}
   COMMAND ${CMAKE_COMMAND} -DOUT=${GT4R_MENU_PROJECTS_SRC} -DNAMESPACE=gt4r::menu_projects
-          -DNAMES=kLeaderboardLayout|kLeaderboardScript|kLobbyLayout|kLobbyScript
-          -DFILES=${GT4R_BOARD_PROJECT}.mproject|${GT4R_BOARD_PROJECT}.adc|${GT4R_LOBBY_PROJECT}.mproject|${GT4R_LOBBY_PROJECT}.adc
+          -DNAMES=kLeaderboardLayout|kLeaderboardScript|kLobbyLayout|kLobbyScript|kDialogLayout|kDialogScript
+          -DFILES=${GT4R_BOARD_PROJECT}.mproject|${GT4R_BOARD_PROJECT}.adc|${GT4R_LOBBY_PROJECT}.mproject|${GT4R_LOBBY_PROJECT}.adc|${GT4R_DIALOG_PROJECT}.mproject|${GT4R_DIALOG_PROJECT}.adc
           -P ${GT3R_DIR}/cmake/EmbedFiles.cmake
   DEPENDS ${GT4R_BOARD_PROJECT}.mproject ${GT4R_BOARD_PROJECT}.adc ${GT4R_LOBBY_PROJECT}.mproject ${GT4R_LOBBY_PROJECT}.adc
+          ${GT4R_DIALOG_PROJECT}.mproject ${GT4R_DIALOG_PROJECT}.adc
           ${GT3R_DIR}/cmake/EmbedFiles.cmake
   COMMENT "Embedding the menu projects"
   VERBATIM)

@@ -122,7 +122,7 @@ class BestLaps(unittest.TestCase):
                 self.directory.handle(self.sock, d.Directory._packet(d.BOARD_REQUEST, cookie, body), ADDR)
                 packet = self.sock.sent[-1]
                 self.assertEqual(packet[5], d.BOARD)
-                self.assertLessEqual(len(packet), d.BOARD_REPLY_LIMIT)
+                self.assertLessEqual(len(packet), d.REPLY_LIMIT)
                 status, total, at, count = d.struct.unpack("<BHHB", packet[14:20])
                 r, out = d.Reader(packet[20:]), []
                 for _ in range(count):
@@ -143,7 +143,7 @@ class BestLaps(unittest.TestCase):
             self.directory.handle(self.sock, d.Directory._packet(d.BOARD_REQUEST, cookie, body.ljust(1186, b"\0")), ADDR)
             packet = self.sock.sent[-1]
             self.assertEqual((packet[5], asked[-1]), (d.BOARD_DETAILS, ("tsukuba", "", "gt500", "4WD", "skyline_jgtc_00")))
-            self.assertLessEqual(len(packet), d.BOARD_REPLY_LIMIT)
+            self.assertLessEqual(len(packet), d.REPLY_LIMIT)
             r = d.Reader(packet[20:])
             r.string(), r.string(), r.string(), r.string(), r.u32(), r.u8()
             self.assertEqual((r.string(), r.u8(), r.u8(), r.u16(), r.u32()), ("skyline_jgtc_00", 2, 2, 1, 1797842379))

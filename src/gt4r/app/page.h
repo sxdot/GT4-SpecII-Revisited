@@ -18,6 +18,7 @@
 namespace gt4r {
 
 class App;
+class GameDialog;
 
 // The header of an app page with a "< Back" button at its left, then the title (as GT3 Revisited's pages have it): a click or a
 // tap on the button is the page's Triangle (App::set_back_button). `back`: "< Back", or "< Back to game" when Triangle goes back
@@ -113,21 +114,41 @@ private:
     DragScroll drag_;               // a drag on the rows elsewhere
 };
 
-// A question over a page: two answers, the mouse, the pad and the keyboard.
+// A question or a notice over a screen, in the game's own dialog box (app/game_dialog.h), or a box of ours where the disc has none to
+// open: up to three answers, the mouse, the pad and the keyboard.
 class PageQuestion {
 public:
-    void ask(std::string title, std::vector<std::string> lines, std::string yes, std::string no,
-             std::function<void()> on_yes, std::function<void()> on_no = {});
+    struct Question {
+        std::string title;
+        std::vector<std::string> lines;
+        std::string yes = "OK";
+        std::string no;    // "": a notice, `yes` its only button (which cancelling presses too)
+        std::string other; // a third answer ("": none)
+        std::function<void()> on_yes, on_no, on_other; // (on_no: cancelled too)
+        bool yes_first = false; // the focus starts on `yes`, else on `no`
+        bool warning = false;   // a notice of something gone wrong
+        float dim = 110;        // how dark the screen behind is made, of 255
+    };
+    PageQuestion();
+    ~PageQuestion();
+    void ask(Question q);
+    void ask(std::string title, std::vector<std::string> lines, std::string yes, std::string no, std::function<void()> on_yes);
     bool open() const { return open_; }
-    void update(App& app);
+    void close(); // without an answer
+    void update(App& app, double dt);
     void render(gt3r::Ui& ui);
 
 private:
-    bool open_ = false, on_yes_button_ = false;
-    std::string title_, yes_, no_;
-    std::vector<std::string> lines_;
-    std::function<void()> yes_action_, no_action_;
-    gt3r::UiRect yes_r_{}, no_r_{};
+    void answer(int given); // menu::DialogPage's
+    int own_update(App& app);
+    void own_render(gt3r::Ui& ui);
+    std::vector<int> answers() const; // the box's buttons, from the left
+
+    bool open_ = false, started_ = false;
+    Question q_;
+    std::unique_ptr<GameDialog> dialog_; // null: ours
+    int focus_ = 0;
+    gt3r::UiRect buttons_[3] = {};
 };
 
 // The system's window that chooses a file or a folder. Its answer waits here until the page takes it (the window may outlive it). A

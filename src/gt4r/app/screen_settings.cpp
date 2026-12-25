@@ -113,7 +113,7 @@ public:
         if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED) look_again_ = true;
     }
 
-    void update(App& app, double) override {
+    void update(App& app, double dt) override {
         if (!install_.empty()) {
             const std::string path = std::move(install_);
             install_.clear();
@@ -131,7 +131,7 @@ public:
             if (page_ == kMods) app.rescan_mods();
             if (page_ == kAudio) app.follow_music_folder(true); // (songs copied in meanwhile)
         }
-        if (question_.open()) return question_.update(app);
+        if (question_.open()) return question_.update(app, dt);
         if (job_ && job_->stage() != InstallJob::Stage::Planned) return; // (unpacking: it waits)
         const MenuInput& m = app.menu();
         // (a benchmark run from here that ends with a result: its results page)
@@ -1221,23 +1221,25 @@ private:
             });
         }
         rows_.action("Save the game's textures", "for making a pack", "save them", [this, a] {
-            question_.ask("Save the game's textures?", {"Every car's, course's and figure's texture as a PNG picture,", "a few minutes and about a gigabyte, into", Ui::elide(dump_dir(*a), 340)}, "Save", "Cancel",
+            question_.ask("Save the game's textures?", {"Every car's, course's and figure's texture as a PNG picture: a few minutes and about a gigabyte, into", Ui::elide(dump_dir(*a), 340)}, "Save", "Cancel",
                           [this, a] { dump_.start(*a, dump_dir(*a)); });
         });
         rows_.action("Add a PCSX2 texture pack", "folder or ZIP", "choose a source", [this, a] {
             if (pack_picking_ || save_picking_ || job_ || dump_.running()) return;
-            question_.ask("Add a PCSX2 texture pack",
-                          {"Choose a folder to use it in place, or a ZIP to unpack into Mods."},
-                          "Choose ZIP", "Choose folder",
-                          [this, a] { archive_.open_file(*a, kZipFilters, SDL_arraysize(kZipFilters)); },
-                          [this, a] {
-                              if (a->scripted()) {
-                                  if (const char* path = SDL_getenv("GT4R_DIALOG")) register_pack(*a, path);
-                                  return;
-                              }
-                              pack_picking_ = gt3r::platform::start_folder_pick(a->window(), "", gt3r::platform::FolderUse::Saves);
-                              if (!pack_picking_) say("A folder picker could not be shown.", true);
-                          });
+            PageQuestion::Question q;
+            q.title = "PCSX2 Texture Pack", q.yes = "ZIP", q.other = "Folder", q.no = "Cancel";
+            q.lines = {"Choose a folder to use it in place, or a ZIP to unpack into Mods."};
+            q.on_yes = [this, a] { archive_.open_file(*a, kZipFilters, SDL_arraysize(kZipFilters)); };
+            q.on_other = [this, a] {
+                if (a->scripted()) {
+                    if (const char* path = SDL_getenv("GT4R_DIALOG")) register_pack(*a, path);
+                    return;
+                }
+                pack_picking_ = gt3r::platform::start_folder_pick(a->window(), "", gt3r::platform::FolderUse::Saves);
+                if (!pack_picking_) say("A folder picker could not be shown.", true);
+            };
+            question_.ask(std::move(q));
+        });
         });
         if (!app.vfs() || app.vfs()->mods().empty()) return;
         rows_.heading("The upper one wins where two change the same file");

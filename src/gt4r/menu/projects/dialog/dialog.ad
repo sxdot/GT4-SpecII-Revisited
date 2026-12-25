@@ -1,0 +1,82 @@
+// A question of the app's own in the game's dialog box: the disc's common project's ConfirmDialog, opened over an empty page. Written
+// for GT4 SpecII Revisited; runs in its menu runtime beside the disc's projects.
+//
+// What is asked is main::ask's (src/gt4r/menu/dialog_page.h), the answer is told to it: 1 yes or OK, 0 no or cancel, 2 the third button.
+//
+// Compile with tools/build-menu-projects.sh after a change.
+
+module DialogProject
+{
+    function onLoad(context)
+    {
+        main::sound.load();
+        context.createRenderContext(1);
+        var render_context = context.getRenderContext(0);
+        render_context.transition = main::menu::MColorTransition();
+        render_context.startPage(DialogRoot);
+    }
+
+    function onUnload(context)
+    {
+        main::sound.unload();
+    }
+}
+
+module DialogProject::DialogRoot
+{
+    static other = false;   // the third button was pressed
+    static before = nil;    // what the game's No does
+
+    function onInitialize(context)
+    {
+        context.pushEvent(main::menu::MFunctionEvent(question, context));
+    }
+
+    function question(context)
+    {
+        var dialog = context.getCommonPage("ConfirmDialog");
+        if (dialog == nil)
+        {
+            main::ask.fail("the disc has no dialog");
+            return;
+        }
+        if (main::ask.hasOther())
+            addOther(context);
+        var got = dialog.open(context, main::ask.kind(), main::ask.message(), main::ask.title(), nil, main::ask.yes(), main::ask.no());
+        main::ask.answer(other ? 2 : got);
+    }
+
+    // The game's No again between its two buttons, all three narrower.
+    function addOther(context)
+    {
+        var buttons = context.getCursorProject().ConfirmDialog.Dialog.Buttons.YesNo;
+        buttons.x = 4;
+        buttons.w = 312;
+        var third = buttons.No.doCopy();
+        third.name = "Other";
+        buttons.appendChild(third);
+        place(buttons.No, 0);
+        place(third, 104);
+        place(buttons.Yes, 208);
+        third.label.text = main::ask.other();
+        third.label.adjustScale();
+        before = third.onActivate;
+        third.onActivate = chooseOther;
+    }
+
+    function place(button, x)
+    {
+        button.x = x;
+        button.w = 104;
+        button.bg.w = 104;
+        button.bgf.w = 104;
+        button.label.x = 8;
+        button.label.w = 88;
+    }
+
+    function chooseOther(context, event)
+    {
+        other = true;
+        return before(context, event);
+    }
+}

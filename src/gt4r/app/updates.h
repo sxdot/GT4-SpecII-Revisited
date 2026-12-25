@@ -20,6 +20,7 @@
 // Download update. The launcher brings the update.
 
 #include "app/ui.h"
+#include "gt4r/app/page.h"
 #include "gt4r/net/version_check.h"
 #include "net/update_check.h"
 
@@ -62,7 +63,8 @@ public:
     bool modal() const { return dialog_.open || dialog_.wait_release; }
     // Every frame before the screens: shows the startup prompt when one is due and the top screen allows it.
     void frame(App& app, bool screen_allows);
-    void dialog_update(App& app); // the menu input and the mouse (when modal())
+    void dialog_update(App& app, double dt); // the menu input and the mouse (when modal())
+    void drop_dialog(); // before the disc and the renderer go: it holds pictures of theirs
     void dialog_render(gt3r::Ui& ui);
     std::string badge_text() const; // for the home screen ("" none)
 
@@ -74,7 +76,7 @@ private:
     void store(App& app);
     void update_due();
     void close_dialog(App& app, bool later);
-    void activate(App& app, int item);
+    void ask(App& app);
 
     net::VersionCheck check_;
     net::GameVersion latest_, min_online_, dismissed_, shown_;
@@ -84,9 +86,8 @@ private:
     struct Dialog {
         bool open = false, wait_release = false;
         gt3r::net::UpdatePrompt kind = gt3r::net::UpdatePrompt::None;
-        int focus = 0; // 0 Download update, 1 Later, 2 Release notes
-        gt3r::UiRect items[3];
     } dialog_;
+    PageQuestion question_;
 };
 
 Updates& updates(); // the process-wide one

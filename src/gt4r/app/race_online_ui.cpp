@@ -79,20 +79,6 @@ void OnlineRaceUi::draw_waiting(Ui& ui, const net::NetRace& net) {
     ui.text_center(254, text, colors::kText);
 }
 
-void OnlineRaceUi::draw_pause(Ui& ui, bool host, bool leaving) {
-    const float w = 340, h = 84, x = (ui.width() - w) / 2, y = 130;
-    ui.fill_round(x, y, w, h, 6, Color{12, 14, 20, 225});
-    ui.frame_round(x, y, w, h, 6, 1, colors::kOutline);
-    ui.text_center(y + 10, "The race goes on", colors::kAccent);
-    if (leaving) {
-        ui.text_center(y + 30, host ? "Leave the race? The others race on; the lobby stays." : "Leave the race? The lobby stays.", colors::kText);
-        ui.text_center(y + 58, "{Cross}: leave   {Triangle}: race on", colors::kDim);
-    } else {
-        ui.text_center(y + 30, "It stops for nobody: the car rolls on without you.", colors::kDim);
-        ui.text_center(y + 58, "{Start}: race on   {Square}: leave the race", colors::kDim);
-    }
-}
-
 void OnlineRaceUi::draw_results_hint(Ui& ui, const net::NetRace& net, bool host) {
     std::string line;
     if (net.lost()) line = "The connection was lost.   {Cross}: back to the menus";

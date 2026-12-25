@@ -922,7 +922,7 @@ SDL_AppResult App::iterate() {
     const Uint64 update_start = SDL_GetTicksNS();
     {
         PROFILE_SCOPE("Update", "Update");
-        if (modal) updates().dialog_update(*this);
+        if (modal) updates().dialog_update(*this, dt);
         else if (!screens_.empty()) screens_.back()->update(*this, dt);
     }
     const Uint64 update_end = SDL_GetTicksNS();
@@ -1219,6 +1219,7 @@ void App::shutdown() {
     if (device_runner_ && !device_runner_->done()) device_runner_->stop();
     recorder_.reset(); // (the video and its sound closed)
     // Screens stop their streams before the audio and the disc go, the top one first: a race reads the menus below it.
+    updates().drop_dialog();
     gt3r::clear_screens(pending_);
     gt3r::clear_screens(screens_);
     course_ahead_.forget();
