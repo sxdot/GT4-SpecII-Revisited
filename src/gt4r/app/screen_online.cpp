@@ -95,6 +95,7 @@ bool online_setup(App& app) {
     if (!d.builder) return false;
     if (loopback_only()) Session::set_advertise_lan(false);
     l.session().set_disc(*disc);
+    l.disc_id = disc->id;
     if (const DiscInfo& info = app.disc()->info(); info.specii)
         l.our_disc = info.psp_cars && info.lm_restoration ? net::SpecIIDisc::PspLm : info.psp_cars ? net::SpecIIDisc::PspCars : info.lm_restoration ? net::SpecIIDisc::LmRestoration : net::SpecIIDisc::Plain;
     else l.our_disc = net::SpecIIDisc::None;

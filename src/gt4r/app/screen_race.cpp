@@ -269,9 +269,7 @@ struct Setup {
 void online_set_up(Setup& setup, const std::shared_ptr<const net::OnlineRace>& online) {
     setup.online = online;
     const net::OnlineRace& o = *online;
-    setup.online_order = {size_t(o.ours)};
-    for (size_t i = 0; i < o.cars.size(); ++i)
-        if (int(i) != o.ours) setup.online_order.push_back(i);
+    setup.online_order = net::seat_order(o); // (a race watched: every car another's, in grid order)
     setup.cars = int(o.cars.size());
     setup.laps = std::clamp(o.rules.laps, 1, 99);
     setup.opponents.clear(), setup.opponent_equipment.clear(), setup.paints.clear(), setup.grid_slots.clear();
@@ -929,7 +927,7 @@ public:
                 e.equipment = setup.opponent_equipment[size_t(i - 1)];
                 if (const u8 p = e.equipment->b(0x18); p != 0xFF && size_t(i) >= setup.paints.size()) e.paint = p;
             }
-            if (setup.online && i > 0) { // (its owner's gearbox, aids and condition)
+            if (setup.online && (i > 0 || setup.online->watch)) { // (its owner's gearbox, aids and condition)
                 const net::RaceCar& c = setup.online->cars[setup.online_order[size_t(i)]];
                 e.automatic = c.automatic, e.asm_on = c.asm_on, e.tcs_on = c.tcs_on, e.wheel_aid = c.wheel_aid, e.driver = c.driver, e.condition = c.condition, e.wing = c.wing;
                 e.remote = !c.local_cpu;
@@ -1051,7 +1049,7 @@ public:
         fs.laps = setup_.laps;
         fs.limit_ms = setup_.online || setup_.conductor != race::Conductor::Other ? 0 : race::row_time_limit_ms(setup_.event_row);
         if (setup_.limit_seconds > 0) fs.limit_ms = s64(setup_.limit_seconds) * 1000;
-        fs.player = 0;
+        fs.player = spectating() ? race::FlowSetup::kNobody : 0;
         fs.lap_length = world_->lap_length();
         fs.player_clock = !setup_.test_starts.empty();
         for (const std::array<float, 2>& s : setup_.test_starts) fs.past_line.push_back(s[1] > 0);
@@ -1135,7 +1133,7 @@ public:
         judge_ = race::LicenseJudge(judge_.rules());
         finish_camera_.angle = 0;
         goal_prev_ = -1;
-        board_.begin(world_->car_count(), 0, result_words_, flow_.setup().limit_ms > 0);
+        board_.begin(world_->car_count(), flow_.setup().player, result_words_, flow_.setup().limit_ms > 0);
         camera_.reset(world_->cars()[0]);
         history_.clear(), pit_history_.clear(), run_dist_.clear(), saved_recording_.clear(), behind_.reset();
         ran_steps_ = 0, record_.reset(), rerun_ = false;
@@ -1970,7 +1968,9 @@ public:
         // (A rolling start's clock stands until the first car takes the line: RaceFlow.)
         // A free run's hand-over, 3 s from the set-up (DynamicsConductorFreeRun::vf14).
         if (!hold && world_->count_rolling(0)) world_->release_start(0), flow_.signal_start(), hand_over_step_ = shown_steps_;
+        const std::vector<size_t> entered_finished = spectating() ? take_up_cars() : std::vector<size_t>();
         const race::RaceFlow::Events ev = flow_.step(world_->cars());
+        if (!entered_finished.empty()) board_.finished(flow_, entered_finished);
         step_scoreboard_run(ev);
         // (`pit=1`: the command taken once the race lets the car ask, after its first crossing)
         if (pit_pending_ && !hold) world_->pit_command(0, true), pit_pending_ = !world_->pit_requested(0);
@@ -2118,6 +2118,37 @@ public:
         if (net_) net_->set_tire_change(world_->prediction_tire_change()); // (the others' pit stops on their predictions)
         if (net_ && world_->session()) net_->attach(*world_->session());
     }
+    // A race watched (net/spectate.h): every car another player's, seen a second or two late.
+    bool spectating() const { return setup_.online && setup_.online->watch; }
+    // Its picture begins at the race's moment `clock`: no opening shots, the clock and the hold as they are.
+    void enter_race(s64 clock) {
+        flow_.enter(clock);
+        start_camera_.begin(nullptr, false, 0, {}, world_->cars()[0]);
+        prev_cars_.clear(), view_cut_ = true;
+        entered_steps_ = 0;
+        if (const char* e = SDL_getenv("GT4R_RACE"); e && std::string_view(e).find("view=chase") != std::string_view::npos) mount_ = race::DriveCamera::kChase; // (pictures)
+    }
+    // After the world's step: each car's laps by the host's word at its first place here, and when a line was missed. Returns the
+    // cars that had finished before.
+    std::vector<size_t> take_up_cars() {
+        std::vector<size_t> done;
+        const std::span<const race::CarState> cars = world_->cars();
+        laps_seen_.resize(world_->car_count(), 0);
+        for (size_t i = 0; i < cars.size(); ++i) {
+            const race::RaceFlow::CarRecord& r = flow_.car(i);
+            if (r.finished) continue;
+            const std::optional<net::WatchLaps> c = net_->take_laps(i, r.counter, r.laps_done, cars[i].course_v, world_->lap_length());
+            if (!c) continue;
+            flow_.enter_car(i, {c->counter, c->laps, c->base_ms, c->last_ms, c->best_ms, c->finished ? c->finish_units : -1}, cars[i].course_v);
+            laps_seen_[i] = c->laps;
+            if (c->finished) done.push_back(i);
+        }
+        std::sort(done.begin(), done.end(), [&](size_t a, size_t b) { return flow_.car(a).finish_order < flow_.car(b).finish_order; });
+        // The views begin on the leader; a car that left the race is left for the next.
+        if (entered_steps_ >= 0 && ++entered_steps_ == 10 && focus_ == 0 && !flow_.order().empty()) follow(flow_.order()[0]);
+        if (net_->car_gone(focus_)) select_car(1);
+        return done;
+    }
     s64 net_clock() const { return net::NetRace::race_clock(flow_.hold_left(), flow_.clock()); }
     void step_online(const race::RaceFlow::Events& ev) {
         std::vector<double> along(flow_.car_count());
@@ -2128,11 +2159,19 @@ public:
         }
         net_->set_progress(along, world_->lap_length());
         if (const net::NetField* f = net_->field())
-            for (size_t i = 1; i < f->size(); ++i) world_->set_car_alpha(i, f->ghost(i) ? 0.5f : 1.0f);
+            for (size_t i = spectating() ? 0 : 1; i < f->size(); ++i) world_->set_car_alpha(i, f->ghost(i) ? 0.5f : 1.0f);
         // What our car's pit stop did outside its state, by the race's clock (before the step: its start's; after it: its end's).
         for (const RaceWorld::ServiceNote& n : world_->take_service())
             net_->service({s32(n.after ? net_clock() : net_step_clock_), n.kind, n.value});
         net_->after_step(net_clock(), inputs_[0], flow_.car(0).laps_done);
+        if (!setup_.online->card.empty()) { // (the host, spectators allowed: where each car is in its race)
+            std::vector<net::WatchLaps> laps(flow_.car_count());
+            for (size_t i = 0; i < laps.size(); ++i) {
+                const race::RaceFlow::CarRecord& r = flow_.car(i);
+                laps[i] = {0, r.finished, false, r.counter, r.laps_done, r.base_ms, r.last_lap_ms, r.best_lap_ms, r.finish_units};
+            }
+            net_->set_laps(std::move(laps));
+        }
         for (const size_t i : ev.finished) {
             if (i == 0) net_->finished(flow_.car(0).finish_units, flow_.car(0).best_lap_ms >= 0 ? flow_.car(0).best_lap_ms * 3 : -1);
             else net_->observed_finish(i, flow_.car(i).seen_units);
@@ -3306,12 +3345,12 @@ public:
         h.throttle = me.throttle, h.brake = me.brake;
         h.clutch_shown = clutch_shown_ && shown_car == 0 && !watched_ && !h.replay;
         h.clutch = h.clutch_shown ? clutch_throw_ : 0.0f;
-        h.fuel_on = world_->counts_fuel() && !world_->course().road().gtrw && shown_car == 0;
+        h.fuel_on = world_->counts_fuel() && !world_->course().road().gtrw && shown_car == 0 && !spectating();
         h.fuel = replaying_ ? 1.0f : world_->fuel_share(shown_car);
         // The tire diagram: only in a race that wears its tires (the display's flag), each wheel in the color of its
         // wear level; B-spec's pit command waiting.
         // (Both only for a car a player drives, by the pad or in B-spec (0x3451D8: F +0x466 0, 1 or 4): not for another car followed.)
-        const bool own = shown_car == 0;
+        const bool own = shown_car == 0 && !spectating();
         h.nitrous = own && !h.replay ? world_->nitrous_share(shown_car) : std::nullopt;
         // The boost gauge: the shown car's turbocharger (the display's set-up, 0x3F3790: P +0x230 not 0) and its intake pressure
         // (RaceDisplay::vf2 through 0x3446B0: F +0x508).
@@ -3385,7 +3424,7 @@ public:
         h.time = double(flow.time_ms()) / 1000;
         h.run_time = world_->run_time();
         // B-spec: the commands' bar and the race's time (display mode 1).
-        h.bspec = watched_ && !replaying_ && !menu_scene_;
+        h.bspec = watched_ && !replaying_ && !menu_scene_ && !spectating(); // (a race watched: the plain display, of the car followed)
         h.pace = bspec_pace_, h.overtake = overtake_steps_ > 0;
         h.total_ms = flow.time_ms();
         h.total_display = setup_.conductor == race::Conductor::Other && race::total_time_display(setup_.laps, flow_.setup().limit_ms);
@@ -3612,7 +3651,7 @@ public:
         if (opening() || opening_tv()) return;
         // B-spec's Cross: the course's cameras or the car's own, its nose (0x374618).
         if (watched_) {
-            mount_ = mount_ == kTvView ? race::DriveCamera::kInCar : kTvView;
+            mount_ = mount_ != kTvView ? kTvView : spectating() ? race::DriveCamera::kChase : race::DriveCamera::kInCar;
             view_cut_ = true, replay_camera_.reset();
             return;
         }
@@ -4527,7 +4566,10 @@ public:
         size_t at = 0;
         for (size_t k = 0; k < order.size(); ++k)
             if (order[k] == focus_) at = k;
-        at = (at + order.size() + size_t(dir > 0 ? 1 : order.size() - 1)) % order.size();
+        for (size_t n = 0; n < order.size(); ++n) {
+            at = (at + order.size() + size_t(dir > 0 ? 1 : order.size() - 1)) % order.size();
+            if (!spectating() || !net_ || !net_->car_gone(order[at])) break; // (nothing to see of a car that left)
+        }
         follow(order[at]);
     }
     // The views follow another car: they start on it, with nothing of the last car's motion. The display is set up for it
@@ -4623,6 +4665,7 @@ private:
 
     std::vector<u32> run_laps_;
     s64 scoreboard_clock_ms_ = -1;
+    int entered_steps_ = -1; // steps since enter_race
     App* app_ = nullptr;
     Setup setup_;
     std::unique_ptr<RaceWorld> world_;
@@ -5025,6 +5068,7 @@ public:
                 const Setup env = setup_from_env(); // (a scripted run: `drive`, `view`, `skip`, `hud`, `pit`)
                 setup_.auto_drive = setup_.auto_drive || env.auto_drive, setup_.view = env.view, setup_.hud = env.hud, setup_.pit = env.pit;
                 online_set_up(setup_, chosen->online);
+                if (chosen->online->watch) setup_.bspec = true, setup_.auto_drive = false; // (seen as a B-spec run is: nobody drives here)
                 setup_.playlist = chosen->playlist;
                 setup_.options = chosen->options;
                 if (!setup_.options.empty()) pictures_from_options(setup_.options);
@@ -5654,6 +5698,8 @@ public:
             online_->frame(dt);
             online_ui_.frame(*online_, dt);
             if (online_->over()) return app.pop(); // (the host is back in its lobby)
+            if (online_->watching() && race_)
+                if (const std::optional<net::s64> at = online_->take_entry()) race_->enter_race(*at), clock_ = 0;
             if (online_left_) { // (the race left, its others still on: until the host goes back)
                 player_input_ = {}, run_steps(app, dt);
                 if (leave_online_asked(m)) app.pop();
@@ -5819,12 +5865,19 @@ public:
             return update_pause(app, m, dt);
         }
         if (setup_.save_replay > 1 && race_->run_steps() >= size_t(setup_.save_replay)) setup_.save_replay = 0, save_replay(app);
-        const bool pit_menu = update_pit_menu(app, m, dt);
+        const bool spectating = online_ && online_->watching();
+        const bool pit_menu = !spectating && update_pit_menu(app, m, dt);
         const char* bspec_se = nullptr; // B-spec's UI / command sound for this frame (0x3D8DB8 +0x9C -> 0x393548)
         if (race_->watched() && pit_menu) {
             if (monitor_) monitor_->advance(float(dt)), fill_monitor();
         } else if (race_->watched() && photo_pause_here() && m.pressed(PadButton::Select)) {
             return open_photo(app); // (the photo drive's B-spec run: its play mode 1 opens the pause too)
+        } else if (spectating) {
+            // A race watched: L1 / R1 (or Up / Down) the car, Cross or Triangle the view.
+            const int car = m.pressed(PadButton::R1) || m.vertical() > 0 ? 1 : m.pressed(PadButton::L1) || m.vertical() < 0 ? -1 : 0;
+            if (car) race_->select_car(car), bspec_se = "cursor";
+            if (m.pressed(PadButton::Cross) || m.pressed(PadButton::Triangle)) race_->next_view(), bspec_se = "cursor";
+            if (m.pressed(PadButton::Square)) online_ui_.toggle_hints();
         } else if (race_->watched()) {
             // B-spec's keys (the help strip's): Left / Right the pace, Triangle overtake, Cross the view,
             // R2 the display, Up / Down the car the views follow, Circle the pit (the player's car in at the
@@ -5884,7 +5937,7 @@ public:
             }
         }
         // The refuelling stopped (0x3BAC80: the bar's accept; the help strip's "%Be" is Cross).
-        if (!pit_menu && race_->world().refuelling(0) && (m.pressed(PadButton::Cross) || m.pressed(PadButton::Circle)) && !race_->replaying()) {
+        if (!pit_menu && !spectating && race_->world().refuelling(0) && (m.pressed(PadButton::Cross) || m.pressed(PadButton::Circle)) && !race_->replaying()) {
             LOG_INFO("Drive: the refuelling stopped at %.1f s", double(race_->flow().time_ms()) / 1000);
             race_->stop_refuel();
         }
@@ -6271,13 +6324,14 @@ public:
         }
         if (pit_open_ && pit_ && hud_ && !results_shown() && !race_->replaying()) hud_->draw_movie(*pit_movie_, *pit_);
         if (online_) {
-            const bool host = gt3r::net::online().is_host();
+            const bool host = !online_->watching() && gt3r::net::online().is_host();
             if (online_left_) online_ui_.draw_left(ui, *online_, host);
             else if (results_shown()) online_ui_.draw_results_hint(ui, *online_, host);
             else if (setup_.hud) {
                 std::vector<int> places;
                 for (size_t i = 0; i < race_->world().car_count(); ++i) places.push_back(race_->flow().place(i));
                 online_ui_.draw_race(ui, *online_, race_->labels(), places);
+                if (online_->watching()) online_ui_.draw_watching(ui, *online_, race_->focused(), race_->mount() == kTvView);
                 online_ui_.draw_waiting(ui, *online_);
             }
         }
@@ -7434,6 +7488,7 @@ private:
     // (asking for it while others still race ends the race for them); a guest goes to the menus, where the others' race is
     // waited for.
     bool leave_online_asked(const MenuInput& m) const {
+        if (online_->watching()) return m.pressed(PadButton::Cross) || m.pressed(PadButton::Start);
         const bool host = gt3r::net::online().is_host();
         if (online_->lost() || !host || online_->all_done()) return m.pressed(PadButton::Cross);
         return m.pressed(PadButton::Square);
@@ -7545,6 +7600,13 @@ private:
     // An online race's pause: a box over the race, which goes on.
     void ask_online_pause(App& app) {
         PageQuestion::Question q;
+        if (online_->watching()) {
+            q.title = "Spectating", q.yes = "Leave", q.no = "Keep Watching", q.dim = 0;
+            q.lines = {"Stop watching this race?"};
+            q.on_yes = [this, &app] { close_pause("continue"), app.pop(); };
+            q.on_no = [this] { close_pause("continue"); };
+            return pause_question_.ask(std::move(q));
+        }
         q.title = "Pause", q.yes = "Leave", q.no = "Race On", q.dim = 0;
         q.lines = {"The race goes on:", "your car rolls on without you."};
         q.on_yes = [this, &app] { ask_online_leave(app); };
@@ -8733,7 +8795,12 @@ private:
     }
 
     // The results page goes up at the player's finish (ResultArcade::vf7).
-    bool results_shown() const { return race_ && !race_->replaying() && !race_->demonstrating() && !race_->over() && race_->flow().player_finished(); }
+    // (A race watched: once every car is in.)
+    bool results_shown() const {
+        return race_ && !race_->replaying() && !race_->demonstrating() && !race_->over() &&
+               (online_ && online_->watching() ? online_->phase() == net::NetRace::Phase::Racing && online_->all_done() && race_->flow().everyone_in([this](size_t i) { return online_->car_gone(i); })
+                                               : race_->flow().player_finished());
+    }
 
     // The results movie (menu/common/result.strb) with the race's rows: its callbacks answer from the
     // race's results (docs/formats/strobe.md "The results movie").

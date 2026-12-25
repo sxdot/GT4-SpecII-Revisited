@@ -28,7 +28,8 @@ public:
         bool local = false;      // a host-simulated CPU; every peer runs the AI deterministically
     };
     // `cars`: the race's cars in the session's order, ours (`ours`) among them; the others become posed cars of the session, which
-    // lives longer than this.
+    // lives longer than this. `ours` kNone: a race watched (net/spectate.h), every car another's.
+    static constexpr size_t kNone = ~size_t(0);
     NetField(sim::Session& race, std::vector<CarInfo> cars, size_t ours = 0);
 
     // Before a step: every other car posed for its end (`clock`: the race's clock at the step's start). After it, at its end.
@@ -81,8 +82,8 @@ public:
     void claim(size_t car, double claimed_s, double observed_s);
 
     // The number of our last state (a race set up anew goes on from it: the others take newer ones only).
-    u32 tick() const { return history_.empty() ? 0 : history_[ours_].tick; }
-    void set_tick(u32 t) { if (!history_.empty()) history_[ours_].tick = t; }
+    u32 tick() const { return ours_ < history_.size() ? history_[ours_].tick : 0; }
+    void set_tick(u32 t) { if (ours_ < history_.size()) history_[ours_].tick = t; }
 
     size_t size() const { return cars_.size(); }
     size_t ours() const { return ours_; }

@@ -8,9 +8,13 @@
 
 #include "gt4r/net/net_field.h"
 #include "gt4r/net/online_race.h"
+#include "gt4r/net/spectate.h"
 #include "race/interp.h"
 
 #include <deque>
+#include <map>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,7 +26,9 @@ std::vector<size_t> seat_order(const OnlineRace& race);
 
 class NetRace {
 public:
+    // A race watched (OnlineRace::watch) reads its cars from that client and sends nothing: `net` is not touched then.
     NetRace(gt3r::net::Session& net, OnlineRace race);
+    bool watching() const { return watch_ != nullptr; }
 
     const OnlineRace& race() const { return race_; }
     const std::vector<size_t>& seats() const { return seats_; } // world car -> OnlineRace::cars
@@ -47,6 +53,15 @@ public:
     // or a stall is caught up at once, a jump, not the race played fast for seconds afterwards).
     int steps(double dt, int most = 1200);
     float alpha() const { return pace_.alpha(); }
+    // A race watched: where its clock is taken up (1/3000 s, negative in the start's hold), once, as the phase becomes Racing.
+    std::optional<s64> take_entry() { return std::exchange(entry_, std::nullopt); }
+    // Each car's laps by the host, for the race's own flow: a car's at its first state here and whenever a line was missed
+    // (`counter`, `laps`: as the flow has them; `v`: its place along the lap).
+    std::optional<WatchLaps> take_laps(size_t car, int counter, int laps, float v, float lap_length);
+    // The host: the race's laps after a step, for whoever watches (WatchHost); `cars` in the world's order, their ids filled here.
+    void set_laps(std::vector<WatchLaps> cars) { laps_ = std::move(cars); }
+    bool has_spectators() const { return host_ && host_->watching() > 0; }
+    int spectators() const { return watch_ ? watch_->spectators() : host_ ? host_->watching() : 0; }
     // Seconds until the start's moment (the countdown's first step); 0 from it on.
     double start_in() const;
 
@@ -122,6 +137,18 @@ private:
     std::vector<u8> pitted_;       // per car: a new Box event not yet asked for (take_pitted)
     std::vector<s32> last_box_;    // per car: the clock of the newest Box event seen    // a car's section of its car-info block
     void publish_service(s64 clock);  // ours
+    void frame_watch(double dt);
+    void feed_spectators();
+    double now() const { return watch_ ? gt3r::net::now_ms() : net_->now(); }
+    // The first of the cars that are not ours.
+    size_t others() const { return watch_ ? 0 : 1; }
+    std::shared_ptr<Spectator> watch_;
+    std::optional<s64> entry_;
+    double entry_ms_ = 0;
+    std::vector<u8> taken_up_; // per car: its laps taken (take_laps)
+    std::unique_ptr<WatchHost> host_;
+    std::vector<WatchLaps> laps_;
+    std::map<u8, CarSnapshot> sent_; // the host's own cars' newest states
 
     gt3r::net::Session* net_;
     OnlineRace race_;

@@ -8,11 +8,14 @@
 #include "gt4r/sim/equipment.h"
 
 #include <array>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace gt4r::net {
+
+class Spectator;
 
 // One car of the race, as every machine builds it from its own disc.
 struct RaceCar {
@@ -45,8 +48,12 @@ struct OnlineRace {
     std::string course;        // the course's label ("tsukuba", "r_tsukuba")
     RaceRules rules;
     std::vector<RaceCar> cars; // in grid order, the pole first
-    int ours = 0;              // this machine's index in cars
+    int ours = 0;              // this machine's index in cars; -1: a race watched (`watch`)
     u16 round = 0;             // the lobby's round (the host's record): a car's service section of another race is not taken
+    // The host, when spectators are allowed: the race as it goes to them (net/spectate.h WatchCard).
+    Bytes card;
+    // A race watched: the client its cars come from.
+    std::shared_ptr<Spectator> watch;
 };
 
 } // namespace gt4r::net

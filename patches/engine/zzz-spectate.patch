@@ -1,0 +1,880 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5f08840..a5b0074 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -228,7 +228,7 @@ target_include_directories(${GT3R_APP_TARGET} SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}
+ if(GT3R_BUILD_TOOLS AND NOT ANDROID AND NOT IOS)
+   # The online relay server (also builds on its own: tools/gt3r-relay/CMakeLists.txt).
+   add_executable(gt3r-relay tools/gt3r-relay/main.cpp src/net/socket.cpp src/net/protocol.cpp
+-                 src/net/rendezvous.cpp src/net/relay_server.cpp src/net/geoip.cpp)
++                 src/net/rendezvous.cpp src/net/relay_server.cpp src/net/spectate.cpp src/net/geoip.cpp)
+   target_include_directories(gt3r-relay PRIVATE src)
+   if(WIN32)
+     target_link_libraries(gt3r-relay PRIVATE ws2_32)
+diff --git a/src/net/relay_server.cpp b/src/net/relay_server.cpp
+index aa9ed16..d7fee9a 100644
+--- a/src/net/relay_server.cpp
++++ b/src/net/relay_server.cpp
+@@ -21,6 +21,7 @@ RelayServer::RelayServer() : ip_slots_(kIpSlots) {
+     // Should random_device be deterministic somewhere, the start time still differs per run.
+     u64 t = u64(now_ms() * 1000);
+     for (int i = 0; i < 8; ++i) rng_key_[i] ^= u8(t >> (8 * i));
++    hub_.send = [this](const Address& to, ByteSpan data) { send_to(to, data); };
+ }
+ 
+ bool RelayServer::open(u16 port, std::string* error) { return sock_.open(port, error); }
+@@ -35,6 +36,7 @@ RelayServer::Stats RelayServer::stats() const {
+     s.reservations = reservations_.size();
+     s.queued = queue_.size();
+     s.race_estimate_ms = race_ms_;
++    s.spectators = hub_.viewers(), s.spectator_bytes = hub_.sent_bytes();
+     for (const auto& [id, g] : versions_.games) s.games[id]; // (listed games appear with zeros)
+     for (const auto& [code, session] : sessions_)
+         if (!session.game.empty()) ++s.games[stats_key(session.game)].sessions;
+@@ -199,6 +201,7 @@ void RelayServer::erase_session(std::map<std::string, Session>::iterator it, dou
+         sessions_per_ip_.erase(c);
+     by_token_.erase(it->second.token);
+     u64 serial = it->second.serial;
++    hub_.close(serial);
+     sessions_.erase(it); // its nonces expire on their own (forget_nonce checks the serial)
+     // Its slots and its place in the queue go with it.
+     queue_.erase(std::remove_if(queue_.begin(), queue_.end(), [&](const Queued& q) { return q.serial == serial; }),
+@@ -245,7 +248,7 @@ void RelayServer::forget_nonce(const Nonce& n) {
+ 
+ void RelayServer::step(int wait_ms) {
+     if (!sock_.is_open()) return;
+-    sock_.wait_readable(wait_ms);
++    sock_.wait_readable(hub_.wait_ms(wait_ms));
+     u8 buf[2048];
+     Address from;
+     for (int i = 0; i < 4096; ++i) {
+@@ -254,6 +257,7 @@ void RelayServer::step(int wait_ms) {
+         handle(from, ByteSpan(buf, n), now_ms());
+     }
+     double now = now_ms();
++    hub_.run(now);
+     if (now - last_expire_ > 1000) {
+         expire(now);
+         last_expire_ = now;
+@@ -267,6 +271,13 @@ void RelayServer::handle(const Address& from, ByteSpan data, double now) {
+     }
+     u16 version = rv_version(data);
+     if (version == 0) return; // anything else: silence (no reflection)
++    // The host's side of a watched race comes at the feed's rate: known by the session's address and token, limited by the hub.
++    if (version == kRendezvousVersion && data.size() > kRvHeader + 8 && data[6] >= u8(Rv::HostCard) && data[6] <= u8(Rv::HostNote)) {
++        Rv type;
++        Reader r(data);
++        if (rv_parse(data, type, r)) from_host(from, type, r, data.size(), now);
++        return;
++    }
+     IpSlot& ip = slot(from);
+     if (!trusted(from) && (!ip.msgs.take(limits_.ip_msgs_per_s, limits_.ip_msgs_burst, now) ||
+                            !all_msgs_.take(limits_.msgs_per_s, limits_.msgs_per_s, now))) {
+@@ -279,8 +290,10 @@ void RelayServer::handle(const Address& from, ByteSpan data, double now) {
+     if (data.size() < kMinRequest || !rv_parse(data, type, r)) return;
+     // Creates nothing and answers with less than it was sent (no cookie needed).
+     if (type == Rv::VersionQuery) return version_info(from, r, data.size());
++    if (type == Rv::SessionQuery) return session_info(from, r);
+     if (type != Rv::Register && type != Rv::Keepalive && type != Rv::Lookup && type != Rv::Bind &&
+-        type != Rv::Unregister && type != Rv::Reserve && type != Rv::Release)
++        type != Rv::Unregister && type != Rv::Reserve && type != Rv::Release && type != Rv::Watch &&
++        type != Rv::CardGet && type != Rv::Unwatch)
+         return; // replies (or unknown types) sent to us: silence
+     u64 c = get_u64(r);
+     GameVersion game = get_version(r);
+@@ -324,6 +337,31 @@ void RelayServer::version_info(const Address& from, Reader& r, size_t request_si
+     if (w.data.size() <= request_size) send(from, w);
+ }
+ 
++// Whether a session is open, for a lobby directory (it hides listings whose session closed), and whether it can be watched.
++// The request was at least kMinRequest bytes; the answer is far smaller. Codes are 8 random characters, so this finds nothing
++// a guess could not.
++void RelayServer::session_info(const Address& from, Reader& r) {
++    get_u64(r);     // cookie (not checked)
++    get_version(r); // the asker's (not kept)
++    const std::string code = normalize_code(r.str());
++    if (!r.ok() || !valid_code(code)) return;
++    const auto s = sessions_.find(code);
++    Writer w = rv_begin(Rv::SessionInfo);
++    w.str(code);
++    w.u8_(s != sessions_.end() ? 1 : 0);
++    w.u8_(s != sessions_.end() ? hub_.flags(s->second.serial) : u8(0));
++    w.u16_(s != sessions_.end() ? u16(hub_.viewers(s->second.serial)) : u16(0));
++    send(from, w);
++}
++
++void RelayServer::from_host(const Address& from, Rv type, Reader& r, size_t size, double now) {
++    const auto t = by_token_.find(get_u64(r));
++    if (!r.ok() || t == by_token_.end()) return;
++    const auto s = sessions_.find(t->second);
++    if (s == sessions_.end() || s->second.host != from) return;
++    hub_.from_host({from, s->second.serial}, type, r, size, now);
++}
++
+ void RelayServer::update_required(const Address& to, const std::optional<GameTag>& tag) {
+     if (tag) ++game_stats(tag->id).outdated;
+     else ++stats_.outdated;
+@@ -422,6 +460,12 @@ void RelayServer::handle_control(const Address& from, Rv type, Reader& r, const
+         // its place with these keepalives).
+         bool queued = false;
+         for (const Queued& q : queue_) queued = queued || q.serial == s.serial;
++        // Whether its race can be watched, after the game tag (an empty id when it has none).
++        if (std::string id = r.str(); !id.empty()) get_version(r);
++        const bool ad = r.ok() && r.remaining() >= 4 && r.u8_() == spectate::kAdTag;
++        const u8 watch = ad ? r.u8_() : u8(0);
++        const u16 round = ad ? r.u16_() : u16(0);
++        hub_.advertise(s.serial, watch, round, now);
+         if (queued || reservations_.count(s.serial)) slot_status(from, s, now);
+         return;
+     }
+@@ -486,6 +530,35 @@ void RelayServer::handle_control(const Address& from, Rv type, Reader& r, const
+         log("join " + code + " from " + who(from));
+         return;
+     }
++    case Rv::Watch:
++    case Rv::CardGet:
++    case Rv::Unwatch: {
++        const std::string code = normalize_code(r.str());
++        if (!r.ok()) return;
++        // Guessing codes: as Lookup's.
++        const bool may_miss = trusted(from) || (ip.misses.has(limits_.ip_misses_per_s, limits_.ip_misses_burst, now) &&
++                                                all_misses_.has(limits_.misses_per_s, limits_.misses_per_s, now));
++        const auto it = sessions_.find(code);
++        if (type != Rv::Watch) {
++            if (it == sessions_.end()) return;
++            if (type == Rv::Unwatch) return hub_.unwatch(from, it->second.serial, now);
++            return hub_.card_get(from, it->second.serial, r, now);
++        }
++        const std::optional<GameTag> tag = get_game_tag(r);
++        if (outdated(game, tag)) return update_required(from, tag);
++        if (!may_miss) {
++            ++stats_.limited;
++            return error(from, RvError::Busy, "too many lookups: try again in a minute");
++        }
++        if (it == sessions_.end() || it->second.game != game_of(tag)) {
++            ip.misses.take(limits_.ip_misses_per_s, limits_.ip_misses_burst, now);
++            all_misses_.take(limits_.misses_per_s, limits_.misses_per_s, now);
++            return spectate::Hub::answer(hub_.send, from, spectate::WatchState::NoSession);
++        }
++        if (const GameVersion& ours = tag ? tag->version : game; !same_online_line(ours, it->second.version))
++            return other_line(from, ours, it->second.version, tag);
++        return hub_.watch(from, {it->second.host, it->second.serial}, trusted(from), now);
++    }
+     case Rv::Bind: {
+         u64 key = get_u64(r);
+         std::string code = r.str();
+@@ -581,6 +654,7 @@ void RelayServer::relay(const Address& from, ByteSpan data, double now) {
+     }
+     c.win_bytes[me] += size;
+     send_to(c.end[1 - me], data);
++    hub_.forwarded(c.serial, data.subspan(kRelayHeader), now); // (after it went on: a watched race waits for nothing)
+     ++stats_.relayed_datagrams;
+     stats_.relayed_bytes += data.size();
+ }
+diff --git a/src/net/relay_server.h b/src/net/relay_server.h
+index 645b93c..13b07aa 100644
+--- a/src/net/relay_server.h
++++ b/src/net/relay_server.h
+@@ -31,6 +31,7 @@
+ // Single threaded: call step() in a loop.
+ 
+ #include "net/rendezvous.h"
++#include "net/spectate.h"
+ #include "net/socket.h"
+ 
+ #include <deque>
+@@ -115,6 +116,8 @@ public:
+         u64 granted = 0, queue_expired = 0; // reservations granted (at once or from the queue); queued lobbies dropped
+         double peak_channel_bytes_per_s = 0; // the busiest channel direction in any whole second (since reset_peak)
+         double race_estimate_ms = 0;         // the current typical slot hold time
++        size_t spectators = 0;               // watching now
++        u64 spectator_bytes = 0;             // sent to them
+     };
+     // A queued lobby's place (tests): 1-based position (0: not queued) and estimated wait.
+     struct QueueInfo {
+@@ -148,7 +151,8 @@ public:
+     QueueInfo queue_info(const std::string& code, double now) const;
+     size_t links_of(const std::string& code) const; // granted slots (tests)
+     std::string any_code() const { return sessions_.empty() ? "" : sessions_.begin()->first; } // fuzzing
+-    void tick(double now) { expire(now); } // expiry and the queue, as step() runs them (tests)
++    void tick(double now) { expire(now), hub_.run(now); } // expiry, the queue and the spectators' feeds, as step() runs them (tests)
++    spectate::Hub& spectators() { return hub_; }
+     // Tests: every datagram the server sends (replies, relayed data) goes to `hook` instead of
+     // the socket, synchronously and in order.
+     void set_send_hook(std::function<void(const Address& to, ByteSpan data)> hook) { send_hook_ = std::move(hook); }
+@@ -209,6 +213,9 @@ private:
+     void handle(const Address& from, ByteSpan data, double now);
+     void handle_control(const Address& from, Rv type, Reader& r, const GameVersion& game, double now, IpSlot& ip);
+     void version_info(const Address& from, Reader& r, size_t request_size);
++    void session_info(const Address& from, Reader& r);
++    // The host's messages for its spectators' feed: from the session's own address, with its token.
++    void from_host(const Address& from, Rv type, Reader& r, size_t size, double now);
+     // The versions a request is held to: its game tag's game (none listed: no versions), else the main game's.
+     GameVersions versions_for(const std::optional<GameTag>& tag) const;
+     // Below that game's min_online: the tag's version, else the request header's.
+@@ -296,6 +303,7 @@ private:
+     u64 rng_counter_ = 0, serial_ = 0;
+     double last_expire_ = 0;
+     Stats stats_;
++    spectate::Hub hub_;
+ };
+ 
+ // The relay's versions file (gt3r-relay --versions-file; tools/gt3r-relay/set-versions.sh writes
+diff --git a/src/net/rendezvous.h b/src/net/rendezvous.h
+index 5da11a8..e5b3147 100644
+--- a/src/net/rendezvous.h
++++ b/src/net/rendezvous.h
+@@ -37,6 +37,12 @@
+ //   VersionInfo S -> game  ver latest, ver min_online (0.0.0: none), str release page URL (at
+ //              most kMaxReleaseUrl characters, so the reply is never larger than the query)
+ //              [, str game id: the query's game tag, when it had one]
++//   SessionQuery * -> S   u64 cookie (not checked: it creates nothing), ver, str code           -> SessionInfo
++//              (a lobby directory asks whether a listed lobby's session is still open: hosts whose
++//              session closed could go on listing it, a lobby nobody can join)
++//   SessionInfo S -> *    str code, u8 open (1: a session with that code is open)
++//              [, u8 flags (1 its host lets people watch, 2 a race is on), u16 spectators: net/spectate.h]
++//   32 .. 42   watching a race: net/spectate.h
+ // Game tag (optional; docs/dev/ONLINE.md "Other games on one relay"): any request may end with
+ // str id, ver (another game's id and version) after its own fields, before the padding. The
+ // relay then answers and enforces that game's versions instead of its main game's; a request
+@@ -85,6 +91,20 @@ enum class Rv : u8 {
+     Release = 14,
+     VersionQuery = 15,
+     VersionInfo = 16,
++    SessionQuery = 17,
++    SessionInfo = 18,
++    // Watching a race (net/spectate.h).
++    Watch = 32,
++    WatchInfo = 33,
++    CardGet = 34,
++    CardPart = 35,
++    Feed = 36,
++    Note = 37,
++    Unwatch = 38,
++    WatchHost = 39,
++    HostCard = 40,
++    FeedUp = 41,
++    HostNote = 42,
+ };
+ 
+ // A Reservation's state.
+diff --git a/src/net/session.cpp b/src/net/session.cpp
+index 28ad8fa..63aef7b 100644
+--- a/src/net/session.cpp
++++ b/src/net/session.cpp
+@@ -1,4 +1,5 @@
+ #include "net/session.h"
++#include "net/spectate.h"
+ 
+ #include "base/app_identity.h"
+ #include "base/log.h"
+@@ -334,6 +335,8 @@ void Session::close() {
+     code_.clear();
+     lookup_code_.clear();
+     registered_ = false;
++    traffic_ = Traffic{};
++    watch_flags_ = 0, watch_round_ = 0, watch_news_ = 0, watch_host_.reset();
+     cookie_ = 0;
+     joins_.clear();
+     join_nonce_ = 0;
+@@ -553,8 +556,10 @@ void Session::flush(Conn& c, double now) {
+                 rw.bytes(ByteSpan(reinterpret_cast<const u8*>(kRelayMagic), 4));
+                 put_u64(rw, c.relay_key);
+                 rw.bytes(w.data);
++                count(rw.data.size());
+                 sock_.send_to(server_, rw.data);
+             } else {
++                count(w.data.size());
+                 sock_.send_to(c.addr, w.data);
+             }
+         }
+@@ -988,10 +993,31 @@ void Session::handle_server(Rv type, Reader& r) {
+         push(std::move(e));
+         return;
+     }
++    case Rv::WatchHost:
++        if (host_) {
++            const ByteSpan b = r.bytes(r.remaining());
++            watch_host_.emplace(b.begin(), b.end());
++        }
++        return;
+     default: return;
+     }
+ }
+ 
++void Session::set_spectate(u8 flags, u16 round) {
++    if (flags == watch_flags_ && round == watch_round_) return;
++    watch_flags_ = flags, watch_round_ = round, watch_news_ = 3;
++}
++
++void Session::send_spectate(Rv type, ByteSpan body) {
++    if (!host_ || !registered_ || !server_.valid() || !sock_.is_open()) return;
++    Writer w = rv_begin(type);
++    put_u64(w, token_);
++    w.bytes(body);
++    count(w.data.size());
++    traffic_.spectate_bytes += w.data.size(), ++traffic_.spectate_datagrams;
++    sock_.send_to(server_, w.data);
++}
++
+ void Session::server_failed(const std::string& why) {
+     LOG_WARN("Online: relay server: %s", why.c_str());
+     Event e;
+@@ -1034,14 +1060,21 @@ void Session::server_tick(double t) {
+                 send_server(w);
+                 server_sent_ = t;
+             }
+-        } else if (t - server_sent_ > (wait_.waiting ? 2000 : 5000)) {
++        } else if (t - server_sent_ > (watch_news_ > 0 ? 400 : wait_.waiting ? 2000 : 5000)) {
+             // Keeps the session and our NAT mapping alive (and a queued race its place: the
+             // server answers with where it stands).
+             Writer w = rv_request(Rv::Keepalive, cookie_, relay_version());
+             w.str(code_);
+             put_u64(w, token_);
+-            send_server(w);
++            // Whether the race can be watched, after the game tag, in what would be padding (net/spectate.h).
++            if (tag_) put_game_tag(w, *tag_);
++            else w.str("");
++            w.u8_(spectate::kAdTag), w.u8_(watch_flags_), w.u16_(watch_round_);
++            rv_pad(w);
++            count(w.data.size());
++            if (!sock_.send_to(server_, w.data)) note_send_failure();
+             server_sent_ = t;
++            if (watch_news_ > 0) --watch_news_;
+             ++rv_keepalives_; // (ours)
+         }
+         if (registered_ && wait_.waiting) { // the race waits for its link slots
+diff --git a/src/net/session.h b/src/net/session.h
+index e4da1ca..81b743b 100644
+--- a/src/net/session.h
++++ b/src/net/session.h
+@@ -34,6 +34,7 @@
+ #include <optional>
+ #include <set>
+ #include <string>
++#include <utility>
+ #include <vector>
+ 
+ namespace gt3r::net {
+@@ -193,6 +194,19 @@ public:
+ 
+     void close(); // tells the others (best effort)
+ 
++    // Watching a race through the relay (net/spectate.h). The host's word on its keepalives: spectate::kAllowed, kRacing, and the
++    // race's round; a change goes out at once. No bytes of their own: they ride in the keepalive's padding.
++    void set_spectate(u8 flags, u16 round);
++    // Host: a message for the relay's feed (Rv::HostCard, FeedUp, HostNote; `body` after the token).
++    void send_spectate(Rv type, ByteSpan body);
++    // Host: the newest thing the relay said of the spectators (a WatchHost body), once.
++    std::optional<Bytes> take_spectate() { return std::exchange(watch_host_, std::nullopt); }
++    // What this machine sent (UDP payloads, everything) since the session began; `spectate`: of it, for the spectators.
++    struct Traffic {
++        u64 bytes = 0, datagrams = 0, spectate_bytes = 0, spectate_datagrams = 0;
++    };
++    const Traffic& traffic() const { return traffic_; }
++
+     // Receive, deliver, resend, punch, time out, flush. Call every frame (and after send_state).
+     void poll();
+     std::optional<Event> next_event();
+@@ -316,9 +330,16 @@ private:
+     void send_server(Writer w) { // a request: the game tag, padded (the server ignores short ones)
+         if (tag_) put_game_tag(w, *tag_);
+         rv_pad(w);
++        count(w.data.size());
+         if (!sock_.send_to(server_, w.data)) note_send_failure(); // (ours: the relay trace)
+     }
+     void note_send_failure();
++    void count(size_t bytes) { traffic_.bytes += bytes, ++traffic_.datagrams; }
++    Traffic traffic_;
++    u8 watch_flags_ = 0;
++    u16 watch_round_ = 0;
++    int watch_news_ = 0; // keepalives to send soon: the news may be lost on its way
++    std::optional<Bytes> watch_host_;
+     int rv_send_failures_ = 0;
+     void server_failed(const std::string& why);
+     void bind(u64 key, u64 token, u8 a, u8 b);
+diff --git a/src/net/spectate.cpp b/src/net/spectate.cpp
+new file mode 100644
+index 0000000..a77e495
+--- /dev/null
++++ b/src/net/spectate.cpp
+@@ -0,0 +1,300 @@
++#include "net/spectate.h"
++
++#include <algorithm>
++#include <cstring>
++
++namespace gt3r::net::spectate {
++
++// ---- The states.
++
++void FeedPacker::close() {
++    if (!count_) return;
++    Writer w = head_;
++    w.u8_(count_);
++    w.bytes(body_.data);
++    out_.push_back(std::move(w.data));
++    body_.data.clear(), count_ = 0;
++}
++
++void FeedPacker::add(const CarSnapshot& state) {
++    CarSnapshot s = state;
++    s.input_count = std::min<u8>(s.input_count, 1);
++    Writer w;
++    write_snapshot(w, s);
++    if (w.data.size() > kMaxState) return;
++    if (count_ == 255 || head_.data.size() + 2 + body_.data.size() + w.data.size() > kMaxDatagram) close();
++    body_.u8_(u8(w.data.size()));
++    body_.bytes(w.data);
++    ++count_;
++}
++
++std::vector<Bytes> FeedPacker::take() {
++    close();
++    return std::exchange(out_, {});
++}
++
++std::vector<CarSnapshot> read_feed(Reader& r) {
++    std::vector<CarSnapshot> out;
++    const u8 n = r.u8_();
++    for (u8 i = 0; i < n && r.ok(); ++i) {
++        const ByteSpan b = r.bytes(r.u8_());
++        if (!r.ok()) break;
++        Reader in(b);
++        CarSnapshot s;
++        if (read_snapshot(in, s) && car_bit(s.player) >= 0) out.push_back(s);
++    }
++    return out;
++}
++
++void states_in(ByteSpan d, const std::function<void(ByteSpan)>& f) {
++    Reader r(d);
++    r.bytes(4), r.u16_(), r.u16_(); // "GT3N", the protocol, the acknowledgement
++    const u8 reliable = r.u8_();
++    for (u8 i = 0; i < reliable && r.ok(); ++i) r.u16_(), r.bytes(r.u16_());
++    const u8 unreliable = r.u8_();
++    for (u8 i = 0; i < unreliable && r.ok(); ++i) {
++        const ByteSpan m = r.bytes(r.u16_());
++        if (r.ok() && m.size() > 1 && m[0] == u8(Msg::State)) f(m.subspan(1));
++    }
++}
++
++// ---- The relay's side.
++
++bool Hub::Race::card_here() const {
++    return card && !parts.empty() && std::none_of(parts.begin(), parts.end(), [](const Bytes& b) { return b.empty(); });
++}
++
++void Hub::Race::clear_race() {
++    cars.clear();
++    card = 0, parts.clear();
++    note.clear(), noted = -1e18;
++}
++
++void Hub::to_viewer(const Address& to, ByteSpan data) {
++    const double cost = double(data.size() + 28); // (with the IP and UDP headers)
++    if (tokens_ < cost) return;                   // over the relay's share for spectators: they miss a feed
++    tokens_ -= cost;
++    sent_bytes_ += data.size();
++    if (send) send(to, data);
++}
++
++void Hub::advertise(u64 serial, u8 flags, u16 round, double now) {
++    auto it = races_.find(serial);
++    if (it == races_.end()) {
++        if (!(flags & kAllowed)) return; // (nothing to keep of a session nobody may watch)
++        it = races_.emplace(serial, Race{}).first;
++    }
++    Race& r = it->second;
++    const bool was = r.racing(), other = r.round != round;
++    r.flags = flags, r.round = round;
++    if ((was && !r.racing()) || other) r.clear_race();
++    if (was == r.racing() && !other) return;
++    for (const auto& [key, to] : r.where) info(r, to); // (a race that began or ended: at once)
++    r.told = now - 700; // (the host hears in 0.3 s which cars are seen in passing)
++}
++
++void Hub::close(u64 serial) {
++    auto it = races_.find(serial);
++    if (it == races_.end()) return;
++    Race& r = it->second;
++    for (const auto& [key, to] : r.where) answer(send, to, WatchState::NoSession);
++    while (!r.viewers.empty()) drop(r, r.viewers.begin());
++    races_.erase(it);
++}
++
++u8 Hub::flags(u64 serial) const {
++    const auto it = races_.find(serial);
++    return it == races_.end() ? u8(0) : it->second.flags;
++}
++
++size_t Hub::viewers(u64 serial) const {
++    const auto it = races_.find(serial);
++    return it == races_.end() ? 0 : it->second.viewers.size();
++}
++
++void Hub::drop(Race& r, std::map<std::string, Viewer>::iterator it) {
++    if (auto ip = per_ip_.find(it->second.ip); ip != per_ip_.end() && --ip->second == 0) per_ip_.erase(ip);
++    r.where.erase(it->first);
++    r.viewers.erase(it);
++    --viewers_;
++}
++
++void Hub::answer(const std::function<void(const Address&, ByteSpan)>& send, const Address& to, WatchState s) {
++    Writer w = rv_begin(Rv::WatchInfo);
++    w.u8_(u8(s)), w.u16_(0), w.u16_(0), w.u32_(0), w.u8_(0);
++    if (send) send(to, w.data);
++}
++
++void Hub::info(const Race& r, const Address& to) {
++    Writer w = rv_begin(Rv::WatchInfo);
++    const bool here = r.card_here();
++    w.u8_(u8(!(r.flags & kAllowed) ? WatchState::NotAllowed : r.racing() ? WatchState::Racing : WatchState::Waiting));
++    w.u16_(u16(r.viewers.size())), w.u16_(r.round), w.u32_(here ? r.card : 0), w.u8_(here ? u8(r.parts.size()) : 0);
++    if (send) send(to, w.data);
++}
++
++void Hub::tell_host(Race& r, double now) {
++    r.told = now;
++    u64 seen = 0, parts = 0;
++    for (const auto& [id, c] : r.cars)
++        if (now - c.relayed <= limits.seen_ms) seen |= u64(1) << car_bit(id);
++    for (size_t i = 0; i < r.parts.size(); ++i)
++        if (!r.parts[i].empty()) parts |= u64(1) << i;
++    Writer w = rv_begin(Rv::WatchHost);
++    w.u16_(u16(r.viewers.size()));
++    put_u64(w, seen), w.u32_(r.card), put_u64(w, parts);
++    if (send) send(r.host, w.data);
++}
++
++void Hub::watch(const Address& from, const Host& host, bool trusted, double now) {
++    auto it = races_.find(host.serial);
++    if (it == races_.end() || !(it->second.flags & kAllowed)) return answer(send, from, WatchState::NotAllowed);
++    Race& r = it->second;
++    r.host = host.address;
++    const std::string key = from.to_string();
++    auto v = r.viewers.find(key);
++    if (v == r.viewers.end()) {
++        u8 ip[16];
++        from.ip16(ip);
++        const std::string ip_key(reinterpret_cast<const char*>(ip), 16);
++        const auto same = per_ip_.find(ip_key);
++        if (viewers_ >= limits.max_viewers || r.viewers.size() >= limits.max_viewers_per_session ||
++            (!trusted && same != per_ip_.end() && same->second >= limits.max_viewers_per_ip))
++            return answer(send, from, WatchState::Full);
++        v = r.viewers.emplace(key, Viewer{}).first;
++        v->second.ip = ip_key;
++        r.where.emplace(key, from);
++        ++per_ip_[ip_key], ++viewers_;
++        r.noted = -1e18; // (the note at once)
++        if (r.viewers.size() == 1) r.told = now - 700; // (0.3 s to see which cars pass by anyway)
++    }
++    v->second.seen = now;
++    info(r, from);
++}
++
++void Hub::unwatch(const Address& from, u64 serial, double now) {
++    auto it = races_.find(serial);
++    if (it == races_.end()) return;
++    Race& r = it->second;
++    const auto v = r.viewers.find(from.to_string());
++    if (v == r.viewers.end()) return;
++    drop(r, v);
++    if (r.viewers.empty()) tell_host(r, now); // (it stops sending)
++}
++
++void Hub::card_get(const Address& from, u64 serial, Reader& rd, double now) {
++    const u32 card = rd.u32_();
++    const u64 missing = get_u64(rd);
++    auto it = races_.find(serial);
++    if (!rd.ok() || it == races_.end()) return;
++    Race& r = it->second;
++    const auto v = r.viewers.find(from.to_string());
++    if (v == r.viewers.end() || !r.card_here() || r.card != card || now - v->second.card_at < 200) return;
++    v->second.card_at = now;
++    int sent = 0;
++    for (size_t i = 0; i < r.parts.size() && sent < 8; ++i) {
++        if (!(missing >> i & 1)) continue;
++        Writer w = rv_begin(Rv::CardPart);
++        w.u32_(r.card), w.u8_(u8(i)), w.u8_(u8(r.parts.size()));
++        w.bytes(r.parts[i]);
++        to_viewer(from, w.data);
++        ++sent;
++    }
++}
++
++void Hub::take(Race& r, const CarSnapshot& s, bool relayed, double now) {
++    if (car_bit(s.player) < 0) return;
++    Car& c = r.cars[s.player];
++    if (relayed) c.relayed = now;
++    // (Newer replaces older; after a silence whatever comes: a race set up anew counts from the start.)
++    if (now - c.at < 3000 && s32(s.tick - c.state.tick) <= 0) return;
++    c.state = s, c.at = now, c.fresh = true;
++}
++
++void Hub::forwarded(u64 serial, ByteSpan data, double now) {
++    if (!viewers_ || !serial) return;
++    auto it = races_.find(serial);
++    if (it == races_.end() || it->second.viewers.empty() || !it->second.racing()) return;
++    Race& r = it->second;
++    states_in(data, [&](ByteSpan b) {
++        // One in the feed's time is enough of each car: the others are passed over by their number alone.
++        const int bit = car_bit(b[0]);
++        if (bit < 0) return;
++        if (const auto c = r.cars.find(b[0]); c != r.cars.end() && c->second.fresh && now - c->second.at < 30) {
++            c->second.relayed = now;
++            return;
++        }
++        Reader in(b);
++        CarSnapshot s;
++        if (read_snapshot(in, s)) take(r, s, true, now);
++    });
++}
++
++void Hub::from_host(const Host& host, Rv type, Reader& rd, size_t size, double now) {
++    auto it = races_.find(host.serial);
++    if (it == races_.end() || it->second.viewers.empty() || !it->second.racing()) return;
++    Race& r = it->second;
++    r.host = host.address;
++    if (r.host_tokens < 0) r.host_tokens = limits.host_bytes_per_s, r.host_at = now;
++    r.host_tokens = std::min(limits.host_bytes_per_s, r.host_tokens + std::max(0.0, now - r.host_at) / 1000 * limits.host_bytes_per_s);
++    r.host_at = now;
++    if (r.host_tokens < double(size)) return;
++    r.host_tokens -= double(size);
++    if (type == Rv::FeedUp) {
++        for (const CarSnapshot& s : read_feed(rd)) take(r, s, false, now);
++    } else if (type == Rv::HostNote) {
++        const ByteSpan b = rd.bytes(rd.remaining());
++        if (!rd.ok() || b.empty() || b.size() > kMaxNote) return;
++        if (Bytes n(b.begin(), b.end()); n != r.note) r.note = std::move(n), r.noted = -1e18;
++    } else if (type == Rv::HostCard) {
++        const u32 card = rd.u32_();
++        const u8 part = rd.u8_(), parts = rd.u8_();
++        const ByteSpan b = rd.bytes(rd.remaining());
++        if (!rd.ok() || !card || !parts || parts > kMaxCardParts || part >= parts || b.empty() || b.size() > kCardPartSize) return;
++        if (r.card != card || r.parts.size() != parts) r.card = card, r.parts.assign(parts, {});
++        const bool was = r.card_here();
++        r.parts[part].assign(b.begin(), b.end());
++        if (!was && r.card_here()) {
++            for (const auto& [key, to] : r.where) info(r, to);
++            tell_host(r, now);
++        }
++    }
++}
++
++void Hub::run(double now) {
++    if (tokens_ < 0) tokens_ = limits.bytes_per_s, tokens_at_ = now;
++    tokens_ = std::min(limits.bytes_per_s, tokens_ + std::max(0.0, now - tokens_at_) / 1000 * limits.bytes_per_s);
++    tokens_at_ = now;
++    if (!viewers_) return;
++    for (auto& [serial, r] : races_) {
++        if (r.viewers.empty()) continue;
++        for (auto v = r.viewers.begin(); v != r.viewers.end();) {
++            const auto next = std::next(v);
++            if (now - v->second.seen > limits.viewer_timeout_ms) drop(r, v);
++            v = next;
++        }
++        if (r.viewers.empty()) {
++            tell_host(r, now);
++            continue;
++        }
++        if (!r.racing()) continue;
++        if (now - r.told >= 1000) tell_host(r, now);
++        if (!r.note.empty() && now - r.noted >= 2000) {
++            r.noted = now;
++            Writer w = rv_begin(Rv::Note);
++            w.bytes(r.note);
++            for (const auto& [key, to] : r.where) to_viewer(to, w.data);
++        }
++        if (now - r.fed < (r.cars.size() >= limits.many ? limits.feed_many_ms : limits.feed_ms)) continue;
++        FeedPacker p(rv_begin(Rv::Feed));
++        bool any = false;
++        for (auto& [id, c] : r.cars)
++            if (c.fresh) p.add(c.state), c.fresh = false, any = true;
++        if (!any) continue;
++        r.fed = now;
++        for (const Bytes& d : p.take())
++            for (const auto& [key, to] : r.where) to_viewer(to, d);
++    }
++}
++
++} // namespace gt3r::net::spectate
+diff --git a/src/net/spectate.h b/src/net/spectate.h
+new file mode 100644
+index 0000000..8b3f778
+--- /dev/null
++++ b/src/net/spectate.h
+@@ -0,0 +1,148 @@
++#pragma once
++
++// Watching a race through the relay server (SpecII's docs/specs/spectate.md). A spectator is never in the session: it asks the
++// relay, and the relay copies to it what it has of the race's cars, thinned to about 10 states a second. What passes the relay
++// anyway (pairs without a direct link) is read as it is forwarded; only the cars it does not see are sent to it by the
++// host, once however many watch, and only while somebody does.
++//
++// Datagrams (the control format of net/rendezvous.h; the numbers leave room for the engine's own):
++//   Keepalive's tail (after the game tag, inside the padding): u8 'W', u8 flags (kSpectate...), u16 round
++//   Watch      viewer -> S  u64 cookie, ver, str code [, tag]  (again every 2 s: a viewer is gone 15 s after its last)
++//   WatchInfo  S -> viewer  u8 WatchState, u16 spectators, u16 round, u32 card id (0: not here yet), u8 card parts
++//   CardGet    viewer -> S  u64 cookie, ver, str code, u32 card id, u64 the parts missing [, tag]
++//   CardPart   S -> viewer  u32 card id, u8 part, u8 parts, bytes
++//   Feed       S -> viewer  u8 n, {u8 length, a car's state (net::write_snapshot, one frame of input)}
++//   Note       S -> viewer  the host's race note, unread (when it changes, and every 2 s)
++//   Unwatch    viewer -> S  u64 cookie, ver, str code
++//   WatchHost  S -> host    u16 spectators, u64 the cars the relay sees itself (car_bit), u32 card id here, u64 its parts here
++//              (every second while watched, at the first viewer and after the last)
++//   HostCard   host -> S    u64 token, u32 card id, u8 part, u8 parts, bytes
++//   FeedUp     host -> S    u64 token, u8 n, {u8 length, state}: the cars the relay does not see
++//   HostNote   host -> S    u64 token, bytes
++// The host's three are taken from the session's own address with its token alone.
++
++#include "net/rendezvous.h"
++#include "net/socket.h"
++
++#include <algorithm>
++#include <functional>
++#include <map>
++#include <string>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++namespace gt3r::net {
++
++namespace spectate {
++
++constexpr u8 kAdTag = 'W';
++constexpr u8 kAllowed = 1; // the host lets people watch
++constexpr u8 kRacing = 2;  // a race is on
++constexpr size_t kCardPartSize = 1024, kMaxCardParts = 48; // (32 garage cars: about 17 KB)
++constexpr size_t kMaxNote = 1000;
++constexpr size_t kMaxState = 160;
++
++enum class WatchState : u8 { Racing = 0, Waiting = 1, NotAllowed = 2, NoSession = 3, Full = 4 };
++
++// A car's bit in the masks: players 0..15, CPU car k at 16 + k; -1: no car's id.
++constexpr int car_bit(u8 id) { return id < kMaxPlayers ? int(id) : is_cpu_id(id) ? kMaxPlayers + int(id - kCpuId) : -1; }
++
++// Adds a state to a Feed / FeedUp body (one input frame: the others are for datagrams lost at 60 a second); a datagram as many
++// as fit.
++class FeedPacker {
++public:
++    explicit FeedPacker(Writer head) : head_(std::move(head)) {}
++    void add(const CarSnapshot& s);
++    std::vector<Bytes> take(); // the datagrams
++private:
++    void close();
++    Writer head_, body_;
++    u8 count_ = 0;
++    std::vector<Bytes> out_;
++};
++// A Feed / FeedUp body's states (the reader at the count).
++std::vector<CarSnapshot> read_feed(Reader& r);
++// Calls `f` with each car state a "GT3N" datagram carries.
++void states_in(ByteSpan game_datagram, const std::function<void(ByteSpan state)>& f);
++
++// The relay's side. RelayServer hands it what concerns it, by the session's serial.
++class Hub {
++public:
++    struct Limits {
++        size_t max_viewers = 400, max_viewers_per_session = 32, max_viewers_per_ip = 8;
++        double viewer_timeout_ms = 15000;
++        double feed_ms = 100, feed_many_ms = 200; // between two feeds; from `many` cars on
++        size_t many = 9;
++        double bytes_per_s = 20e6 / 8;            // to all viewers
++        double host_bytes_per_s = 64e3;           // from one host
++        double seen_ms = 1500;                    // a car not seen this long is asked of the host
++    };
++    struct Host { // where a session's host is reached
++        Address address;
++        u64 serial = 0;
++    };
++    std::function<void(const Address& to, ByteSpan data)> send;
++    Limits limits;
++
++    // The host's keepalive said (nothing said: an older game, not to be watched).
++    void advertise(u64 serial, u8 flags, u16 round, double now);
++    void close(u64 serial); // the session is gone
++    // SessionInfo's additions.
++    u8 flags(u64 serial) const;
++    size_t viewers(u64 serial) const;
++    size_t viewers() const { return viewers_; }
++    u64 sent_bytes() const { return sent_bytes_; }
++
++    void watch(const Address& from, const Host& host, bool trusted, double now);
++    void unwatch(const Address& from, u64 serial, double now);
++    void card_get(const Address& from, u64 serial, Reader& r, double now);
++    void from_host(const Host& host, Rv type, Reader& r, size_t size, double now);
++    // A game datagram the relay forwarded for a session.
++    void forwarded(u64 serial, ByteSpan game_datagram, double now);
++    // Sends the feeds that are due; drops viewers gone quiet. Every loop.
++    void run(double now);
++    // How long the server may sleep.
++    int wait_ms(int most) const { return viewers_ ? std::min(most, 20) : most; }
++    static void answer(const std::function<void(const Address&, ByteSpan)>& send, const Address& to, WatchState s);
++
++private:
++    struct Viewer {
++        double seen = 0, card_at = -1e18;
++        std::string ip;
++    };
++    struct Car {
++        CarSnapshot state;
++        double at = -1e18, relayed = -1e18; // the newest state came; the newest one read in passing
++        bool fresh = false;                 // not fed yet
++    };
++    struct Race {
++        u8 flags = 0;
++        u16 round = 0;
++        Address host;
++        std::map<std::string, Viewer> viewers; // by address
++        std::map<std::string, Address> where;
++        std::map<u8, Car> cars;
++        u32 card = 0;
++        std::vector<Bytes> parts;
++        Bytes note;
++        double noted = -1e18, fed = -1e18, told = -1e18;
++        double host_tokens = -1, host_at = 0;
++        bool racing() const { return (flags & kAllowed) && (flags & kRacing); }
++        bool card_here() const;
++        void clear_race();
++    };
++    void take(Race& r, const CarSnapshot& s, bool relayed, double now);
++    void info(const Race& r, const Address& to);
++    void tell_host(Race& r, double now);
++    void to_viewer(const Address& to, ByteSpan data);
++    void drop(Race& r, std::map<std::string, Viewer>::iterator it);
++    std::unordered_map<u64, Race> races_;
++    std::unordered_map<std::string, size_t> per_ip_;
++    size_t viewers_ = 0;
++    u64 sent_bytes_ = 0;
++    double tokens_ = -1, tokens_at_ = 0;
++};
++
++} // namespace spectate
++} // namespace gt3r::net
+diff --git a/tools/gt3r-relay/CMakeLists.txt b/tools/gt3r-relay/CMakeLists.txt
+index b631b7e..660c3e5 100644
+--- a/tools/gt3r-relay/CMakeLists.txt
++++ b/tools/gt3r-relay/CMakeLists.txt
+@@ -11,6 +11,7 @@ add_executable(gt3r-relay
+   ${GT3R_SRC}/net/protocol.cpp
+   ${GT3R_SRC}/net/rendezvous.cpp
+   ${GT3R_SRC}/net/relay_server.cpp
++  ${GT3R_SRC}/net/spectate.cpp
+   ${GT3R_SRC}/net/geoip.cpp)
+ target_include_directories(gt3r-relay PRIVATE ${GT3R_SRC})
+ if(WIN32)
+diff --git a/tools/gt3r-relay/main.cpp b/tools/gt3r-relay/main.cpp
+index 582007c..07b728b 100644
+--- a/tools/gt3r-relay/main.cpp
++++ b/tools/gt3r-relay/main.cpp
+@@ -275,6 +275,8 @@ int main(int argc, char** argv) {
+                 other += "; [" + id + "] " + std::to_string(g.sessions) + " sessions, " + std::to_string(g.version_queries) +
+                          " version checks, " + std::to_string(g.outdated) + " refused as outdated, " +
+                          std::to_string(g.other_line) + " joins refused as another version";
++            if (s.spectators || s.spectator_bytes)
++                other += "; " + std::to_string(s.spectators) + " spectators, " + std::to_string(s.spectator_bytes / 1024) + " KB sent to them";
+             line(buf + other);
+             srv.reset_peak();
+         }

@@ -24,17 +24,47 @@ The app can point its UDP directory client at a different hostname using `GT4R_D
 
 The sample Nginx mapping exposes these at `https://gtmods.site/specii/api/v1/...`:
 
-* `GET /stats` — `game`, `lobby_count`, and `player_count`.
+* `GET /stats` — `game`, `lobby_count`, `player_count`, `watchable_count` (races that can be watched now) and `spectator_count`.
 * `GET /lobbies` — summary plus lobby records containing relay, session code, lobby/host name, disc id, track label and
   display name, player names/count, current player position and lap during races, player limit, and whether the lobby is racing.
-  Each record also has a `join_link` (`gt4specii://join/...`) for browsers where the game URI scheme is registered.
+  Each record also has a `join_link` (`gt4specii://join/...`) for browsers where the game URI scheme is registered, and what a
+  lobby browser needs to offer watching:
+
+  | Field | Meaning |
+  |---|---|
+  | `watchable` | `true`: a race is on and can be watched now. Show a Watch button |
+  | `watch_link` | the link of that button (`gt4specii://join/<code>?server=<relay>&watch=1`), `null` when not watchable |
+  | `spectating_allowed` | the host's option; `null` while unknown (just listed, an older relay) |
+  | `spectators` | how many watch it now |
+
+  A game older than spectating opens `watch_link` as a join link. The directory asks each relay every 10 seconds, so a race
+  becomes watchable here up to about 10 seconds after it began.
 
 Both endpoints accept optional `relay`, `disc`, `offset`, and `limit` query parameters. `limit` is capped at eight. Replies
 are JSON with `Cache-Control: no-store`. For example:
 
 ```sh
-curl 'https://gtmods.site/specii/api/v1/lobbies?disc=gt4'
+curl 'https://gtmods.site/specii/api/v1/lobbies?game=gt4r-specii'
 ```
+
+```json
+{
+  "game": "GT4 SpecII Revisited", "lobby_count": 1, "player_count": 2, "watchable_count": 1, "spectator_count": 3,
+  "offset": 0, "limit": 8,
+  "lobbies": [{
+    "relay": "relay.gtmods.site", "code": "ABCD2345", "name": "Sunday racing", "disc": "gt4-specii",
+    "track": "tsukuba", "track_name": "Tsukuba Circuit", "player_limit": 8, "racing": true,
+    "players": [{"name": "One", "position": 1, "lap": 3}, {"name": "Two", "position": 2, "lap": 3}],
+    "player_count": 2, "game": "GT4 SpecII Revisited", "game_id": "gt4r-specii",
+    "join_link": "gt4specii://join/ABCD2345?server=relay.gtmods.site",
+    "spectating_allowed": true, "watchable": true, "spectators": 3,
+    "watch_link": "gt4specii://join/ABCD2345?server=relay.gtmods.site&watch=1"
+  }]
+}
+```
+
+The game's own list (`LISTINGS`) has it in a lobby's racing byte: 0 waiting, 1 racing, 3 racing and can be watched. Older games
+read anything but 0 as racing.
 
 Do not proxy the API to the public website until the directory service is installed and the Nginx locations are enabled.
 

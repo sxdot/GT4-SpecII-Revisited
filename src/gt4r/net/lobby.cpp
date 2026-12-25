@@ -1,6 +1,7 @@
 #include "gt4r/net/lobby.h"
 
 #include "gt4r/net/identity.h"
+#include "gt4r/net/spectate.h"
 
 #include "base/log.h"
 
@@ -394,6 +395,7 @@ void Lobby::poll() {
     fetch_packages();
     if (!loading_) take_from_server();
     if (!host()) return;
+    advertise();
     // The host: no more players than the pages hold, none while the menus of this round are over.
     while (count() > host_member().player_limit) {
         const u8 id = session_.players().back().id;
@@ -494,9 +496,9 @@ void Lobby::on_event(const gt3r::net::Event& e) {
         if (e.laps > 0) race.rules.laps = e.laps;
         // The host's No nitrous rule: every car's nitrous strength 0 (no share of the output, no meter), on every machine alike.
         const bool no_nitrous = host_member().limits.no_nitrous;
-        auto rule = [no_nitrous](RaceCar& car) {
-            if (no_nitrous && car.equipment) car.equipment->set_b(u32(sim::Equipment::NosSetting), 0);
-        };
+        WatchCard card; // (what a spectator's machine builds the race of)
+        card.disc = disc_id, card.course = race.course, card.rules = race.rules, card.round = race.round, card.no_nitrous = no_nitrous;
+        card.lobby = host_member().lobby_name.empty() ? name(0) + "'s lobby" : host_member().lobby_name;
         for (u8 id : e.grid) {
             if (gt3r::net::is_cpu_id(id)) {
                 const int index = int(id - gt3r::net::kCpuId);
@@ -506,17 +508,9 @@ void Lobby::on_event(const gt3r::net::Event& e) {
                     LOG_WARN("Online: CPU car %d has no car", index + 1);
                     continue;
                 }
-                const CarChoice& choice = *member->choice;
-                RaceCar car;
-                car.id = id;
-                car.player = "CPU " + std::to_string(index + 1);
-                car.label = choice.label, car.paint = choice.paint;
-                if (choice.garage) car.condition = choice.condition, car.equipment = choice.equipment;
-                if (build_car) car.equipment = build_car(choice, race.course);
-                car.automatic = choice.automatic, car.asm_on = choice.asm_on, car.tcs_on = choice.tcs_on;
-                car.wheel_aid = choice.wheel_aid, car.driver = choice.driver, car.digest = choice.digest;
+                RaceCar car = race_car(id, "CPU " + std::to_string(index + 1), *member->choice, race.course, no_nitrous, build_car);
                 car.cpu = true, car.local_cpu = session_.is_host();
-                rule(car);
+                card.cars.push_back({id, car.player, *member->choice});
                 race.cars.push_back(std::move(car));
                 continue;
             }
@@ -526,16 +520,11 @@ void Lobby::on_event(const gt3r::net::Event& e) {
                 continue;
             }
             const CarChoice& c = *it->second.choice;
-            RaceCar car;
-            car.id = id;
+            std::string player;
             for (int i = 0; i < count(); ++i)
-                if (id_of(i) == id) car.player = name(i);
-            car.label = c.label, car.paint = c.paint;
-            if (c.garage) car.condition = c.condition, car.equipment = c.equipment;
-            if (build_car) car.equipment = build_car(c, race.course);
-            car.automatic = c.automatic, car.asm_on = c.asm_on, car.tcs_on = c.tcs_on, car.wheel_aid = c.wheel_aid, car.driver = c.driver;
-            car.digest = c.digest;
-            rule(car);
+                if (id_of(i) == id) player = name(i);
+            RaceCar car = race_car(id, std::move(player), c, race.course, no_nitrous, build_car);
+            card.cars.push_back({id, car.player, c});
             if (int(id) == session_.my_id()) race.ours = int(race.cars.size()), ours = true;
             race.cars.push_back(std::move(car));
         }
@@ -547,6 +536,7 @@ void Lobby::on_event(const gt3r::net::Event& e) {
             ++version_;
             break;
         }
+        if (session_.is_host() && spectators_ && session_.via_server() && !card.cars.empty()) race.card = encode_card(card);
         race_ = std::move(race);
         break;
     }
@@ -709,6 +699,7 @@ std::string Lobby::waiting_for() {
 std::optional<OnlineRace> Lobby::take_race() {
     if (!race_) return std::nullopt;
     racing_ = true;
+    advertise();
     LOG_INFO("Online: lobby: the race taken (the race's screen services the session until it ends)");
     next_round_ = u16(round() + 1);
     return std::exchange(race_, std::nullopt);
@@ -727,7 +718,14 @@ void Lobby::end_race() {
         change([](Member& m) {
             if (++m.round == 0) m.round = 1;
         });
+        advertise();
     }
+}
+
+void Lobby::advertise() {
+    if (!host()) return;
+    const bool racing = racing_ && spectators_;
+    session_.set_spectate(u8((spectators_ ? gt3r::net::spectate::kAllowed : 0) | (racing ? gt3r::net::spectate::kRacing : 0)), round());
 }
 
 } // namespace gt4r::net

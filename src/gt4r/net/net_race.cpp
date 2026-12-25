@@ -25,14 +25,18 @@ std::vector<size_t> seat_order(const OnlineRace& race) {
 }
 
 NetRace::NetRace(gt3r::net::Session& net, OnlineRace race) : net_(&net), race_(std::move(race)), seats_(seat_order(race_)) {
+    watch_ = race_.watch;
     for (size_t w = 0; w < seats_.size(); ++w) {
         const RaceCar& c = race_.cars[seats_[w]];
         Standing s;
-        s.car = w, s.id = c.id, s.player = c.player, s.label = c.label, s.ours = w == 0;
+        s.car = w, s.id = c.id, s.player = c.player, s.label = c.label, s.ours = w == 0 && !watch_;
         standing_.push_back(s);
     }
     hit_logged_.assign(seats_.size(), -1 << 30), seen_.assign(seats_.size(), -1), claimed_.assign(seats_.size(), false);
+    taken_up_.assign(seats_.size(), 0);
+    if (watch_) return;
     lost_ = !net.joined();
+    if (net.is_host() && !race_.card.empty()) host_ = std::make_unique<WatchHost>(net, race_.card);
 }
 
 void NetRace::attach(sim::Session& race) {
@@ -43,11 +47,17 @@ void NetRace::attach(sim::Session& race) {
         info.push_back({c.id, c.player, c.asm_on, c.tcs_on, w < race.cars().size() ? race.record(w).p.top_speed.host() : 0.0f, c.local_cpu});
     }
     const u32 tick = field_ ? field_->tick() : 0;
-    field_ = std::make_unique<NetField>(race, std::move(info), 0);
+    field_ = std::make_unique<NetField>(race, std::move(info), watch_ ? NetField::kNone : 0);
     field_->set_tick(tick);
     if (tire_change_) field_->set_tire_change(tire_change_);
     for (size_t w = 0; w < standing_.size(); ++w)
         if (standing_[w].retired && !standing_[w].ours) field_->set_gone(w);
+    if (watch_) { // (what came while the race was made is late: the clock is read from what comes now)
+        watch_->restart_clock();
+        taken_up_.assign(standing_.size(), 0);
+        phase_ = Phase::Loading;
+        return;
+    }
     for (size_t w = 1; w < standing_.size(); ++w) take_service(w);
 }
 
@@ -157,8 +167,81 @@ std::optional<gt3r::net::Event> NetRace::next_event() {
     return e;
 }
 
+// A race watched: its picture runs kDelayMs behind the newest state, so that a state is here before it is due; the host's
+// clock is read from the states themselves.
+void NetRace::frame_watch(double dt) {
+    watch_->poll();
+    if (const std::string why = watch_->ended(race_.round); !why.empty()) {
+        why_ = why, phase_ = Phase::Over;
+        return;
+    }
+    if (const std::optional<WatchNote>& n = watch_->note(); n && field_)
+        for (Standing& s : standing_)
+            if (const WatchLaps* c = n->of(s.id)) {
+                if (c->retired && !s.retired && !s.finished) {
+                    s.retired = true;
+                    field_->set_gone(s.car);
+                    const std::string text = s.player + " left the race";
+                    messages_.push_back({text, text, {}});
+                }
+                // (his finish once the picture has come to it)
+                if (c->finished && !s.finished && phase_ == Phase::Racing && c->finish_units >= 0 && clock_ >= c->finish_units) {
+                    s.finished = true, s.time_units = c->finish_units, s.best_units = c->best_ms >= 0 ? c->best_ms * 3 : -1;
+                    finishes_.push_back({s.car, s.time_units, s.best_units});
+                    field_->set_finished(s.car);
+                }
+            }
+    const std::optional<double> zero = watch_->race_zero();
+    if (!zero || !field_) return;
+    const double start = *zero + Spectator::kDelayMs;
+    if (phase_ == Phase::Loading) {
+        if (!watch_->note()) return;
+        const s64 units = s64(std::floor((now() - start) * 3.0 / kClockPerStep)) * kClockPerStep;
+        const s64 entry = std::max<s64>(units, -s64(10 * 60 - 1) * kClockPerStep); // (the start's hold: 10 s)
+        entry_ = clock_ = entry;
+        start_at_ = start + double(entry) / 3.0;
+        phase_ = Phase::Racing, pace_.reset(), steps_done_ = 0;
+        entry_ms_ = double(entry) / 3.0;
+        LOG_INFO("Watch: the race taken up at %.2f s", double(entry) / kUnits);
+        return;
+    }
+    const double refined = start + entry_ms_, ease = kClockEase * dt * 1000.0;
+    start_at_ = std::clamp(refined, start_at_ - ease, start_at_ + ease);
+}
+
+std::optional<WatchLaps> NetRace::take_laps(size_t car, int counter, int laps, float v, float lap_length) {
+    if (!watch_ || !field_ || car >= standing_.size() || !field_->has_state(car) || !watch_->note()) return std::nullopt;
+    const WatchLaps* c = watch_->note()->of(standing_[car].id);
+    if (!c) return std::nullopt;
+    const s64 ms = clock_ / 3;
+    if (taken_up_[car] && !laps_missed(*c, ms, counter, laps)) return std::nullopt;
+    if (taken_up_[car]) LOG_INFO("Watch: %s's laps put right: %d, not %d", standing_[car].player.c_str(), c->laps, laps);
+    taken_up_[car] = 1;
+    return laps_at(*c, ms, v, lap_length);
+}
+
+// The host: what the relay cannot see of the race, while somebody watches it.
+void NetRace::feed_spectators() {
+    if (!host_ || lost_ || !field_ || phase_ != Phase::Racing || !host_->wanted(now())) return;
+    std::vector<CarSnapshot> states;
+    for (size_t w = 0; w < standing_.size(); ++w) {
+        if (standing_[w].retired) continue;
+        if (w == 0 || field_->local(w)) {
+            if (const auto s = sent_.find(standing_[w].id); s != sent_.end()) states.push_back(s->second);
+        } else if (const gt3r::net::Session::Remote* r = net_->remote(standing_[w].id)) states.push_back(r->snap);
+    }
+    WatchNote note;
+    note.round = race_.round, note.cars = laps_;
+    for (size_t w = 0; w < note.cars.size() && w < standing_.size(); ++w) {
+        note.cars[w].id = standing_[w].id, note.cars[w].retired = standing_[w].retired;
+        if (note.cars[w].finished && standing_[w].finished) note.cars[w].finish_units = standing_[w].time_units;
+    }
+    host_->run(now(), states, note);
+}
+
 void NetRace::frame(double dt) {
     if (phase_ == Phase::Over) return;
+    if (watch_) return frame_watch(dt);
     if (lost_ && phase_ == Phase::Loading) phase_ = Phase::Racing;
     net_->poll();
     while (std::optional<gt3r::net::Event> e = net_->next_event()) {
@@ -187,9 +270,10 @@ void NetRace::frame(double dt) {
         s.linked = l.known, s.direct = l.direct, s.rtt_ms = l.known ? l.rtt_ms : 0;
         field_->set_link(w, l.known ? l.rtt_ms : -1, race_.rules.ghost_ping_ms);
     }
+    feed_spectators();
 }
 
-double NetRace::start_in() const { return phase_ == Phase::Ready ? std::max(0.0, (start_at_ - net_->now()) / 1000.0) : 0.0; }
+double NetRace::start_in() const { return phase_ == Phase::Ready ? std::max(0.0, (start_at_ - now()) / 1000.0) : 0.0; }
 
 int NetRace::steps(double dt, int most) {
     if (phase_ != Phase::Racing) {
@@ -197,7 +281,7 @@ int NetRace::steps(double dt, int most) {
         return 0;
     }
     if (lost_ || start_at_ <= 0) return pace_.advance(dt);
-    const int n = pace_.follow((net_->now() - start_at_) * 60.0 / 1000.0, steps_done_, most);
+    const int n = pace_.follow((now() - start_at_) * 60.0 / 1000.0, steps_done_, most);
     // (ours: a frame that ran more than half a second of the race, behind the shared clock after a slow frame or a stall)
     if (n > 30) {
         ++catch_ups_, catch_up_steps_ += n;
@@ -214,7 +298,15 @@ int NetRace::steps(double dt, int most) {
 void NetRace::before_step(s64 clock) {
     clock_ = clock;
     if (!field_) return;
-    if (!lost_)
+    if (watch_) {
+        for (size_t w = 0; w < standing_.size(); ++w)
+            for (CarSnapshot& s : watch_->take_states(standing_[w].id, clock)) {
+                // (a car standing in for one this disc has not may have fewer gears)
+                if (sim_ && w < sim_->cars().size()) s.motion.gear = std::min<u8>(s.motion.gear, u8(std::max(1, sim_->spec(w).gears())));
+                field_->receive(w, s, clock);
+            }
+        field_->take_flags(); // (its host judges)
+    } else if (!lost_)
         for (size_t w = 1; w < standing_.size(); ++w)
             if (!field_->local(w))
                 if (const gt3r::net::Session::Remote* r = net_->remote(standing_[w].id)) field_->receive(w, r->snap, clock);
@@ -225,6 +317,7 @@ void NetRace::after_step(s64 clock, const race::CarInput& ours, int laps) {
     clock_ = clock;
     if (!field_) return;
     field_->after_step(clock);
+    if (watch_) return;
     service_.end_step(s32(clock));
     if (service_.take_changed()) publish_service(clock);
     const CarSnapshot s = field_->state(ours, clock, laps);
@@ -239,8 +332,13 @@ void NetRace::after_step(s64 clock, const race::CarInput& ours, int laps) {
         }
     if (!lost_ && net_->joined() && !retired_) {
         net_->send_state(s);
+        if (host_) sent_[s.player] = s;
         for (size_t w = 1; w < standing_.size(); ++w)
-            if (field_->local(w)) net_->send_cpu_state(field_->state(w, clock, sim_ ? sim_->record(w).laps : laps));
+            if (field_->local(w)) {
+                const CarSnapshot cpu = field_->state(w, clock, sim_ ? sim_->record(w).laps : laps);
+                net_->send_cpu_state(cpu);
+                if (host_) sent_[cpu.player] = cpu;
+            }
         ++states_sent_;
         for (const NetField::Sent& h : field_->hits()) {
             net_->send_contact(standing_[h.car].id, h.hit, field_->local(h.from) ? standing_[h.from].id : -1);
@@ -261,7 +359,7 @@ void NetRace::set_progress(std::span<const double> distance, double lap) {
 }
 
 void NetRace::finished(s64 units, s64 best_units) {
-    if (finish_sent_ || standing_.empty()) return;
+    if (watch_ || finish_sent_ || standing_.empty()) return;
     finish_sent_ = true;
     Standing& s = standing_[0];
     s.finished = true, s.time_units = units, s.best_units = best_units;
@@ -274,6 +372,7 @@ void NetRace::finished(s64 units, s64 best_units) {
 }
 
 void NetRace::observed_finish(size_t car, s64 units) {
+    if (watch_) return;
     if (car < seen_.size() && seen_[car] < 0) {
         seen_[car] = units;
         if (field_ && field_->local(car)) set_cpu_finish(car, units, -1);
@@ -289,7 +388,7 @@ void NetRace::set_cpu_finish(size_t car, s64 units, s64 best_units) {
 }
 
 void NetRace::retire() {
-    if (retired_) return;
+    if (watch_ || retired_) return;
     retired_ = true;
     if (!standing_.empty()) standing_[0].retired = !standing_[0].finished;
     if (!lost_ && net_->joined()) net_->retire();
@@ -298,7 +397,7 @@ void NetRace::retire() {
 std::vector<NetRace::Standing> NetRace::standings() const {
     std::vector<Standing> out = standing_;
     if (field_)
-        for (size_t w = 1; w < out.size() && w < field_->size(); ++w) out[w].ghost = field_->ghost(w), out[w].ghost_reason = field_->ghost_reason(w), out[w].has_state = field_->has_state(w);
+        for (size_t w = others(); w < out.size() && w < field_->size(); ++w) out[w].ghost = field_->ghost(w), out[w].ghost_reason = field_->ghost_reason(w), out[w].has_state = field_->has_state(w);
     return out;
 }
 

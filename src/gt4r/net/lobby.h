@@ -200,12 +200,19 @@ public:
     // The race is over: the host takes everyone back (Session::lobby), a new round.
     void end_race();
     bool racing() const { return racing_; }
+    // Whether others may watch this lobby's races through the relay server (net/spectate.h). The host's; no player's machine
+    // sends more for it unless somebody does.
+    void allow_spectators(bool on) { spectators_ = on; }
+    bool spectators_allowed() const { return spectators_; }
+    std::string disc_id; // the disc's id for a race's card (net::online_disc), by whoever has the disc
 
 private:
     void publish();
     void refresh(); // the others' records out of the session's car info
     void take_chat(u8 id, const Member& m); // a record's chat lines not seen yet, into the history
     void on_event(const gt3r::net::Event& e);
+    void advertise(); // to the relay: whether it can be watched
+    bool spectators_ = true;
 
     gt3r::net::Session& session_;
     Member mine_;

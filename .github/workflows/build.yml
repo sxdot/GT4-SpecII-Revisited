@@ -96,7 +96,7 @@ jobs:
   # The standalone UDP relay daemon has no SDL/game dependencies. Build it on Actions with
   # ccache so it can be installed on the user's VPS without compiling there.
   relay-linux:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/ReSpecII'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/ReSpecII') || (github.event_name == 'workflow_dispatch' && !inputs.nightly && inputs.platforms == 'linux')
     runs-on: ubuntu-24.04
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -118,6 +118,8 @@ jobs:
           restore-keys: ccache-relay-linux-${{ runner.os }}-
       - name: Build relay
         run: |
+          # (SpecII's changes to the engine, as cmake/ApplyGt3rPatches.cmake applies them to the game: name order)
+          for p in $(ls patches/engine/*.patch | LC_ALL=C sort); do git -C engine/gt3r apply "$PWD/$p"; done
           cmake -S engine/gt3r/tools/gt3r-relay -B build-relay -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build-relay --target gt3r-relay
           ccache --show-stats

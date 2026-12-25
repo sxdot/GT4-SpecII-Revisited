@@ -18,6 +18,7 @@ struct DirectoryLobby {
     std::vector<int> positions, laps; // 0 until known; positions are 1-based during a race
     int player_limit = gt3r::net::kMaxPlayers;
     bool racing = false;
+    bool watchable = false; // its race can be watched (from the directory, which asks the relay)
     bool operator==(const DirectoryLobby&) const = default;
 };
 

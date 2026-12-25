@@ -199,6 +199,38 @@ class ClosedSessions(unittest.TestCase):
         directory.check_sessions()
         self.assertEqual(listed(), ["DEADCODE", "NOANSWER", "OPENCODE"])
 
+    def test_spectating(self):
+        import time
+        directory = d.Directory()
+        row = {"relay": "relay.test", "code": "ABCD2345", "name": "n", "disc": "gt4-specii", "track": "t", "track_name": "T",
+               "players": [{"name": "p", "position": 1, "lap": 2}], "player_limit": 8, "racing": True, "game": "gt4r-specii",
+               "owner": "x", "updated": time.time()}
+        key = ("relay.test", "ABCD2345")
+        directory.rows[key] = row
+        check = d.check_sessions
+        self.addCleanup(setattr, d, "check_sessions", check)
+
+        def after(flags, spectators, racing=True):
+            row["racing"] = racing
+            d.check_sessions = lambda rows: {key: (True, flags, spectators)}
+            directory.check_sessions()
+            return directory.snapshot({})["lobbies"][0], d.racing_byte(row)
+
+        lobby = directory.snapshot({})["lobbies"][0]  # (not asked yet)
+        self.assertEqual((lobby["spectating_allowed"], lobby["watchable"], lobby["watch_link"], lobby["spectators"]), (None, False, None, 0))
+        lobby, byte = after(None, 0)  # an older relay
+        self.assertEqual((lobby["spectating_allowed"], lobby["watchable"], byte), (None, False, 1))
+        lobby, byte = after(0, 0)  # an older host, or one that forbids it
+        self.assertEqual((lobby["spectating_allowed"], lobby["watchable"], byte), (False, False, 1))
+        lobby, byte = after(1, 1, racing=False)
+        self.assertEqual((lobby["spectating_allowed"], lobby["watchable"], byte), (True, False, 0))
+        lobby, byte = after(3, 4)
+        self.assertEqual((lobby["watchable"], lobby["spectators"], byte), (True, 4, 3))
+        self.assertEqual(lobby["watch_link"], "gt4specii://join/ABCD2345?server=relay.test&watch=1")
+        self.assertNotIn("flags", lobby)
+        whole = directory.snapshot({})
+        self.assertEqual((whole["watchable_count"], whole["spectator_count"]), (1, 4))
+
     def test_relay_address(self):
         self.assertEqual(d.relay_address("relay.gtmods.site"), ("relay.gtmods.site", 47631))
         self.assertEqual(d.relay_address("1.2.3.4:9"), ("1.2.3.4", 9))

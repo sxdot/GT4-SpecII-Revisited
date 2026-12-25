@@ -415,11 +415,15 @@ bool App::init(int argc, char** argv) {
 
     std::string disc_path;
     gt3r::LaunchSession online;
+    bool watch = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         const bool has_value = i + 1 < argc;
         if (a == "--host") online = {gt3r::LaunchSession::Kind::Host, {}, {}};
         else if (a == "--join" && has_value) online = {gt3r::LaunchSession::Kind::Join, argv[++i], {}};
+        else if (a == "--watch" && has_value) net::request_watch({{}, argv[++i]}), online = {}, watch = true; // (its race seen, the lobby not joined)
+        else if (std::string server, code; net::is_watch_link(a) && gt3r::net::parse_join_link(a, server, code))
+            net::request_watch({server, code, true}), online = {}, watch = true;
         else if (std::string server, code; gt3r::net::parse_join_link(a, server, code)) // gt4specii://join/<CODE>
             online = {gt3r::LaunchSession::Kind::Join, code, server, true};
         else if (a == "--browse" && has_value) browse_ = argv[++i];
@@ -482,8 +486,8 @@ bool App::init(int argc, char** argv) {
         else if (start_ == "controls") push(make_controls_screen(*this));
         // --host / --join <code>: the home screen's Online battle, the session opened on the lobby's first page
         // (app/online_lobby.h in the engine).
-        else if (start_.empty() && online.kind != gt3r::LaunchSession::Kind::None) {
-            gt3r::request_launch_session(online);
+        else if (start_.empty() && (watch || online.kind != gt3r::LaunchSession::Kind::None)) {
+            if (!watch) gt3r::request_launch_session(online);
             push(make_online_game_screen(*this));
         }
         else if (start_ == "saveeditor") push(make_save_editor(*this));

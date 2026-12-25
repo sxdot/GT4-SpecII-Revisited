@@ -166,6 +166,25 @@ void RaceFlow::resume(size_t car, int crossings, s64 base_ms, s64 clock, float v
     hold_ = 0, clock_ = clock, clock_running_ = true, started_steps_ = 0;
 }
 
+void RaceFlow::enter(s64 clock) {
+    hold_ = clock < 0 ? int(-clock / rate_.clock_units()) + 1 : 0;
+    clock_ = std::max<s64>(clock, 0), clock_running_ = true;
+    started_steps_ = clock < 0 ? -1 : int(std::min<s64>(clock / rate_.clock_units(), 1 << 30));
+}
+
+void RaceFlow::enter_car(size_t car, const Entry& e, float v) {
+    if (car >= cars_.size() || cars_[car].finished) return;
+    CarRecord& r = cars_[car];
+    r.counter = e.counter, r.laps_done = e.laps_done, r.base_ms = e.base_ms, r.last_lap_ms = e.last_lap_ms, r.best_lap_ms = e.best_lap_ms;
+    r.line_ms = e.laps_done > 0 ? e.base_ms : -1;
+    r.prev_v = v, r.back = 0;
+    if (e.finish_units < 0) return;
+    r.finished = true, r.finish_order = finishers_++, r.finish_units = r.seen_units = e.finish_units;
+    claims_.resize(cars_.size(), -1);
+    claims_[car] = e.finish_units;
+    order_finishers();
+}
+
 // 0x358608 (the step's end, before the clock's step): a car's distance along the course against its last, in the program's
 // arithmetic.
 void RaceFlow::cross(size_t i, float was, float now, Events& ev) {

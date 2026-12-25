@@ -71,6 +71,7 @@ void NetField::after_step(s64 clock) {
 
 CarSnapshot NetField::state(const race::CarInput& input, s64 clock, int laps) {
     const size_t car = ours_;
+    if (car >= cars_.size()) return {};
     History& h = history_[car];
     std::copy_backward(h.inputs, h.inputs + gt3r::net::kInputHistory - 1, h.inputs + gt3r::net::kInputHistory);
     const gt3r::sim::exact::Car& rec = race_->record(ours_);
@@ -171,6 +172,7 @@ void NetField::apply_hits(s64 clock) {
 }
 
 void NetField::set_progress(std::span<const double> distance, double lap) {
+    if (ours_ >= distance.size()) return;
     for (size_t i = 0; i < cars_.size() && i < distance.size(); ++i)
         cars_[i].lapped = lap > 0 && i != ours_ && std::fabs(distance[i] - distance[ours_]) > lap * kLapped;
 }
@@ -196,6 +198,12 @@ void NetField::update_ghosts(s64 clock) {
         Car& c = cars_[i];
         if (i == ours_ || c.info.local) { c.ghost = false; race_->set_ghost(i, false); continue; }
         const bool no_state = !c.remote.has();
+        if (ours_ == kNone) { // (watched: nothing here to drive through)
+            c.why = c.gone ? "left the race" : no_state ? "no state yet" : "";
+            c.ghost = c.why[0] != 0;
+            race_->set_ghost(i, c.ghost);
+            continue;
+        }
         c.why = c.gone ? "left the race" : c.finished || cars_[ours_].finished ? "finished" : no_state ? "no state yet" : c.late ? "round trip above the lobby's limit" :
                 clock < kStartGhost ? "the start" : c.lapped ? "a lap apart" : "";
         c.ghost = c.why[0] != 0;

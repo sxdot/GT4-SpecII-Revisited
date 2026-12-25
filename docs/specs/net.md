@@ -503,7 +503,8 @@ The Online Battle start page puts **Browse internet lobbies** directly between *
 code**. Choosing it scans the SpecII public directory on `gtmods.site` (UDP 47632), lists active sessions for the same
 disc, and lets the player join a selected lobby through the relay and code it advertises. Hosts publish their name, track,
 player count, and whether a race is underway. The list can be refreshed and paged; LAN discoveries remain on the start
-page. The lobby directory and the relay are separate services (UDP 47632 and 47631 respectively).
+page. The lobby directory and the relay are separate services (UDP 47632 and 47631 respectively). A listed race whose host lets
+people watch is watched instead of joined: `docs/specs/spectate.md`.
 
 ### Versions and updates
 

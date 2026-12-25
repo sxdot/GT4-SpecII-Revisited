@@ -206,7 +206,8 @@ void RelayDirectory::receive() {
             lobby.relay = r.str(), lobby.code = r.str(), lobby.name = r.str(), lobby.track = r.str(), lobby.track_name = r.str();
             const int players = r.u8_();
             lobby.player_limit = r.u8_();
-            lobby.racing = r.u8_() != 0;
+            const u8 race = r.u8_(); // (bit 0 a race is on, bit 1 it can be watched)
+            lobby.racing = race != 0, lobby.watchable = race & 2;
             lobby.disc = disc_filter_;
             if (players < 0 || players > gt3r::net::kMaxPlayers || lobby.player_limit < 2 ||
                 lobby.player_limit > gt3r::net::kMaxPlayers || !rv::valid_code(lobby.code)) {

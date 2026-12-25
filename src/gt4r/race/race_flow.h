@@ -36,7 +36,8 @@ struct FlowSetup {
     StartType start = StartType::Ten;
     int start_seconds = 0; // for StartType::Given
     int laps = 2;          // 0: no lap count (the race ends otherwise)
-    size_t player = 0;     // the player's car
+    size_t player = 0;     // the player's car (kNobody: a race watched, none of them his)
+    static constexpr size_t kNobody = ~size_t(0);
     float lap_length = 0;  // metres (the road's)
     // Prologue's tests (DynamicsConductorLicense's start line 0x3B4C88): the clock runs from the race's first step, each car's
     // times count from its own crossing of the line (F + 0x534, the crossing's moment within its step).
@@ -162,6 +163,14 @@ public:
     // A run taken up at a moment of it (a free run's recording, at its lap's line): the car's crossings, where its times count from
     // (F + 0x614, ms) and the race's clock; no hold.
     void resume(size_t car, int crossings, s64 base_ms, s64 clock, float v);
+    // A race in progress taken up by somebody who watches it: the race's clock (below 0: that much of the start's hold is left),
+    // then each car as its place becomes known, `v` its distance along the lap; it is taken again when a line was missed.
+    void enter(s64 clock);
+    struct Entry {
+        int counter = 0, laps_done = 0;
+        s64 base_ms = 0, last_lap_ms = -1, best_lap_ms = -1, finish_units = -1;
+    };
+    void enter_car(size_t car, const Entry& e, float v);
     // After a step of the simulation (held or not), with the cars' states it left.
     Events step(std::span<const CarState> cars);
 
@@ -180,7 +189,7 @@ public:
     int lap_shown(size_t car) const;
     // The running lap's time.
     s64 lap_ms(size_t car) const;
-    bool player_finished() const { return cars_.empty() ? false : cars_[setup_.player].finished; }
+    bool player_finished() const { return setup_.player < cars_.size() && cars_[setup_.player].finished; }
     // A car's run ended by a rule of its own (a license test's stop, a failure) `share` of a step
     // into the step just run: its finish at the clock then.
     void finish_now(size_t car, float share = 0);
@@ -193,6 +202,12 @@ public:
     // A finished car's time: the race's (the clock at its finish), a test's from where its clock started (F + 0x614).
     s64 run_ms(size_t car) const;
     bool everyone_finished() const;
+    // Every car finished, but for those `gone` says left the race.
+    template <class Gone> bool everyone_in(Gone&& gone) const {
+        for (size_t i = 0; i < cars_.size(); ++i)
+            if (!cars_[i].finished && !gone(i)) return false;
+        return true;
+    }
     // Steps since the player finished (-1 before).
     int steps_since_player_finish() const { return player_finish_steps_; }
     // Steps since the start signal (-1 before).

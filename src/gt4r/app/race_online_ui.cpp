@@ -71,9 +71,19 @@ void OnlineRaceUi::draw_race(Ui& ui, const net::NetRace& net, const std::vector<
     }
 }
 
+void OnlineRaceUi::draw_watching(Ui& ui, const net::NetRace& net, size_t car, bool tv) {
+    if (net.phase() != net::NetRace::Phase::Racing || !hints_) return;
+    const std::vector<net::NetRace::Standing> cars = net.standings();
+    if (car >= cars.size()) return;
+    const std::string line = Ui::expand_prompts("Watching " + Ui::elide(cars[car].player, 140) + "    {L1}/{R1}: car   {Cross}: " + (tv ? "chase view" : "TV view") + "   {Square}: hide   {Start}: leave");
+    const float w = Ui::text_width(line) + 20;
+    ui.fill_round((ui.width() - w) / 2, Ui::kHeight - 21, w, 17, 4, Color{0, 0, 0, 140});
+    ui.text_center(Ui::kHeight - 18, line, colors::kText);
+}
+
 void OnlineRaceUi::draw_waiting(Ui& ui, const net::NetRace& net) {
     if (net.phase() == net::NetRace::Phase::Racing || net.phase() == net::NetRace::Phase::Over || (net.phase() == net::NetRace::Phase::Ready && net.start_in() < 0.3)) return;
-    const char* text = net.phase() == net::NetRace::Phase::Loading ? "Waiting for the other players..." : "Everyone is here.";
+    const char* text = net.watching() ? "Joining the race..." : net.phase() == net::NetRace::Phase::Loading ? "Waiting for the other players..." : "Everyone is here.";
     const float w = Ui::text_width(text) + 24;
     ui.fill_round((ui.width() - w) / 2, 250, w, 20, 5, Color{0, 0, 0, 160});
     ui.text_center(254, text, colors::kText);
@@ -81,7 +91,8 @@ void OnlineRaceUi::draw_waiting(Ui& ui, const net::NetRace& net) {
 
 void OnlineRaceUi::draw_results_hint(Ui& ui, const net::NetRace& net, bool host) {
     std::string line;
-    if (net.lost()) line = "The connection was lost.   {Cross}: back to the menus";
+    if (net.watching()) line = "The race is over.   {Cross}: back to the lobby list";
+    else if (net.lost()) line = "The connection was lost.   {Cross}: back to the menus";
     else if (net.all_done()) line = host ? "{Cross}: everyone back to the lobby" : "The host takes everyone back to the lobby.   {Cross}: wait in the menus";
     else line = "Still racing: " + racing_names(net) + (host ? "   {Square}: end the race now" : "   {Cross}: wait in the menus");
     ui.fill(0, Ui::kHeight - 18, ui.width(), 18, Color{0, 0, 0, 170});
