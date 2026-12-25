@@ -1,0 +1,13 @@
+diff --git a/src/sim/exact/suspend_chunks.h b/src/sim/exact/suspend_chunks.h
+index 66fbc01..0a82b89 100644
+--- a/src/sim/exact/suspend_chunks.h
++++ b/src/sim/exact/suspend_chunks.h
+@@ -13,7 +13,7 @@
+ namespace gt3r::sim::exact::suspend {
+ 
+ constexpr size_t kMaxStringBytes = 4096;
+-constexpr size_t kMaxModRows = 256;
++constexpr size_t kMaxModRows = 4096; // (hundreds of car mods are common; the chunk itself is held to kMaxSmallChunkBytes)
+ 
+ struct ModIdentity {
+     std::string id;

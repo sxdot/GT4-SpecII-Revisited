@@ -309,6 +309,18 @@ TEST(suspend_checkpoint_container) {
     CHECK(parsed50.context.creation_reason == 2);
     CHECK(parsed50.snapshot.state.global.step_rate_fifty == 1);
 
+    // A player's hundreds of mods all fit: written whole, read back whole, and still listed as a race to resume.
+    {
+        race::suspend::WriteMetadata many = meta;
+        for (int k = 0; k < 1000; ++k)
+            many.identity.mods.push_back({"a_car_mod_with_quite_a_long_folder_name_" + std::to_string(k), "1.0", k});
+        const Bytes big = race::suspend::write_checkpoint(s, 1234, record, many, 3, gt3r::sim::exact::suspend::Compression::Zstd);
+        const race::suspend::Checkpoint back = race::suspend::parse_checkpoint(big);
+        CHECK(back.identity.mods.size() == 1000);
+        CHECK(back.identity.mods.back().id == many.identity.mods.back().id && back.identity.mods.back().priority == 999);
+        CHECK(race::suspend::probe_checkpoint(big).state == gt3r::race::suspend::CheckpointFileState::StructurallyValid);
+    }
+
     // Mismatched identity tick rate is rejected at write time.
     {
         race::suspend::WriteMetadata bad_hz = meta50;
