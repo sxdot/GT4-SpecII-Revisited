@@ -153,4 +153,11 @@ FieldRun run_field(Disc& disc, const Field::Reader& read, const std::string& cou
     return run_field_with(disc, db, &read, course, stock_field(db, program, labels), laps, pace, limit, on_step, {});
 }
 
+FieldRun run_field(Disc& disc, const Field::Reader& read, const std::string& course, const std::vector<FieldCar>& field_cars, int laps,
+                   const Pace& pace, double limit, const std::function<void(const Session&, const Field&)>& on_step,
+                   const std::function<void(Session&, Field&)>& control) {
+    db::SpecDb db(read, [&disc](const std::string& dir) { return disc.volume().list_dir(dir); }, "american");
+    return run_field_with(disc, db, &read, course, field_cars, laps, pace, limit, on_step, control);
+}
+
 } // namespace gt4r::sim::ai

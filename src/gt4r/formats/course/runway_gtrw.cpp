@@ -63,6 +63,84 @@ struct TreeBuilder {
 
 } // namespace
 
+void add_road_lookups(Runway& r) {
+    r.wall_indices.clear(), r.checkpoint_lookup.clear();
+    // Each triangle's walls, as RNW4 keeps them: the triangle's `flags` word is a run of `wall_indices` (bits 0-23 its
+    // first, 24-31 its length) naming the wall points whose segment (the point to the next) is near it. The GT4 rules'
+    // collision looks for walls only there (sim/collide.cpp Walls::each, from the triangle under the car); without them a
+    // car drives through every wall. Near: the segment's span within kReach of the triangle's from above, and within
+    // kLevel of its height (a road over or under another keeps its own walls).
+    if (!r.triangles.empty() && !r.wall_vertices.empty() && r.wall_vertices.size() <= 0x7FFF) {
+        constexpr float kReach = 8.0f, kLevel = 6.0f, kCell = 16.0f;
+        struct Seg { u32 first; float x0, z0, x1, z1, y0, y1; };
+        std::vector<Seg> segs;
+        for (const auto& [a, b] : r.wall_segments()) {
+            const Vec3 &p = r.wall_vertices[a].pos, &q = r.wall_vertices[b].pos;
+            segs.push_back({a, std::min(p.x, q.x), std::min(p.z, q.z), std::max(p.x, q.x), std::max(p.z, q.z), std::min(p.y, q.y), std::max(p.y, q.y)});
+        }
+        // The segments on a grid of cells, each in every cell its span (with the reach) meets.
+        const float gx = r.min.x - kReach - kCell, gz = r.min.z - kReach - kCell;
+        const int nx = int((r.max.x - gx + kReach) / kCell) + 2, nz = int((r.max.z - gz + kReach) / kCell) + 2;
+        auto cx = [&](float x) { return std::clamp(int((x - gx) / kCell), 0, nx - 1); };
+        auto cz = [&](float z) { return std::clamp(int((z - gz) / kCell), 0, nz - 1); };
+        std::vector<std::vector<u32>> grid(size_t(nx) * size_t(nz));
+        for (u32 s = 0; s < segs.size(); ++s)
+            for (int z = cz(segs[s].z0 - kReach); z <= cz(segs[s].z1 + kReach); ++z)
+                for (int x = cx(segs[s].x0 - kReach); x <= cx(segs[s].x1 + kReach); ++x) grid[size_t(z) * size_t(nx) + size_t(x)].push_back(s);
+        std::vector<u32> near;
+        for (Runway::Triangle& t : r.triangles) {
+            const Vec3 &a = r.vertices[t.v[0]].pos, &b = r.vertices[t.v[1]].pos, &c = r.vertices[t.v[2]].pos;
+            const float x0 = std::min({a.x, b.x, c.x}), x1 = std::max({a.x, b.x, c.x}), z0 = std::min({a.z, b.z, c.z}), z1 = std::max({a.z, b.z, c.z});
+            const float y0 = std::min({a.y, b.y, c.y}), y1 = std::max({a.y, b.y, c.y});
+            near.clear();
+            for (int z = cz(z0); z <= cz(z1); ++z)
+                for (int x = cx(x0); x <= cx(x1); ++x)
+                    for (u32 s : grid[size_t(z) * size_t(nx) + size_t(x)]) {
+                        const Seg& g = segs[s];
+                        if (g.x0 > x1 + kReach || g.x1 < x0 - kReach || g.z0 > z1 + kReach || g.z1 < z0 - kReach) continue;
+                        if (g.y0 > y1 + kLevel || g.y1 < y0 - kLevel) continue;
+                        near.push_back(g.first);
+                    }
+            std::sort(near.begin(), near.end());
+            near.erase(std::unique(near.begin(), near.end()), near.end());
+            if (near.size() > 0xFF) near.resize(0xFF);
+            const size_t first = r.wall_indices.size();
+            if (first + near.size() > 0xFFFFFF) throw FormatError("GTRW: more wall lookups than a triangle's word names");
+            for (u32 i : near) r.wall_indices.push_back(s16(i));
+            t.flags = u32(first) | u32(near.size()) << 24;
+        }
+    }
+    // Each cell's checkpoint pairs (pair i: checkpoint i to the next), as RNW4 lists them: the pairs whose span meets the
+    // cell's triangles from above, a little room around both. The distance along the course under the GT4 rules looks in
+    // these (sim/ground.cpp course_distance); without them a car is 0 m along everywhere.
+    if (const size_t n = r.checkpoints.size(); n >= 2 && !r.clusters.empty()) {
+        struct Span { float x0, z0, x1, z1; };
+        auto grow = [](Span& s, const Vec3& p) { s.x0 = std::min(s.x0, p.x), s.z0 = std::min(s.z0, p.z), s.x1 = std::max(s.x1, p.x), s.z1 = std::max(s.z1, p.z); };
+        constexpr float kRoom = 2.0f;
+        std::vector<Span> pairs(n);
+        for (size_t i = 0; i < n; ++i) {
+            const Runway::Checkpoint &a = r.checkpoints[i], &b = r.checkpoints[(i + 1) % n];
+            Span s{a.left.x, a.left.z, a.left.x, a.left.z};
+            for (const Vec3* p : {&a.right, &b.left, &b.right}) grow(s, *p);
+            pairs[i] = s;
+        }
+        for (Runway::Cluster& c : r.clusters) {
+            if (c.triangles.empty()) continue;
+            const Vec3& first = r.vertices[r.triangles[c.triangles[0]].v[0]].pos;
+            Span box{first.x, first.z, first.x, first.z};
+            for (u16 t : c.triangles)
+                for (u16 v : r.triangles[t].v) grow(box, r.vertices[v].pos);
+            const size_t from = r.checkpoint_lookup.size();
+            for (size_t i = 0; i < n; ++i) {
+                const Span& s = pairs[i];
+                if (s.x0 - kRoom <= box.x1 && box.x0 <= s.x1 + kRoom && s.z0 - kRoom <= box.z1 && box.z0 <= s.z1 + kRoom) r.checkpoint_lookup.push_back(u16(i));
+            }
+            if (r.checkpoint_lookup.size() > 0xFFFF) throw FormatError("GTRW: more checkpoint lookups than a Runway's cells name");
+            c.checkpoint_first = u16(from), c.checkpoint_count = u16(r.checkpoint_lookup.size() - from);
+        }
+    }
+}
+
 Runway runway_from_gtrw(ByteSpan section) {
     if (!is_gtrw(section)) throw FormatError("not a GTRW road");
     auto shared = std::make_shared<const gt3r::course::Road>(gt3r::course::Road::parse(section));
@@ -93,7 +171,6 @@ Runway runway_from_gtrw(ByteSpan section) {
             o.v = {u16(base + t.a), u16(base + t.b), u16(base + t.c)};
             o.bits = u8(t.material & 0x1F);
             o.kind = u8(t.flags);
-            o.flags = t.surface;
             r.triangles.push_back(o);
         }
     }
@@ -150,6 +227,7 @@ Runway runway_from_gtrw(ByteSpan section) {
     // The start grid: Gran Turismo 3's yaw faces (-sin(yaw + pi), -cos(yaw + pi)) = (sin yaw, cos yaw).
     for (const gt3r::course::GridSlot& g : road.grid) r.grid.push_back({{g.pos.x, g.pos.y, g.pos.z}, g.yaw});
     for (const gt3r::course::WallPoint& w : road.wall_points) r.wall_vertices.push_back({{w.pos.x, w.pos.y, w.pos.z}, w.tag});
+    add_road_lookups(r);
     r.index_triangles();
     return r;
 }

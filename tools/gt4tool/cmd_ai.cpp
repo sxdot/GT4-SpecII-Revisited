@@ -21,9 +21,11 @@
 //
 // Options anywhere: bspec=<car>[,<pace 0 .. 4>[,<corner>,<brake>,<alongside>]] drives that car by the B-spec driver (an empty
 // record's skill, `flag`: on a course whose marks count; or the multipliers given); rules (with `race`) runs the event's fuel and tire wear and its class grips;
-// `player` makes the last label entry 0 at the last place, as the game's player; tires=<kind> fits both axles' tires of a kind (0 .. 12) to a field given by labels; rolling=<km/h> starts the field moving (Entry::start_speed), trace=<car> prints a car's plan.
+// `player` makes the last label entry 0 at the last place, as the game's player; tires=<kind> fits both axles' tires of a kind (0 .. 12) to a field given by labels; rolling=<km/h> starts the field moving (Entry::start_speed), trace=<car> prints a car's plan, mods=<folder> races on a course of that folder's mods.
 
 #include "gt4r/disc/disc.h"
+#include "vfs/vfs.h"
+#include "gt4r/formats/course/course_recipe.h"
 #include "gt4r/formats/course/course_file.h"
 #include "gt4r/formats/course/runway_gtrw.h"
 #include "gt4r/formats/replay/demonstration.h"
@@ -575,7 +577,17 @@ int cmd_ai(Disc& disc, const Args& args) {
             std::rotate(entries.begin(), entries.end() - 1, entries.end());
         }
     }
-    const sim::ai::FieldRun run = sim::ai::run_field(disc, a[0], entries, laps, {}, 0, on_step, bspec_control(args, sim::Program::load(disc)));
+    const auto control = bspec_control(args, sim::Program::load(disc));
+    // [mods=<folder>]: the course, its drivers' file and the database as the app reads them, that folder's mods over the disc.
+    std::unique_ptr<gt3r::Vfs> vfs;
+    for (const std::string& s : args)
+        if (s.starts_with("mods=")) {
+            vfs = std::make_unique<gt3r::Vfs>(&disc.volume());
+            vfs->scan_mods(s.substr(5), nullptr);
+            vfs->set_course_recipes(course::mod_course_recipes(&disc.volume()));
+        }
+    const sim::ai::FieldRun run = vfs ? sim::ai::run_field(disc, [&vfs](const std::string& path) { return vfs->read(path); }, a[0], entries, laps, {}, 0, on_step, control)
+                                      : sim::ai::run_field(disc, a[0], entries, laps, {}, 0, on_step, control);
     for (const std::string& n : run.notes) std::printf("note: %s\n", n.c_str());
     std::printf("%s, lap %.1f m, %d laps, %.1f s run\n", run.course.c_str(), double(run.lap_length), laps, run.seconds);
     std::printf("%-28s %-10s %-10s %s  %5s %4s %4s %5s %5s %6s %s\n", "car", "total", "best", "laps", "top", "wall", "car", "spins", "off", "stuck", "lanes");

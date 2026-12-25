@@ -509,6 +509,9 @@ cars = 6             ; the most cars on it, yours included, 1 to 6 (6 without it
 surface = tarmac     ; tarmac, dirt or snow (else the base's)
 ```
 
+A course file in Gran Turismo 3's layout is read as it is (its road is the older `GTRW` kind). Give it a drivers' file
+whose driver sets come from a course of this game: Gran Turismo 3's own sets do not suit this game's drivers.
+
 ### Course recipes
 
 A recipe starts from a course and swaps in parts of others:

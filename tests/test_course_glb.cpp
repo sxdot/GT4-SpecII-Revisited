@@ -243,3 +243,58 @@ TEST(disc_course_glb_round_trip) {
         CHECK(edited || disc->info().game != Game::GT4);
     }
 }
+
+// A GTRW road's lookups (add_road_lookups): on a made-up ring of road each triangle names the walls beside it and no far
+// one, and each cluster the checkpoint pairs over it; made twice they are the same.
+TEST(gtrw_road_lookups) {
+    course::Runway r;
+    const u16 n = 40; // a strip of 40 quads, 10 m wide and 10 m long each, along +z
+    for (u16 i = 0; i <= n; ++i)
+        for (float x : {0.0f, 10.0f}) {
+            course::Runway::Vertex v;
+            v.pos = {x, 0, 10.0f * float(i)};
+            r.vertices.push_back(v);
+        }
+    for (u16 i = 0; i < n; ++i) {
+        const u16 a = u16(2 * i);
+        course::Runway::Triangle t;
+        t.v = {a, u16(a + 1), u16(a + 2)}, r.triangles.push_back(t);
+        t.v = {u16(a + 1), u16(a + 3), u16(a + 2)}, r.triangles.push_back(t);
+    }
+    r.min = {0, 0, 0}, r.max = {10, 0, 10.0f * n};
+    // Two clusters: the first half of the strip and the second.
+    r.clusters.resize(2);
+    for (u16 t = 0; t < r.triangles.size(); ++t) r.clusters[t < n ? 0 : 1].triangles.push_back(t);
+    // One closed wall chain near the start (z 0 .. 20) and one near the end (z 380 .. 400).
+    for (float z : {0.0f, 380.0f}) {
+        r.wall_vertices.push_back({{12, 0, z}, 3});
+        r.wall_vertices.push_back({{12, 0, z + 20}, 1});
+        r.wall_vertices.push_back({{14, 0, z + 20}, u32(u16(s16(-2)))});
+    }
+    for (int i = 0; i < 4; ++i) {
+        course::Runway::Checkpoint c;
+        const float z = 100.0f * float(i) + 20;
+        c.left = {10, 0, z}, c.right = {0, 0, z}, c.middle = {5, 0, z}, c.v = z;
+        r.checkpoints.push_back(c);
+    }
+    course::add_road_lookups(r);
+    const auto walls = [&r](size_t t) {
+        const u32 first = r.triangles[t].flags & 0xFFFFFF, count = r.triangles[t].flags >> 24;
+        CHECK(first + count <= r.wall_indices.size());
+        return std::set<int>(r.wall_indices.begin() + first, r.wall_indices.begin() + first + count);
+    };
+    CHECK(walls(0) == (std::set<int>{0, 1, 2}));
+    CHECK(walls(n).empty()); // (the middle of the strip, z 200)
+    CHECK(walls(2 * n - 1) == (std::set<int>{3, 4, 5}));
+    const auto pairs = [&r](size_t c) {
+        const course::Runway::Cluster& k = r.clusters[c];
+        CHECK(size_t(k.checkpoint_first) + k.checkpoint_count <= r.checkpoint_lookup.size());
+        return std::set<int>(r.checkpoint_lookup.begin() + k.checkpoint_first, r.checkpoint_lookup.begin() + k.checkpoint_first + k.checkpoint_count);
+    };
+    CHECK(pairs(0) == (std::set<int>{0, 1, 3})); // 20-120, 120-220, and the last back to the first
+    CHECK(pairs(1) == (std::set<int>{1, 2, 3}));
+    const std::vector<s16> before = r.wall_indices;
+    const std::vector<u16> lookup = r.checkpoint_lookup;
+    course::add_road_lookups(r);
+    CHECK(r.wall_indices == before && r.checkpoint_lookup == lookup);
+}

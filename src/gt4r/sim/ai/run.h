@@ -48,6 +48,9 @@ FieldRun run_field(Disc& disc, const std::string& course, const std::vector<Fiel
 // them: a mod course and its recipe as a race reads them).
 FieldRun run_field(Disc& disc, const Field::Reader& read, const std::string& course, const std::vector<std::string>& cars, int laps,
                    const Pace& pace = {}, double limit = 0, const std::function<void(const Session&, const Field&)>& on_step = {});
+FieldRun run_field(Disc& disc, const Field::Reader& read, const std::string& course, const std::vector<FieldCar>& cars, int laps,
+                   const Pace& pace = {}, double limit = 0, const std::function<void(const Session&, const Field&)>& on_step = {},
+                   const std::function<void(Session&, Field&)>& control = {});
 
 // A disc's car database (the American names) and the program, for building entries.
 db::SpecDb open_specdb(Disc& disc);
