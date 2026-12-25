@@ -149,6 +149,9 @@ private:
     std::unique_ptr<WatchHost> host_;
     std::vector<WatchLaps> laps_;
     std::map<u8, CarSnapshot> sent_; // the host's own cars' newest states
+    void log_traffic(); // GT4R_NET_TRAFFIC=1: what this machine sends, every five seconds
+    gt3r::net::Session::Traffic logged_;
+    double logged_at_ = 0;
 
     gt3r::net::Session* net_;
     OnlineRace race_;

@@ -19,7 +19,8 @@ datagram went on to its player). It tells the host once a second which cars it s
 The spectator's picture runs a second behind the newest state it has (`Spectator::kDelayMs`), so an uneven connection does not
 show. Between states the cars are carried on by the same prediction as in a race (`NetField`).
 
-`tests/test_net_spectate.cpp` (`net_spectate_upload`) measures the racers' upload with nobody, one and eight watching.
+`tests/test_net_spectate.cpp` (`net_spectate_upload`) measures the racers' upload with nobody, one and eight watching; with
+`GT4R_NET_TRAFFIC=1` a race logs what its machine sends every five seconds.
 
 ## Messages
 

@@ -6,6 +6,7 @@
 #include "gt4r/net/identity.h"
 #include "gt4r/net/lobby.h"
 #include "gt4r/net/spectate.h"
+#include "gt4r/net/version_check.h"
 #include "gt4r/race/race_flow.h"
 
 #include "net/relay_server.h"

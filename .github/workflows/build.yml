@@ -210,7 +210,7 @@ jobs:
       - name: Build app, tools and tests
         run: |
           ccache -z
-          cmake --build build --target gt4r gt4tool gt4r_tests -- -k 0
+          cmake --build build --target gt4r gt4tool gt4r_tests
           ccache -s
       # Pull requests do not save a cache; master and ReSpecII keep reusable Linux compiler caches.
       - name: Compiler cache (save)

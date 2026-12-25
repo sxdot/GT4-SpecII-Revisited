@@ -239,6 +239,20 @@ void NetRace::feed_spectators() {
     host_->run(now(), states, note);
 }
 
+void NetRace::log_traffic() {
+    static const bool on = [] { const char* e = std::getenv("GT4R_NET_TRAFFIC"); return e && *e == '1'; }();
+    if (!on || !net_->joined()) return;
+    const double t = now();
+    const gt3r::net::Session::Traffic& s = net_->traffic();
+    if (logged_at_ > 0 && t - logged_at_ < 5000) return;
+    if (logged_at_ > 0) {
+        const double k = 8 / (t - logged_at_); // (bytes over ms: kbit/s)
+        LOG_INFO("Online: sent %.1f kbit/s, %.1f of it for spectators (%d); %.0f datagrams/s", double(s.bytes - logged_.bytes) * k, double(s.spectate_bytes - logged_.spectate_bytes) * k,
+                 spectators(), double(s.datagrams - logged_.datagrams) * k * 125);
+    }
+    logged_ = s, logged_at_ = t;
+}
+
 void NetRace::frame(double dt) {
     if (phase_ == Phase::Over) return;
     if (watch_) return frame_watch(dt);
@@ -271,6 +285,7 @@ void NetRace::frame(double dt) {
         field_->set_link(w, l.known ? l.rtt_ms : -1, race_.rules.ghost_ping_ms);
     }
     feed_spectators();
+    log_traffic();
 }
 
 double NetRace::start_in() const { return phase_ == Phase::Ready ? std::max(0.0, (start_at_ - now()) / 1000.0) : 0.0; }
