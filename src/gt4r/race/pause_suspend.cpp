@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <string_view>
 
@@ -11,7 +13,7 @@ namespace {
 
 using Movie = StrobeMovie;
 
-constexpr size_t kRowLetters = 18; // what the row's plate holds at the size of the disc's words
+constexpr size_t kRowLetters = 16; // what the row's plate holds at the size of the disc's words
 constexpr int kMaxDepth = 6; // (sprites in sprites: a file that names itself ends here)
 
 bool holds_text(const Movie& m, size_t sprite, const std::string& words, int depth = 0) {
@@ -48,6 +50,20 @@ struct Copier {
     const std::string& words;
     std::map<u16, u16> sprites, buttons;
 
+    // A font of the movie's narrower: its name has the size, "hm_16#1*80,80" in percent across and down.
+    int narrower(int from, float by) {
+        const std::string name = size_t(from) < m.fonts.size() ? m.fonts[size_t(from)] : std::string("hm_16");
+        const size_t star = name.find('*');
+        float x = 100, y = 100;
+        if (star != std::string::npos) {
+            x = y = float(std::atof(name.c_str() + star + 1));
+            if (const size_t comma = name.find(',', star); comma != std::string::npos) y = float(std::atof(name.c_str() + comma + 1));
+        }
+        char size[32];
+        std::snprintf(size, sizeof size, "*%.0f,%.0f", double(x * by), double(y));
+        m.fonts.push_back(name.substr(0, star) + size);
+        return int(m.fonts.size() - 1);
+    }
     u16 sprite(u16 from, int depth = 0) {
         if (from >= m.sprites.size() || depth > kMaxDepth || !holds_text(m, from, "EXIT")) return from; // (shared: the light, the plate)
         if (const auto it = sprites.find(from); it != sprites.end()) return it->second;
@@ -56,7 +72,7 @@ struct Copier {
             if (t.kind == Movie::kText && t.index < m.texts.size() && m.texts[t.index].text == "EXIT") {
                 Movie::TextField text = m.texts[t.index];
                 text.text = words;
-                if (words.size() > kRowLetters) text.height *= float(kRowLetters) / float(words.size());
+                if (words.size() > kRowLetters) text.font = narrower(text.font, float(kRowLetters) / float(words.size()));
                 m.texts.push_back(std::move(text));
                 t.index = u16(m.texts.size() - 1);
             } else if (t.kind == Movie::kSprite) {
