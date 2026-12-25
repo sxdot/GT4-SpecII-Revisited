@@ -1196,10 +1196,16 @@ private:
         } else if (t == "GraphFace") graph(w, at, face);
         else if (t == "FlashFace") {
             // (Cut to the face's rectangle: 0x272C60's clip.)
-            const Rect own = menu::cut(clip, bounds(at));
+            Rect to = at, own = menu::cut(clip, bounds(at));
+            if (const std::optional<Rect> larger = grown_whole(at)) to = *larger, own = open_clip(clip); // (the license center's)
+            else if (const Beyond past = beyond(at, clip); past.left > 0 && past.right > 0) {
+                // (The light behind Arcade's years, a band across the page: as wide as the screen, as high as it is.)
+                to = {at.x - past.left, at.y, at.w + past.left + past.right, at.h};
+                own = menu::cut(open_clip(clip), bounds(to));
+            }
             if (own.w > 0 && own.h > 0) {
                 set_clip(own);
-                flash(live, at, face);
+                flash(live, to, face);
                 set_clip(clip);
             }
         }
