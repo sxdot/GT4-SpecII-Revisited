@@ -21,11 +21,13 @@ public:
             const Rect at = focus->screen_rect();
             const int align = focus->data.has("cursor_align") ? int(focus->data.number("cursor_align")) : 8;
             const float r[4] = {at.x, at.y, at.x + at.w, at.y + at.h};
-            bool changed = align != align_;
+            const LiveWidget* page = focus->page();
+            const float side = page ? page->data.number("wide_side") : 0;
+            bool changed = align != align_ || side != side_;
             for (int i = 0; i < 4; ++i) changed = changed || std::fabs(r[i] - rect_[i]) > 0.1f;
             if (changed) {
                 for (int i = 0; i < 4; ++i) rect_[i] = r[i];
-                align_ = align;
+                align_ = align, side_ = side;
                 aim();
             }
         }
@@ -70,7 +72,7 @@ public:
 private:
     // The point and angle for the kept rectangle and align.
     void aim() {
-        const menu::CursorAim a = menu::cursor_aim(rect_[0], rect_[1], rect_[2], rect_[3], align_);
+        const menu::CursorAim a = menu::cursor_aim(rect_[0], rect_[1], rect_[2], rect_[3], align_, side_);
         tx_ = a.x, ty_ = a.y, ta_ = a.angle;
         moving_ = true;
     }
@@ -79,6 +81,7 @@ private:
     float tx_ = 320, ty_ = 240, ta_ = 0;       // where it goes
     float rect_[4] = {0, 0, 0, 0};             // the focused widget's x1, y1, x2, y2 kept
     int align_ = 8;
+    float side_ = 0;                           // how far its page reaches past the 640
     bool moving_ = false, visible_ = false;
 };
 

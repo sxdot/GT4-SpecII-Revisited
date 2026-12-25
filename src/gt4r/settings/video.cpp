@@ -80,6 +80,7 @@ Video Video::load(const gt3r::IniDocument& c) {
         const std::string t = gt3r::to_lower(gt3r::trim(c.get(kSection, "stretch_images_to_16_9").value_or("auto")));
         v.stretch_16_9 = t == "on" ? Stretch::On : t == "off" ? Stretch::Off : Stretch::Automatic;
     }
+    v.wide_menus = flag(c, "wide_menus", v.wide_menus);
     v.sharp_menu_models = gt3r::to_lower(c.get(kSection, "menu_models").value_or("screen")) != "console";
     v.quick_loading = gt3r::to_lower(gt3r::trim(c.get(kSection, "loading_page").value_or("quick"))) != "original";
     if (const auto t = c.get(kSection, "msaa"); gt3r::render::device_test::set_by_hand(c, "msaa")) v.msaa = step_of(std::atoi(t->c_str()), {1, 2, 4, 8});
@@ -123,6 +124,7 @@ void Video::save(gt3r::IniDocument& c) const {
     on_off("texture_packs", texture_packs, was.texture_packs);
     on_off("texture_compression", texture_compression, was.texture_compression);
     on_off("showroom_wheels", showroom_wheels, was.showroom_wheels);
+    on_off("wide_menus", wide_menus, was.wide_menus);
     if (car_detail != was.car_detail) c.set(kSection, "car_detail", car_detail ? word(*car_detail) : "auto");
     on_off("generate_mod_lods", generate_mod_lods, was.generate_mod_lods);
     if (draw_distance != was.draw_distance) c.set(kSection, "draw_distance", word(draw_distance));

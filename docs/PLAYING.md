@@ -32,12 +32,11 @@ language, and the options' Language changes it.
    new one beside the others, delete one, *Export to PS2* (a memory card image the original loads) and *Import from a PS2
    memory card image*.
 4. GT4 Revisited's own menu, the home screen, is underneath the game: press **Select** on the title (on a keyboard Tab),
-   or click or tap the **R-Spec Menu** button beside it. The button and Select do the same on Gran Turismo mode's map. Leaving
+   or click or tap the small **R-Spec** button in the screen's top left corner. The button and Select do the same on Gran Turismo mode's map. Leaving
    saves the game first, as it saves itself (Options, Miscellaneous, Autosave). (On Prologue's board, while a sign has the
    focus Select is the board's and the button is hidden: Triangle first goes back to its menu.) The button is drawn as the
-   game's own (Gran Turismo 4's dialog button, Prologue's option button): a small square with its name beside it, or the whole
-   name on the button when you play by touch; with your key or button for
-   Select beside, under or on it. The title's own list also has **Leaderboards** (the online leaderboard, as on Gran Turismo
+   game's own (Gran Turismo 4's dialog button, Prologue's option button), with a PlayStation controller's Select on it, or an
+   Xbox controller's button in the same place when yours is one (or Controls' button icons are set to Xbox). The title's own list also has **Leaderboards** (the online leaderboard, as on Gran Turismo
    mode's map) and, while a race is suspended, **Resume Race** above Arcade Mode (**Suspend & Exit** in a race's pause menu suspends it). Select on the map means the map's own button code can't be entered; the one on the Driving
    Missions page does the same (10,000,000 credits once more than 365 days have passed): Select, R2, Select, R2, L1, L2, L2,
    Select, L1, R1, Select, R1, Select. The home screen: *Play* (the game from the start: the opening movie, then
@@ -122,8 +121,8 @@ Select, a click or a tap). It opens our Controls, which holds what those pages s
 from Vibration and Steering), at the wheel's rows from a wheel's page, the rumble from Vibration, the steering from
 Steering. Triangle there comes back to the page, and Triangle on the page back to the Options. *Screen* (Wide 4:3 / 16:9,
 the picture's place, 480p / 1080i) is the same with a **Display Settings** button: Settings > Display's **Aspect ratio**
-decides the shape of everything the game draws, the races' 3D view as much as its pages; the pages are drawn 4:3 at every
-shape, so the game's own 16:9 option stays at 4:3. The race's options: the
+decides the shape of everything the game draws, the races' 3D view as much as its pages. The pages fill a wide screen by
+themselves (Settings > Display's **Game menus**), so the game's own 16:9 option, which squeezes them, stays at 4:3. The race's options: the
 gearbox for Gran Turismo mode's races, license tests and missions; Arcade asks on its own pages.
 
 **The home screen's Controls** (Select on the title, then Controls; player 2's in Settings > Controls; also the Options'
@@ -164,7 +163,10 @@ rotation = 900           ; how far your wheel turns, lock to lock, as its own dr
 Every change is applied at once and kept in `config.ini`; the 3D renderer is taken at the next start (the row says so, and names what Automatic took: Vulkan, OpenGL ES or the 2D pages only).
 
 - *Display*: window or full screen; the aspect ratio (Fill the screen, the default on every platform: races and
-  replays fill it whatever its shape, and the game's pages stay 4:3 in the middle; or 16:9 or 4:3 throughout); *Stretch images to 16:9*
+  replays fill it whatever its shape; or 16:9 or 4:3 throughout); *Game menus* (Fill the screen, the default: on a screen wider
+  than 4:3 the online lobby, the leaderboard and Gran Turismo mode's map are laid out as wide as it is, and the other pages'
+  backgrounds go on to its edges, the 3D cars' views with them, texts and buttons in their shape and place; or 4:3 in the
+  middle, black beside it); *Stretch images to 16:9*
   (Automatic, the default: on while an enabled mod has pictures drawn narrow for a TV that stretches the console's picture;
   or On, or Off. Each of the mod's pictures drawn narrow is drawn 4/3 wider about its middle, in its shape; the pages, the
   race display's layout and course map, the race's menus (pause, pit, results, Race Monitor), the 3D views and every other picture stay as they are); vsync; the frame rate (the display's, or about 60 on a faster one); a frame
@@ -215,6 +217,7 @@ Every change is applied at once and kept in `config.ini`; the 3D renderer is tak
 [video]
 fullscreen = off         ; on | off
 aspect = fill            ; fill | 16:9 | 4:3
+wide_menus = on          ; on: the game's menus fill a wide screen | off: 4:3 in the middle
 stretch_images_to_16_9 = auto ; auto (on with a mod drawn for a 16:9 TV) | on | off
 vsync = on               ; on | off
 limit_60fps = off        ; on: about 60 frames a second on a faster display
@@ -955,7 +958,7 @@ GT4R_DATA_DIR=<a scratch folder> GT4R_RACE="course=nurburgring,car=ford_gt_05,ca
 - The window, the frame loop, the screens, the scripted keys, the pictures, the sweeps and the recordings are the
   app's own (`src/gt4r/app/app.*`, `screen_sweep.cpp`, `src/gt4r/video/video_recorder.*`; which runs are scripted and what they do not read:
   `src/gt4r/settings/run_mode.h`); the home screen (its Developer tools too), the setup screen, the asset browser and the
-  R-Spec Menu button beside the title and Gran Turismo mode's map and the Controller Settings and Display Settings buttons
+  R-Spec button on the title and Gran Turismo mode's map and the Controller Settings and Display Settings buttons
   in place of the Options' controller and Screen pages (which pages: `menu/app_button.h`; `screen_menu_viewer.cpp`
   `draw_menu_button`, `hide_key_table`, `sync_wide_mode`; what they set: `app/game_options.*` into the game's own options)
   are this app's, not pages of the game. The
@@ -1036,7 +1039,7 @@ GT4R_DATA_DIR=<a scratch folder> GT4R_RACE="course=nurburgring,car=ford_gt_05,ca
   engine's (`platform/ios_files.*`, `music_folder.*`), called from ours (`App::show_open_dialog`, `FileWindow`,
   `App::init`). Ours: the data folder in Documents (`user_data_dir`), a file to write going into `exports/`, no Quit (the
   home screen, the disc-choice page), the game's keyboards without the system's screen keyboard unless a keyboard is
-  connected (`screen_menu_viewer.cpp` `typing_frame`), and R-Spec Menu beside the title and the map clear of the camera
+  connected (`screen_menu_viewer.cpp` `typing_frame`), and R-Spec on the title and the map clear of the camera
   housing (`menu_button_rect`, from the window's safe area). The touch controls are the shared engine's as on Android.
 - VR headsets ([VR.md](VR.md)): the OpenXR session, its canvas and eyes, the controllers' virtual pad and pointer are the shared
   engine's (`src/xr`); the frame loop's use of them is ours (`app_xr.cpp`), and so is the race in stereo (`race_vr.cpp`,

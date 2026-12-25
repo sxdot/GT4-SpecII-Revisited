@@ -33,9 +33,12 @@ public:
     // How much a transition grows the pages this picture (1 none): a face drawn through its own view is made at the size it
     // has once the page is in and stretched, so the view's targets are not made anew picture by picture while the page grows.
     void set_page_scale(float k) { page_scale_ = k > 0 ? k : 1; }
+    // How far the page's picture reaches past its 640 on each side (page units): models are drawn there too.
+    void set_beside(float units) { beside_ = units > 0 ? units : 0; }
 
 private:
     float page_scale_ = 1;
+    float beside_ = 0;
     // What a face's picture is drawn from: while all of it stays the same, the picture drawn last
     // is shown again (a page's faces stand still but for the focused one; a face moved across the
     // page keeps its picture, its projection being centred on it).

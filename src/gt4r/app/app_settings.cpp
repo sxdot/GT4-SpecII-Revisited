@@ -277,6 +277,7 @@ void App::layout_ui(bool game, bool view) {
     if (ui_) ui_->set_layout(float(w), float(Ui::kHeight), {0, 0, float(w), float(Ui::kHeight)}, false);
     if (touch_ui_) touch_.controls().set_game_area(float(w), float(Ui::kHeight)); // (the on-screen controls lay out beside it)
     game_area::set_width(float(w));
+    game_area::g_wide_menus = video_.wide_menus;
     shape::g_widen = stretches_16_9(); // (mods' pictures drawn narrow for a 16:9 TV drawn wider)
 }
 

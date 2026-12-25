@@ -6,6 +6,7 @@
 //   [video]
 //   fullscreen = off         ; on | off (F11 changes it too)
 //   aspect = fill            ; fill | 16:9 | 4:3 (a config without it, or with another word: fill)
+//   wide_menus = on          ; on: the game's menus fill a wide screen | off: they stay 4:3 in the middle
 //   stretch_images_to_16_9 = auto ; auto (on while an enabled mod has pictures squeezed for it) | on | off: a mod's pictures
 //                            ; drawn narrow for a TV that stretches the console's picture to 16:9, each drawn 4/3 wider
 //   split_screen = stacked   ; stacked | side_by_side: a two-player race's halves (side by side needs a picture of 16:9 or wider)
@@ -98,6 +99,7 @@ struct Video {
     // Stretch images to 16:9: a mod's pictures drawn narrow for a TV that stretches the console's picture to 16:9 (4/3 wider in shape
     // than the disc's) drawn 4/3 wider about their middles, in their shape (app/picture_shape.h); the pages and everything else as they are.
     Stretch stretch_16_9 = Stretch::Automatic;
+    bool wide_menus = true; // the game's menus reach the sides of a picture wider than 4:3 (menu/wide_page.h); off: 4:3 in its middle
     bool quick_loading = true; // the loading pages: quick (a short dip to black) or the original's
     // Race cars' nearest wheels and tires are their showroom models' (race::CarVisual::Options::showroom_car), read as a race
     // loads; off: the race models' (a picture on a disc for the rim).

@@ -254,6 +254,9 @@ public:
     // The Replay Theater asked for as the menus' next project: labomode at ReplayTheaterRoot (0x10CA50); Prologue's the project
     // memcard with MODE_LOAD_REPLAY (its 0x10A388).
     void ask_replay_theater();
+    // How far the picture reaches past the pages on each side (page units; 0: 4:3): a wide page is laid out for it as it opens,
+    // before its scripts run (wide_page.h). The app sets it; it lays the open pages out again when it changes.
+    float beside = 0;
     // The pages shown, the lowest first.
     const std::vector<std::shared_ptr<LiveWidget>>& open_pages() const { return pages_; }
     // The page of the common project that draws the cursor, when the scripts show it.

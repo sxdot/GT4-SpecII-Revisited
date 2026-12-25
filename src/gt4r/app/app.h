@@ -573,7 +573,7 @@ std::unique_ptr<Screen> make_wheel_choice_screen();
 // The menu projects' pages drawn from the disc's layouts (still pictures).
 std::unique_ptr<Screen> make_menu_viewer(App& app);
 // The game itself: the menus running from power on, over the whole window, as a player sees
-// them (screen_menu_viewer.cpp). On the title, Select or the R-Spec Menu button beside it leaves it.
+// them (screen_menu_viewer.cpp). On the title, Select or the R-Spec button leaves it.
 // (`new_card`: a new game, to be made in this folder: save/save_library.h.)
 std::unique_ptr<Screen> make_game_screen(App& app, const std::string& new_card = {});
 // The game's menus opened at Arcade's Multi-LAN Race (the home screen's Online battle): the online lobby first; back from it,

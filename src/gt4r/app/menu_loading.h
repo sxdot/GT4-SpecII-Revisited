@@ -76,11 +76,11 @@ public:
         if (tacho_ && a > 0) {
             SDL_Texture* before = SDL_GetRenderTarget(r);
             SDL_SetRenderTarget(r, kept_);
-            const float sx = float(kept_->w) / 640, sy = float(kept_->h) / 480, k = 480.0f / 448.0f;
+            const float sy = float(kept_->h) / 480, k = 480.0f / 448.0f; // (the page's 640 in the picture's middle)
             SDL_SetTextureBlendMode(tacho_, SDL_BLENDMODE_BLEND);
             SDL_SetTextureColorMod(tacho_, 130, 130, 150);
             SDL_SetTextureAlphaMod(tacho_, u8(a * 255));
-            const SDL_FRect dst{288 * sx, 309 * k * sy, 64 * sx, 64 * k * sy};
+            const SDL_FRect dst{float(kept_->w) / 2 - 32 * sy, 309 * k * sy, 64 * sy, 64 * k * sy};
             SDL_RenderTextureRotated(r, tacho_, nullptr, &dst, angle_, nullptr, SDL_FLIP_NONE);
             SDL_SetRenderTarget(r, before);
         }
@@ -104,8 +104,8 @@ public:
         if (loading::Timing::gone(t_, ending_)) active_ = false, LOG_INFO("Loading page (%s): %.2f s", timing_.quick ? "quick" : "original", double(t_));
     }
 
-    // Over the page's 640 x 480 at (x, 0), `scale` screen pixels a page unit.
-    void draw(float x, float scale) {
+    // Over the page's 640 x 480 at (x, 0) and `side` page units beside it, `scale` screen pixels a page unit.
+    void draw(float x, float scale, float side = 0) {
         if (!active_) return;
         SDL_Renderer* r = app_.renderer();
         if (capture_) return draw_capture(x, scale);
@@ -114,7 +114,7 @@ public:
         const float picture = timing_.picture(t_) * out;
         SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(r, 0, 0, 0, u8(black * 255));
-        const SDL_FRect whole{x, 0, 640 * scale, 480 * scale};
+        const SDL_FRect whole{x - side * scale, 0, (640 + 2 * side) * scale, 480 * scale};
         SDL_RenderFillRect(r, &whole);
         if (picture <= 0) return;
         // Places on the 640 x 448 frame buffer, shown over 480 lines.
@@ -140,7 +140,8 @@ private:
     }
     void draw_capture(float x, float scale) {
         SDL_Renderer* r = app_.renderer();
-        const SDL_FRect whole{x, 0, 640 * scale, 480 * scale};
+        const float wide = kept_ && kept_->h > 0 ? 480 * float(kept_->w) / float(kept_->h) : 640; // (its own shape, page units)
+        const SDL_FRect whole{x + (640 - wide) / 2 * scale, 0, wide * scale, 480 * scale};
         if (kept_) SDL_RenderTexture(r, kept_, nullptr, &whole);
         ++drawn_;
         const float a = timing_.capture_tacho(t_);

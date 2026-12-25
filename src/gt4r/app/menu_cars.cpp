@@ -682,7 +682,7 @@ bool MenuCars::stage_camera(const menu::FaceView& v, Mat4& view, Mat4& proj, Vec
     menu::FaceView sv = v;
     sv.view_angle = (camera_motion_->fov ? camera_motion_->at(*camera_motion_->fov, stage_time_) : 0.45f) / kDeg;
     sv.near = 0.1f, sv.far = 100;
-    proj = menu_face3d::projection_of(sv, {0, 0, 640, 480}, {0, 0, 640, 480});
+    proj = menu_face3d::projection_of(sv, {0, 0, 640, 480}, page_part());
     return true;
 }
 
@@ -789,7 +789,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         Mat4 view, proj;
         Vec3 eye;
         if (s.advanced && !stage_.empty() && stage_camera(s.view, view, proj, eye))
-            draw_backdrops(backdrops(), view, proj, eye, menu_face3d::on_screen({0, 0, 640, 480}, at, dst), opacity);
+            draw_backdrops(backdrops(), view, proj, eye, menu_face3d::on_screen(page_part(), at, dst), opacity);
         return;
     }
 
@@ -820,10 +820,10 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     f.stepped = frame_;
 
     // The camera's picture covers the whole page.
-    const menu::Rect page_part{0, 0, 640, 480};
-    const SDL_FRect page_rect = menu_face3d::on_screen(page_part, at, dst);
+    const menu::Rect part = page_part();
+    const SDL_FRect page_rect = menu_face3d::on_screen(part, at, dst);
     const menu::FaceView& v = s.view;
-    Mat4 proj = menu_face3d::projection_of(v, at, page_part);
+    Mat4 proj = menu_face3d::projection_of(v, at, part);
     Mat4 view = menu_face3d::view_of(v);
     // (A model stream's camera, mode 1: turned about the vertical first, then tipped.)
     if (streamed)
@@ -852,7 +852,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
         menu::FaceView sv = v;
         if (om->fov) sv.view_angle = om->at(*om->fov, t) / kDeg;
         sv.far = std::max(sv.far, 100.0f);
-        proj = menu_face3d::projection_of(sv, at, page_part);
+        proj = menu_face3d::projection_of(sv, at, part);
     }
     const Mat4 placed = render::translate({m.cur[0], m.cur[1], z}) * render::rotate_z(m.cur_rz * kDeg) * render::rotate_x(m.cur_rx * kDeg) *
                         render::rotate_y(yaw * kDeg);
@@ -1195,7 +1195,7 @@ void MenuCars::draw(const menu::LiveWidget& face, menu::Project* project, const 
     v3->draw(app_.renderer(), page_rect, view, proj, eye, items_, o);
     if (lay_behind) {
         constexpr float kBehindX = 2.5f, kBehindY = 5.0f * 480 / 448; // (page units)
-        const SDL_FRect back{kBehindX * page_rect.w / 640, kBehindY * page_rect.h / 480, float(behind_->w), float(behind_->h)};
+        const SDL_FRect back{kBehindX * page_rect.w / part.w, kBehindY * page_rect.h / 480, float(behind_->w), float(behind_->h)};
         SDL_SetTextureBlendMode(behind_, SDL_BLENDMODE_BLEND);
         SDL_SetTextureAlphaModFloat(behind_, 1 - car_alpha);
         SDL_RenderTexture(r2d, behind_, nullptr, &back);

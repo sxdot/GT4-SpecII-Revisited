@@ -3,6 +3,7 @@
 // pages, from the boot project on. How the properties are drawn is in docs/formats/menu.md.
 
 #include "gt4r/app/app.h"
+#include "gt4r/app/game_area.h"
 #include "gt4r/app/game_options.h"
 #include "gt4r/app/page.h"
 #include "gt4r/app/sixtieths.h"
@@ -34,6 +35,8 @@
 #include "gt4r/app/presence.h"
 #include "gt4r/net/lobby.h"
 
+#include "app/button_prompts.h"
+#include "app/ui_font.h"
 #include "base/log.h"
 #include "formats/text/charset.h"
 #include "formats/text/text_layout.h"
@@ -601,7 +604,7 @@ private:
         }
         // The developer's viewer: Select and Start together stop the running menus.
         if (!player_ && m.held(PadButton::Select) && m.pressed(PadButton::Start)) return stop();
-        // The game: the R-Spec Menu button beside the title or the map (a click or a tap) leaves it for GT4 SpecII Revisited's own menu underneath; the
+        // The game: the R-Spec button on the title or the map (a click or a tap) leaves it for GT4 SpecII Revisited's own menu underneath; the
         // Controller Settings button in place of the Options' button configurations and Display Settings in place of its Screen page
         // open ours over them.
         if (menu_button_.w > 0)
@@ -840,6 +843,8 @@ private:
 
     void render_running(Ui& ui) {
         const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
+        // How far the pages reach past their 640 on each side (page units), and all of them together.
+        const float side = game_area::g_wide_menus ? std::max(x / scale, 0.0f) : 0.0f, across = 640 + 2 * side;
         ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
         if (player_ && table_hidden()) hide_key_table(); // (from the page's first picture)
         if (player_) options_tiles_.tidy(*runtime_);
@@ -861,6 +866,11 @@ private:
             const menu::TransitionPicture tp = menu::transition_picture(runtime_->vm().attribute(runtime_->context(), "transition"));
             if (cars_) cars_->set_still(tp.trail), cars_->set_page_scale(tp.page_scale); // (a cross transition running: the cars fade in once their page is in)
             if (models_) models_->set_page_scale(tp.page_scale);
+            if (cars_) cars_->set_beside(side);
+            if (models_) models_->set_beside(side);
+            live_drawer_->beside = side, live_drawer_->wide = side > 0;
+            runtime_->beside = side;
+            for (const auto& page : runtime_->open_pages()) menu::fit_wide(*page, side);
             // A cross transition coming in: the pages grown about the screen's middle.
             Affine grown;
             grown.a = grown.d = tp.page_scale, grown.e = 320 * (1 - tp.page_scale), grown.f = 240 * (1 - tp.page_scale);
@@ -873,10 +883,10 @@ private:
             SDL_Renderer* r = app_->renderer();
             SDL_FRect shown{};
             const float pixels = SDL_GetRenderLogicalPresentationRect(r, &shown) && shown.w > 0 ? shown.w / float(Ui::kWidth) : 1.0f;
-            const int tw = std::max(1, int(640 * scale * pixels + 0.5f)), th = std::max(1, int(480 * scale * pixels + 0.5f));
+            const int tw = std::max(1, int(across * scale * pixels + 0.5f)), th = std::max(1, int(480 * scale * pixels + 0.5f));
             const bool own = (hold || tp.trail || tp.blocks || (cars_ && cars_->fading())) && page_target(page_picture_, tw, th);
             SDL_Texture* before = SDL_GetRenderTarget(r);
-            const float ox = own ? 0 : x, ps = own ? float(tw) / 640 : scale;
+            const float ps = own ? float(tw) / across : scale, ox = own ? side * ps : x;
             if (own) {
                 SDL_SetRenderTarget(r, page_picture_);
                 SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
@@ -886,7 +896,7 @@ private:
             // Going out and waiting (a cross transition's frozen phase) the pages are not drawn: the last picture trails
             // alone (draw_trail). The first picture of it is the pages as they stand.
             const bool frozen = own && tp.frozen && trail_;
-            build_next_page(tw, th, grown, own && tp.frozen, tp.trail && !tp.frozen && tp.page_opacity == 0);
+            build_next_page(tw, th, side, grown, own && tp.frozen, tp.trail && !tp.frozen && tp.page_opacity == 0);
             boxes_.clear(), live_drawer_->boxes = &boxes_, page_x_ = x, page_scale_ = scale; // (what the pointer is over)
             if (!frozen)
                 for (const auto& page : runtime_->open_pages())
@@ -902,16 +912,16 @@ private:
             const bool cursor_trails = cursor && own && tp.trail;
             if (own) {
                 draw_trail(tp, ps, frozen);
-                if (cursor_trails) draw_cursor(0, ps);
+                if (cursor_trails) draw_cursor(ox, ps);
                 SDL_SetRenderTarget(r, before);
-                const SDL_FRect dst{x, 0, 640 * scale, 480 * scale};
+                const SDL_FRect dst{x - side * scale, 0, across * scale, 480 * scale};
                 SDL_SetTextureBlendMode(page_picture_, SDL_BLENDMODE_NONE);
                 SDL_SetTextureAlphaMod(page_picture_, 255);
                 SDL_RenderTexture(r, page_picture_, nullptr, &dst);
                 if (hold) loading_->keep(page_picture_);
             }
             if (cursor && !cursor_trails) draw_cursor(x, scale);
-            draw_blocks(tp, x, scale);
+            draw_blocks(tp, x, scale, side);
             if (tp.trail && own) std::swap(page_picture_, trail_);
             else if (trail_) SDL_DestroyTexture(trail_), trail_ = nullptr;
             if (!own && page_picture_ && !(cars_ && cars_->has_faces())) SDL_DestroyTexture(page_picture_), page_picture_ = nullptr; // (kept for the next car's fade: MenuCars::has_faces)
@@ -931,8 +941,8 @@ private:
                     timed_ = 0, draw_ms_ = frame_ms_ = frame_max_ = 0, last_frame_ = 0, uneven_ = 0;
                 }
             }
-            if (const float cover = runtime_->fade_cover(); cover > 0) ui.fill(x, 0, 640 * scale, 480 * scale, Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
-            if (loading_) loading_->draw(x, scale);
+            if (const float cover = runtime_->fade_cover(); cover > 0) ui.fill(x - side * scale, 0, across * scale, 480 * scale, Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
+            if (loading_) loading_->draw(x, scale, side);
         }
         // What the scripts did, beside the page (the game itself: only what stopped them).
         const std::deque<std::string>& log = runtime_->log();
@@ -981,7 +991,7 @@ private:
         return false;
     }
 
-    // The pages with a button of ours (menu/app_button.h): the title and Gran Turismo mode's map (R-Spec Menu beside it: our menu
+    // The pages with a button of ours (menu/app_button.h): the title and Gran Turismo mode's map (R-Spec: our menu
     // underneath the game) and the Options' controller pages, the button configurations of every device and both players
     // (KeyconfigRoot), Vibration (ControllerRoot) and Steering (SteeringRoot): Controller Settings in place of their tables, our
     // Controls over the game, which shows and sets what those pages set (app/game_options.h). Their model is narrower than our
@@ -1053,51 +1063,50 @@ private:
         if (const std::shared_ptr<LiveWidget> tip = page->child("ToolTip"); tip && tip->visible()) tip->set_property("visible", script::Value::integer(0));
     }
 
-    // The button beside the page (UI units; Select does the same): at the bottom of the bar left of the page when
-    // there is room (the game area's own, else the window's beside a game area that has none), else in the window's bar under
-    // the page, else over the page at its upper left (menu::app_button_over_page); moved clear of the on-screen controls, down
-    // over the page (L1 is in that corner), else up.
-    // `whole`: outside the game area, drawn across the whole window; `moved`: moved clear of the on-screen controls;
-    // `over`: over the page, no bar having room for it. `icon`: as the small square one.
-    gt3r::UiRect menu_button_rect(App& app, const Ui& ui, float x, bool& whole, bool& moved, bool& over, bool icon) const {
-        constexpr float kMinBar = 60, kH = Ui::kHeight;
-        float wx0 = 0, wy1 = kH; // the window's left edge and bottom, in UI units
-        float safe_x0 = -1e9f;     // phones and tablets: the left edge clear of an iPhone's camera housing and the rounded corners
+    // The R-Spec button (UI units; Select does the same): in the screen's upper left corner, small. Beside the page where that has
+    // room, else over it (menu::app_button_over_page: clear of what the page has in that corner). A game area narrower than the
+    // window: in the window's corner beside it. Moved down clear of the on-screen controls.
+    // `whole`: outside the game area, drawn across the whole window.
+    gt3r::UiRect menu_button_rect(App& app, const Ui& ui, float x, float w, bool& whole) const {
+        constexpr float kEdge = 6, kH = Ui::kHeight, kTall = 22;
+        float wx0 = 0;         // the window's left edge, in UI units
+        float safe_x0 = -1e9f; // phones and tablets: the left edge clear of an iPhone's camera housing and the rounded corners
         int ww = 0, wh = 0;
         if (SDL_GetWindowSize(SDL_GetRenderWindow(app.renderer()), &ww, &wh) && ww > 0 && wh > 0) {
-            float y0 = 0, x1 = 0;
-            if (!SDL_RenderCoordinatesFromWindow(app.renderer(), 0, 0, &wx0, &y0) || !SDL_RenderCoordinatesFromWindow(app.renderer(), float(ww), float(wh), &x1, &wy1))
-                wx0 = 0, wy1 = kH;
+            float y0 = 0;
+            if (!SDL_RenderCoordinatesFromWindow(app.renderer(), 0, 0, &wx0, &y0)) wx0 = 0;
             if (gt3r::platform::is_mobile()) {
                 const SDL_FRect sa = app.safe_area_window();
                 float sx = 0, sy = 0;
                 if (SDL_RenderCoordinatesFromWindow(app.renderer(), sa.x, sa.y, &sx, &sy)) safe_x0 = sx;
             }
         }
-        wx0 = std::min(wx0, 0.0f), wy1 = std::max(wy1, kH);
-        const float left = std::max(x >= kMinBar ? 0.0f : wx0, safe_x0); // the bar's left edge
-        gt3r::UiRect b;
-        if (x - left >= kMinBar) b = {left + 6, kH - 46, std::min(x - left - 12, 90.0f), 22};
-        else if (wy1 - kH >= 34) b = {x + 6, kH + 6, 90, 22};
-        else {
+        const float room = w + kEdge + 2;
+        const float left = std::max(x >= room ? 0.0f : std::min(wx0, 0.0f), safe_x0);
+        gt3r::UiRect b{left + kEdge, kEdge, w, kTall};
+        if (x - left < room) {
             const menu::OverPage at = menu::app_button_over_page(page_id().first);
-            b = {x + std::round(at.x * kH / 480), std::round(at.y * kH / 480), 74, 22}, over = true;
+            b.x = std::max(x + std::round(at.x * kH / 480), safe_x0 + kEdge), b.y = std::round(at.y * kH / 480);
         }
-        if (icon) b.w = kIcon;
-        const float y = b.y;
-        if (over) {
-            const std::vector<SDL_FRect> controls = app.touch_control_bounds();
-            for (bool again = true; again;) { // (each move goes down, so once below a control it stays below it)
-                again = false;
-                for (const SDL_FRect& c : controls)
-                    if (b.x < c.x + c.w && c.x < b.right() && b.y < c.y + c.h && c.y < b.bottom()) b.y = c.y + c.h + 4, again = true;
-            }
-        } else {
-            b.y = app.touch_overlay().clear_above({b.x, b.y, b.w, b.h}).y;
+        const std::vector<SDL_FRect> controls = app.touch_control_bounds();
+        for (bool again = true; again;) { // (each move goes down, so once below a control it stays below it)
+            again = false;
+            for (const SDL_FRect& c : controls)
+                if (b.x < c.x + c.w && c.x < b.right() && b.y < c.y + c.h && c.y < b.bottom()) b.y = c.y + c.h + 4, again = true;
         }
-        moved = std::fabs(b.y - y) > 0.5f;
         whole = b.x < 0 || b.y < 0 || b.right() > ui.width() || b.bottom() > kH;
         return b;
+    }
+    // The icon on it: a PlayStation controller's Select, or an Xbox one's button in its place (the player's controller's make, or the
+    // icons chosen in Controls).
+    std::string select_icon() const {
+        if (!gt3r::ui_font::available() || !gt3r::ui_font::prompts_available()) return {};
+        const gt3r::PromptStyle style = gt3r::prompt_style();
+        SDL_Gamepad* pad = app_->input().gamepad(0);
+        const bool xbox = style == gt3r::PromptStyle::Xbox ||
+                          (style == gt3r::PromptStyle::Auto && pad && gt3r::pad_family(SDL_GetGamepadType(pad)) == gt3r::PadFamily::Xbox);
+        return xbox ? gt3r::pad_button_glyph(gt3r::PadFamily::Xbox, SDL_GAMEPAD_TYPE_XBOX360, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN)
+                    : gt3r::ps2_glyph(PadButton::Select);
     }
 
     // Controller Settings (Display Settings on the Screen page) in the middle of the page's frame (its Pane), focused: Cross,
@@ -1121,50 +1130,28 @@ private:
         // Prologue's board while the focus is in its ring of signs: Select is the board's (to the status), and the button is
         // not shown; it is back with the focus out of the ring.
         if (!select_is_ours()) return void(button_shown_ = false);
-        bool whole = false, moved = false, over = false;
-        // Played without the touch screen (a keyboard, a mouse, a controller) it is a small square with its name beside it where the
-        // page leaves room, a whole button under the mouse; for a finger it stays whole.
-        float mx = 0, my = 0;
-        const bool pointed = button_shown_ && app_->mouse_at(mx, my) && button_at_.contains(mx, my);
-        const bool icon = (!app_->touch_ui() || SDL_HasGamepad()) && !pointed;
-        gt3r::UiRect to = menu_button_rect(*app_, ui, x, whole, moved, over, icon);
-        // The player's own key or button for Select is shown with it, unless the on-screen controls have moved it; on a touch
-        // screen only with a controller connected. Under it in the bar beside the page, beside it in the bar under the page; over
-        // the page, in the button itself, clear of what the page shows there.
-        const bool prompt = !moved && (!app_->touch_ui() || SDL_HasGamepad());
-        const float inside = prompt && over && !icon ? std::ceil(Ui::text_width("{Select}")) + 8 : 0;
-        to.w += inside;
+        const std::string icon = select_icon();
+        const float icon_w = icon.empty() ? 0 : std::ceil(Ui::text_width(icon, 2)), before = icon.empty() ? 0 : icon_w + 9;
+        bool whole = false;
+        const gt3r::UiRect to = menu_button_rect(*app_, ui, x, before + (icon.empty() ? 56.0f : 42.0f), whole);
         const gt3r::UiRect b = menu_button_ = slide_menu_button(to);
-        const bool small = b.w < 48; // (no room for the name yet)
+        float mx = 0, my = 0;
         const bool hover = app_->mouse_at(mx, my) && b.contains(mx, my);
         fade_menu_button(hover);
-        const bool under = b.right() <= x && b.bottom() + 14 <= Ui::kHeight;
         auto draw = [&](float dx, float dy) {
             const gt3r::UiRect d{b.x + dx, b.y + dy, b.w, b.h};
-            const bool game = !small && draw_game_button(d, inside);
-            if (small) { // (ours: the disc's button has round ends, a circle at this width) a square with a menu's three lines
-                ui.fill_round(d.x, d.y, d.w, d.h, 2, Color{205, 205, 212, 235});
-                for (int i = 0; i < 3; ++i) ui.fill(d.x + d.w / 2 - 6, d.y + d.h / 2 - 6 + float(i) * 5, 12, 2, Color{24, 24, 30});
-            } else if (!game) {
-                ui.button(d, inside > 0 ? "R-Spec Menu {Select}" : "R-Spec Menu", hover, false);
+            const bool game = draw_game_button(d, before);
+            if (!game) {
+                ui.button(d, {}, hover, false);
+                ui.text(d.x + (icon.empty() ? 8 : before + 2), d.y + (d.h - Ui::kChar) / 2, "R-Spec", colors::kText);
             }
-            if (small && icon && !over) { // its name beside it, in the bar
-                if (!under) return ui.text(d.right() + 5, d.y + 8, prompt ? "R-Spec Menu  {Select}" : "R-Spec Menu", colors::kText);
-                if (d.right() + 5 + Ui::text_width("R-Spec") <= x + dx) {
-                    ui.text(d.right() + 5, d.y + 2, "R-Spec", colors::kText);
-                    ui.text(d.right() + 5, d.y + 13, "Menu", colors::kText);
-                }
-            }
-            if (!prompt || (over && (!game || inside <= 0))) return;
-            if (over) ui.text(d.right() - inside, d.y + 8, "{Select}", Color{24, 20, 10});
-            else if (under) ui.text(std::max(d.x, d.x + (d.w - Ui::text_width("{Select}")) / 2), d.bottom() + 3, "{Select}", colors::kText);
-            else ui.text(d.right() + 5, d.y + 8, "{Select}", colors::kText);
+            if (!icon.empty()) ui.text_big(d.x + 6, d.y + (d.h - 2 * Ui::kChar) / 2, icon, 2, game ? Color{24, 20, 10} : colors::kText);
         };
         if (whole) app_->touch_overlay().draw_whole_window(ui, draw);
         else draw(0, 0);
     }
 
-    // The R-Spec Menu button moves to a new place (the on-screen controls shown or hidden, the window's shape) as the game's
+    // The R-Spec button moves to a new place (the on-screen controls shown or hidden, the window's shape) as the game's
     // dialogs slide in (the cursor project's ConfirmDialog: an MMoveActor of ratio 0.2): each sixtieth of a second by a fifth
     // of the way left, its place and size alike. First shown, it is at its place.
     gt3r::UiRect slide_menu_button(const gt3r::UiRect& to) {
@@ -1187,7 +1174,7 @@ private:
         button_fade_time_ = now;
         button_lit_ = std::clamp(button_lit_ + (lit ? step : -step), 0.0f, 1.0f);
     }
-    // The game's button the R-Spec Menu button is drawn as: Gran Turismo 4's dialog button (the cursor project's ConfirmDialog OK:
+    // The game's button the R-Spec button is drawn as: Gran Turismo 4's dialog button (the cursor project's ConfirmDialog OK:
     // its frame `bg`, its lit frame `bgf`, its label in hm_16); Prologue's option button (option2 OptionRoot, the replay BGM's
     // On: its shadow, its face `bg`, its chosen face `bga` and its label in the menus' own font). Nothing when the disc has
     // neither.
@@ -1218,9 +1205,9 @@ private:
         return g;
     }
     // Drawn at `d`, at its own height (a frame's corners need it: a lower one folds them over), its parts' rectangles as wide
-    // as it, its lit face as lit as button_lit_, "R-Spec Menu" on it, narrowed to fit, with `free` UI units at its right left for
-    // the key's name. False when the disc has no such button.
-    bool draw_game_button(const gt3r::UiRect& d, float free) {
+    // as it, its lit face as lit as button_lit_, "R-Spec" on it, narrowed to fit, with `before` UI units at its left kept for the
+    // icon. False when the disc has no such button.
+    bool draw_game_button(const gt3r::UiRect& d, float before) {
         if (!live_drawer_ || !runtime_) return false;
         const std::optional<GameButton> g = game_button();
         if (!g) return false;
@@ -1244,11 +1231,11 @@ private:
             const menu::Rect r = part->data.rect("geometry").value_or(menu::Rect{0, 0, own.w, own.h});
             // (The label clear of the button's sides; Prologue's font draws a little wider than it measures.)
             const bool label = name == g->label;
-            const float part_x = label ? std::max(r.x, 6.0f) : r.x;
-            const float part_w = label ? std::min(r.x + r.w + w - own.w, w - (runtime_->is_prologue() ? 12 : 6)) - part_x - free / scale : r.w + w - own.w;
+            const float part_x = label ? std::max(r.x, 6.0f) + (before > 0 ? before / scale - 6 : 0) : r.x;
+            const float part_w = label ? std::min(r.x + r.w + w - own.w, w - (runtime_->is_prologue() ? 12 : 6)) - part_x : r.w + w - own.w;
             LiveWidget c = copy(*part, part_x, r.y, std::max(1.0f, part_w), std::max(1.0f, r.h + h - own.h), lit ? button_lit_ : 1);
             if (label) {
-                c.set_property("text", script::Value::string("R-Spec Menu"));
+                c.set_property("text", script::Value::string("R-Spec"));
                 c.set_property("align", script::Value::integer(4));
                 c.set_property("adjust_scale", script::Value::integer(1));
             }
@@ -1258,8 +1245,8 @@ private:
     }
 
     // A block transition: the screen held when it started, in blocks that fade by their timers
-    // (32 x 24 of 20 x 20 page pixels).
-    void draw_blocks(const menu::TransitionPicture& tp, float x, float scale) {
+    // (32 x 24 of 20 x 20 page pixels; beside the page the nearest ones' timers mirrored).
+    void draw_blocks(const menu::TransitionPicture& tp, float x, float scale, float side) {
         if (!tp.blocks) {
             if (held_) SDL_DestroyTexture(held_), held_ = nullptr;
             return;
@@ -1276,13 +1263,17 @@ private:
         float tw = 1, th = 1;
         SDL_GetTextureSize(held_, &tw, &th);
         SDL_SetTextureBlendMode(held_, SDL_BLENDMODE_BLEND);
+        const float per = tw / (640 + 2 * side); // the held picture's pixels a page unit
+        const int more = int(std::ceil(side / 20));
         for (int row = 0; row < 24; ++row)
-            for (int col = 0; col < 32; ++col) {
-                const float timer = (*tp.blocks)[size_t(row * 32 + col)];
+            for (int col = -more; col < 32 + more; ++col) {
+                const int of = ((col % 64) + 64) % 64;
+                const float timer = (*tp.blocks)[size_t(row * 32 + (of < 32 ? of : 63 - of))];
                 if (timer <= 0) continue;
                 SDL_SetTextureAlphaMod(held_, u8(std::min(timer, 1.0f) * 255));
-                const SDL_FRect src{tw * float(col) / 32, th * float(row) / 24, tw / 32, th / 24};
-                const SDL_FRect dst{x + float(col) * 20 * scale, float(row) * 20 * scale, 20 * scale, 20 * scale};
+                const float x0 = std::max(float(col) * 20, -side), x1 = std::min(float(col + 1) * 20, 640 + side);
+                const SDL_FRect src{(x0 + side) * per, th * float(row) / 24, (x1 - x0) * per, th / 24};
+                const SDL_FRect dst{x + x0 * scale, float(row) * 20 * scale, (x1 - x0) * scale, 20 * scale};
                 SDL_RenderTexture(r, held_, &src, &dst);
             }
     }
@@ -1327,7 +1318,7 @@ private:
     // pictures and movies are read under the cover rather than while it comes in; until then the runtime holds the
     // transition (menu::Runtime::transition_ready). `frozen`: a cross transition's frozen picture is on the screen;
     // `covered_in`: one started covered (panIn), whose page is the one open already.
-    void build_next_page(int tw, int th, const Affine& grown, bool frozen, bool covered_in) {
+    void build_next_page(int tw, int th, float side, const Affine& grown, bool frozen, bool covered_in) {
         const int phase = menu::transition_phase(runtime_->vm().attribute(runtime_->context(), "transition"));
         drawn_frame_ = runtime_->frame();
         std::vector<const LiveWidget*> pages;
@@ -1349,8 +1340,9 @@ private:
         SDL_Renderer* r = app_->renderer();
         SDL_Texture* before = SDL_GetRenderTarget(r);
         SDL_SetRenderTarget(r, built_);
+        const float ps = float(tw) / (640 + 2 * side);
         for (const auto& page : runtime_->open_pages())
-            if (menu::Project* project = runtime_->project_of(*page)) live_drawer_->draw(*project, *page, 0, 0, float(tw) / 640, 0, grown, 1);
+            if (menu::Project* project = runtime_->project_of(*page)) live_drawer_->draw(*project, *page, side * ps, 0, ps, 0, grown, 1);
         SDL_SetRenderTarget(r, before);
         gate_built_ = true;
     }
@@ -1379,8 +1371,7 @@ private:
     RowPointer mouse_; // the lists'
     std::unique_ptr<menu::Runtime> runtime_;
     u32 mods_seen_ = 0; // App::mods_generation when the menus last looked
-    // The R-Spec Menu button: where it is drawn now (slide_menu_button) and how lit (fade_menu_button), and when they last moved.
-    static constexpr float kIcon = 22; // its width as the small square
+    // The R-Spec button: where it is drawn now (slide_menu_button) and how lit (fade_menu_button), and when they last moved.
     gt3r::UiRect button_at_{};
     bool button_shown_ = false;
     Uint64 button_time_ = 0, button_fade_time_ = 0;
@@ -1509,7 +1500,13 @@ public:
         grown.a = grown.d = tp.page_scale, grown.e = 320 * (1 - tp.page_scale), grown.f = 240 * (1 - tp.page_scale);
         drawer_.menu_frame = rt.frame();
         drawer_.tip_hold = (rt.pad().buttons & menu::Runtime::Pad::kL3) != 0;
-        drawer_.beside = scale > 0 ? x / scale : 0;
+        // Over a picture as wide as the screen; the pages reach its edges with [video] wide_menus.
+        drawer_.beside = scale > 0 ? std::max(x / scale, 0.0f) : 0;
+        const float side = game_area::g_wide_menus ? drawer_.beside : 0.0f;
+        drawer_.wide = side > 0;
+        cars_.set_beside(side), models_.set_beside(side);
+        rt.beside = side;
+        for (const auto& page : rt.open_pages()) menu::fit_wide(*page, side);
         cars_.begin_frame(rt.frame(), rt.motion_frame()), models_.begin_frame();
         boxes_.clear(), drawer_.boxes = &boxes_, x_ = x, scale_ = scale; // (what the pointer is over)
         for (const auto& page : rt.open_pages())

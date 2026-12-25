@@ -1,6 +1,7 @@
 #include "gt4r/app/lobby_face.h"
 
 #include "gt4r/app/car_picker.h"
+#include "gt4r/app/game_area.h"
 #include "gt4r/app/sixtieths.h"
 #include "gt4r/audio/app_sound.h"
 #include "gt4r/menu/game_settings.h"
@@ -54,6 +55,7 @@ LobbyFace::LobbyFace(App& app, const menu::LobbyView& view, Act act, Picture pic
         menus_->boot();
         if (const std::optional<std::string> t = host::read_text(app.save_dir() + "gt4r-options.txt")) menus_->game().options_from_text(*t);
         page_.install(*menus_);
+        menus_->beside = game_area::menu_side();
         menus_->start_project(menu::LobbyPage::kProject);
     } catch (const std::exception& e) {
         error_ = e.what();
@@ -83,7 +85,7 @@ void LobbyFace::render(App&, Ui& ui) {
     if (!menus_ || !painter_) return;
     const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
     painter_->draw(*menus_, x, scale);
-    if (const float cover = menus_->fade_cover(); cover > 0) ui.fill(x, 0, 640 * scale, float(Ui::kHeight), Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
+    if (const float cover = menus_->fade_cover(); cover > 0) ui.fill(0, 0, ui.width(), float(Ui::kHeight), Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
 }
 
 // Whether the pages' script says it cannot go on, or stopped at an error.

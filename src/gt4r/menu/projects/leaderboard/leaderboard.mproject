@@ -4,6 +4,8 @@ Project {
 	children [1] {
 		RootWindow {
 			name string {"BoardRoot"}
+			wide_page digit {240}
+			wide_side digit {0}
 			has_script digit {1}
 			children [25] {
 				ImageFace {
@@ -22,6 +24,8 @@ Project {
 				}
 				TextFace {
 					name string {"Title"}
+					wide_x digit {-1}
+					wide_w digit {1}
 					font string {"hb_24"}
 					align digit {3}
 					text_color RGBA {200 200 204 255}
@@ -30,6 +34,8 @@ Project {
 				}
 				TextFace {
 					name string {"Subtitle"}
+					wide_x digit {-1}
+					wide_w digit {1}
 					font string {"hm_16"}
 					align digit {3}
 					text_color RGBA {154 154 161 255}
@@ -37,16 +43,20 @@ Project {
 				}
 				ImageFace {
 					name string {"Logo"}
+					wide_x digit {1}
 					from_disk digit {1}
 					visible digit {0}
 					geometry rectangle {508 5 104 56}
 				}
 				Composite {
 					name string {"Header"}
+					wide_x digit {-1}
+					wide_w digit {2}
 					geometry rectangle {48 108 552 21}
 					children [5] {
 						ImageFace {
 							name string {"bg"}
+							wide_w digit {2}
 							image_path string {"image/ranking/rank_border.png"}
 							texcoord [4] {
 								vector {0 0}
@@ -65,6 +75,8 @@ Project {
 						}
 						TextFace {
 							name string {"kind"}
+							wide_x digit {1}
+							wide_w digit {0.4}
 							font string {"hn_14"}
 							align digit {3}
 							text_color RGBA {0 0 0 255}
@@ -73,6 +85,7 @@ Project {
 						}
 						TextFace {
 							name string {"name"}
+							wide_w digit {1}
 							font string {"hn_14"}
 							align digit {3}
 							text_color RGBA {0 0 0 255}
@@ -80,6 +93,7 @@ Project {
 						}
 						TextFace {
 							name string {"time"}
+							wide_x digit {2}
 							font string {"hn_14"}
 							align digit {5}
 							text_color RGBA {0 0 0 255}
@@ -90,10 +104,13 @@ Project {
 				}
 				ScrollBox {
 					name string {"Scroll"}
+					wide_x digit {-1}
+					wide_w digit {2}
 					geometry rectangle {48 130 568 252}
 					children [3] {
 						ListBox {
 							name string {"List"}
+							wide_w digit {2}
 							has_script digit {1}
 							can_focus digit {1}
 							clip digit {1}
@@ -103,6 +120,7 @@ Project {
 						}
 						ColorFace {
 							name string {"base"}
+							wide_x digit {2}
 							color [1] {
 								RGBA {0 0 0 120}
 							}
@@ -110,6 +128,7 @@ Project {
 						}
 						ColorFace {
 							name string {"pinch"}
+							wide_x digit {2}
 							color [1] {
 								RGBA {154 154 161 255}
 							}
@@ -119,10 +138,13 @@ Project {
 				}
 				Composite {
 					name string {"Message"}
+					wide_x digit {-1}
+					wide_w digit {2}
 					geometry rectangle {48 200 552 90}
 					children [2] {
 						TextFace {
 							name string {"text"}
+							wide_w digit {2}
 							font string {"hm_16"}
 							align digit {4}
 							text_color RGBA {154 154 161 255}
@@ -130,6 +152,7 @@ Project {
 						}
 						TextFace {
 							name string {"detail"}
+							wide_w digit {2}
 							font string {"hn_14"}
 							align digit {4}
 							text_color RGBA {120 120 126 255}
@@ -181,6 +204,8 @@ Project {
 				}
 				TextFace {
 					name string {"lTrack"}
+					wide_x digit {-1}
+					wide_w digit {0.8}
 					font string {"hn_14"}
 					align digit {3}
 					text_color RGBA {154 154 161 255}
@@ -191,6 +216,7 @@ Project {
 				}
 				TextFace {
 					name string {"lClass"}
+					wide_x digit {-0.1}
 					font string {"hn_14"}
 					align digit {3}
 					text_color RGBA {154 154 161 255}
@@ -211,6 +237,8 @@ Project {
 				}
 				TextFace {
 					name string {"lCar"}
+					wide_x digit {0.1}
+					wide_w digit {0.8}
 					font string {"hn_14"}
 					align digit {3}
 					text_color RGBA {154 154 161 255}
@@ -221,6 +249,7 @@ Project {
 				}
 				TextFace {
 					name string {"lTuning"}
+					wide_x digit {1}
 					font string {"hn_14"}
 					align digit {3}
 					text_color RGBA {154 154 161 255}
@@ -231,6 +260,8 @@ Project {
 				}
 				Composite {
 					name string {"Track"}
+					wide_x digit {-1}
+					wide_w digit {0.8}
 					has_script digit {1}
 					can_focus digit {1}
 					cursor_align digit {3}
@@ -238,6 +269,7 @@ Project {
 					children [3] {
 						FrameImageFace {
 							name string {"bg"}
+							wide_w digit {0.8}
 							t_image_path string {"image/DesignWork/txtarea_3.png"}
 							b_image_path string {"image/DesignWork/txtarea_4.png"}
 							tl_image_path string {"image/DesignWork/txtarea_1.png"}
@@ -252,6 +284,7 @@ Project {
 						}
 						FrameImageFace {
 							name string {"bga"}
+							wide_w digit {0.8}
 							t_image_path string {"image/DesignWork/txtarea_3.png"}
 							b_image_path string {"image/DesignWork/txtarea_4.png"}
 							tl_image_path string {"image/DesignWork/txtarea_1.png"}
@@ -267,6 +300,7 @@ Project {
 						}
 						TextFace {
 							name string {"label"}
+							wide_w digit {0.8}
 							font string {"hn_14"}
 							align digit {3}
 							text_color RGBA {0 0 0 255}
@@ -277,6 +311,7 @@ Project {
 				}
 				OptionMenu {
 					name string {"Class"}
+					wide_x digit {-0.1}
 					has_script digit {1}
 					cursor_align digit {3}
 					geometry rectangle {198 79 80 24}
@@ -755,6 +790,8 @@ Project {
 				}
 				Composite {
 					name string {"Car"}
+					wide_x digit {0.1}
+					wide_w digit {0.8}
 					has_script digit {1}
 					can_focus digit {1}
 					cursor_align digit {3}
@@ -762,6 +799,7 @@ Project {
 					children [3] {
 						FrameImageFace {
 							name string {"bg"}
+							wide_w digit {0.8}
 							t_image_path string {"image/DesignWork/txtarea_3.png"}
 							b_image_path string {"image/DesignWork/txtarea_4.png"}
 							tl_image_path string {"image/DesignWork/txtarea_1.png"}
@@ -776,6 +814,7 @@ Project {
 						}
 						FrameImageFace {
 							name string {"bga"}
+							wide_w digit {0.8}
 							t_image_path string {"image/DesignWork/txtarea_3.png"}
 							b_image_path string {"image/DesignWork/txtarea_4.png"}
 							tl_image_path string {"image/DesignWork/txtarea_1.png"}
@@ -791,6 +830,7 @@ Project {
 						}
 						TextFace {
 							name string {"label"}
+							wide_w digit {0.8}
 							font string {"hn_14"}
 							align digit {3}
 							text_color RGBA {0 0 0 255}
@@ -801,6 +841,7 @@ Project {
 				}
 				OptionMenu {
 					name string {"Tuning"}
+					wide_x digit {1}
 					has_script digit {1}
 					cursor_align digit {3}
 					geometry rectangle {520 79 80 24}
@@ -974,6 +1015,7 @@ Project {
 				}
 				OptionMenu {
 					name string {"Order"}
+					wide_x digit {-1}
 					has_script digit {1}
 					cursor_align digit {3}
 					geometry rectangle {48 401 140 24}
@@ -1312,6 +1354,7 @@ Project {
 				}
 				Composite {
 					name string {"Web"}
+					wide_x digit {-1}
 					has_script digit {1}
 					can_focus digit {1}
 					geometry rectangle {196 397 120 33}
@@ -1354,6 +1397,7 @@ Project {
 				}
 				TextFace {
 					name string {"Name"}
+					wide_x digit {1}
 					font string {"hn_14"}
 					align digit {5}
 					text_color RGBA {154 154 161 255}
@@ -1361,6 +1405,7 @@ Project {
 				}
 				Composite {
 					name string {"Exit"}
+					wide_x digit {1}
 					has_script digit {1}
 					can_focus digit {1}
 					geometry rectangle {567 394 58 40}
@@ -1404,6 +1449,7 @@ Project {
 					children [1] {
 						Composite {
 							name string {"Row"}
+							wide_w digit {2}
 							clip digit {1}
 							geometry rectangle {0 0 552 36}
 							children [13] {
@@ -1447,6 +1493,7 @@ Project {
 								}
 								TextFace {
 									name string {"title"}
+									wide_w digit {1}
 									font string {"hm_16"}
 									align digit {3}
 									text_color RGBA {154 154 161 255}
@@ -1455,6 +1502,7 @@ Project {
 								}
 								TextFace {
 									name string {"titleActive"}
+									wide_w digit {1}
 									font string {"hm_16"}
 									align digit {3}
 									text_color RGBA {184 132 46 255}
@@ -1464,6 +1512,7 @@ Project {
 								}
 								TextFace {
 									name string {"detail"}
+									wide_w digit {1}
 									font string {"hn_14"}
 									align digit {3}
 									text_color RGBA {120 120 126 255}
@@ -1471,6 +1520,8 @@ Project {
 								}
 								TextFace {
 									name string {"kind"}
+									wide_x digit {1}
+									wide_w digit {0.4}
 									font string {"hn_14"}
 									align digit {3}
 									text_color RGBA {154 154 161 255}
@@ -1478,6 +1529,8 @@ Project {
 								}
 								TextFace {
 									name string {"date"}
+									wide_x digit {1}
+									wide_w digit {0.4}
 									font string {"hn_14"}
 									align digit {3}
 									text_color RGBA {120 120 126 255}
@@ -1485,6 +1538,7 @@ Project {
 								}
 								TextFace {
 									name string {"time"}
+									wide_x digit {2}
 									font string {"hm_16"}
 									align digit {5}
 									text_color RGBA {154 154 161 255}
@@ -1493,6 +1547,7 @@ Project {
 								}
 								TextFace {
 									name string {"timeActive"}
+									wide_x digit {2}
 									font string {"hm_16"}
 									align digit {5}
 									text_color RGBA {184 132 46 255}
@@ -1502,6 +1557,7 @@ Project {
 								}
 								TextFace {
 									name string {"tag"}
+									wide_x digit {2}
 									font string {"hn_14"}
 									align digit {5}
 									text_color RGBA {120 120 126 255}
@@ -1509,6 +1565,7 @@ Project {
 								}
 								ColorFace {
 									name string {"line"}
+									wide_w digit {2}
 									color [1] {
 										RGBA {58 58 60 255}
 									}

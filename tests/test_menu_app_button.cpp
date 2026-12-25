@@ -1,4 +1,4 @@
-// The game's pages with a button of the app's own (menu/app_button.h): R-Spec Menu beside the title and Gran Turismo mode's map,
+// The game's pages with a button of the app's own (menu/app_button.h): R-Spec on the title and Gran Turismo mode's map,
 // Controller Settings on the Options' controller pages, Display Settings on its Screen page, and where Select does the same.
 
 #include "test_framework.h"
@@ -32,7 +32,7 @@ TEST(menu_app_button_select) {
     CHECK(!select_is_app_button("arcade", "GameRoot", false));
     // Over the page: the upper left corner; on Prologue's board inside its ring of signs (the top row's end at page y 77, the left
     // column's at x 75) and above the logo's top (y 117).
-    CHECK(app_button_over_page("arcade").x < 20 && app_button_over_page("arcade").y < 20);
+    CHECK(app_button_over_page("arcade").x < 20 && app_button_over_page("arcade").y >= 26 && app_button_over_page("arcade").y < 40); // (under "v1.10")
     CHECK(app_button_over_page("gtmode").x < 20 && app_button_over_page("gtmode").y < 20);
     CHECK(app_button_over_page("prologue").x > 75 && app_button_over_page("prologue").y > 77 && app_button_over_page("prologue").y + 29.4f <= 117);
 }

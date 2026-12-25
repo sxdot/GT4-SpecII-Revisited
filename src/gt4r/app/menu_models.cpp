@@ -241,8 +241,8 @@ void MenuModels::draw(const menu::LiveWidget& face, menu::Project* project, cons
     // The program draws over the whole page; here a part of it three times the face's size
     // around it (a face's model stays near its rectangle), so many small faces stay cheap.
     const menu::Rect around{at.x - at.w, at.y - at.h, at.w * 3, at.h * 3};
-    const float x0 = std::max(around.x, 0.0f), y0 = std::max(around.y, 0.0f);
-    const menu::Rect part{x0, y0, std::min(around.x + around.w, 640.0f) - x0, std::min(around.y + around.h, 480.0f) - y0};
+    const float x0 = std::max(around.x, -beside_), y0 = std::max(around.y, 0.0f);
+    const menu::Rect part{x0, y0, std::min(around.x + around.w, 640.0f + beside_) - x0, std::min(around.y + around.h, 480.0f) - y0};
     if (part.w <= 0 || part.h <= 0) return;
     const menu::FaceView& v = s.view;
     const render::Mat4 view = menu_face3d::view_of(v);
@@ -328,8 +328,8 @@ void MenuModels::draw(const menu::LiveWidget& face, menu::Project* project, cons
             const render::Mat4 proj = menu_face3d::projection_of(v, menu::Rect{0, 0, at.w, at.h}, drawn);
             // What of it lies on the page, as a part of the picture.
             const float ax = at.x + drawn.x, ay = at.y + drawn.y;
-            const float vx0 = std::max(ax, 0.0f), vy0 = std::max(ay, 0.0f);
-            const float vx1 = std::min(ax + drawn.w, 640.0f), vy1 = std::min(ay + drawn.h, 480.0f);
+            const float vx0 = std::max(ax, -beside_), vy0 = std::max(ay, 0.0f);
+            const float vx1 = std::min(ax + drawn.w, 640.0f + beside_), vy1 = std::min(ay + drawn.h, 480.0f);
             if (vx1 <= vx0 || vy1 <= vy0) return; // (off the page)
             const menu::Rect on_page{vx0, vy0, vx1 - vx0, vy1 - vy0};
             const SDL_FRect src{(vx0 - ax) * kx, (vy0 - ay) * ky, on_page.w * kx, on_page.h * ky};

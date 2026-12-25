@@ -13,6 +13,7 @@
 #include "gt4r/menu/arcade_online.h"
 #include "gt4r/menu/map_leaderboard.h"
 #include "gt4r/menu/title_page.h"
+#include "gt4r/menu/wide_page.h"
 
 #include "gt4r/menu/no_card.h"
 #include "gt4r/menu/runtime_internal.h"
@@ -1184,6 +1185,7 @@ void Runtime::open_page(const std::shared_ptr<LiveWidget>& page, bool replace, s
         if (then) then();
         return Value{};
     };
+    fit_wide(*page, beside);
     before_title_opens(*this, *page);
     const auto it = page->members.find("onInitialize");
     if (it != page->members.end() && it->second->value.kind == Kind::Function) {

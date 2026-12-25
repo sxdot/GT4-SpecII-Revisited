@@ -52,6 +52,8 @@ public:
     // How much a transition grows the pages this picture (1 none): the faces' 3D pictures are made at the size they have
     // once the page is in and stretched, so their targets are not made anew picture by picture while the page grows.
     void set_page_scale(float k) { page_scale_ = k > 0 ? k : 1; }
+    // How far the page's picture reaches past its 640 on each side (page units): the camera's picture is as much wider.
+    void set_beside(float units) { beside_ = units > 0 ? units : 0; }
     // Whether a car was fading in in the last picture, or a normal face's car was loading (its fade comes next): the pages
     // are then drawn into a picture of their own, so the car's face can read what is behind it (draw). (Through a new
     // car's loading too: the pages' drawing does not change between two cars, and nothing is made again for the next.)
@@ -136,6 +138,8 @@ private:
     App& app_;
     bool still_ = false;
     float page_scale_ = 1;
+    float beside_ = 0;
+    menu::Rect page_part() const { return {-beside_, 0, 640 + 2 * beside_, 480}; }
     bool fading_ = false, fading_now_ = false; // a car fading in: in the last picture, in this one
     bool waiting_ = false, waiting_now_ = false; // a normal face's car loading: in the last picture, in this one
     bool loading_now_ = false; // any face's car loading in this picture (an "advanced" one's too)

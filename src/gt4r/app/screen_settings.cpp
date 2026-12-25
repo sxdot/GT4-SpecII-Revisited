@@ -298,6 +298,10 @@ private:
                                       [set](size_t i) { set([&](auto& n) { n.split_side_by_side = i == 1; }); });
             if (v.split_side_by_side && v.aspect == Aspect::Classic) r.tag = "top and bottom at 4:3";
         }
+        {
+            PageRow& r = rows_.choice("Game menus", {"Fill the screen", "4:3"}, v.wide_menus ? 0 : 1, [set](size_t i) { set([&](auto& n) { n.wide_menus = i == 0; }); });
+            if (v.wide_menus && v.aspect == gt3r::platform::Aspect::Classic) r.tag = "4:3 with the aspect ratio";
+        }
         // (for mods drawn for a TV that stretches the console's 4:3 picture to 16:9: their pictures drawn narrow, each drawn wider)
         {
             using settings::Stretch;

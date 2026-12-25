@@ -88,6 +88,7 @@ inline Rect scissor(const Rect& r) {
     if (r.x <= 0 && r.y <= 0 && r.x + r.w >= 640 && r.h >= 480) return r;
     constexpr double k = double(0.93333328f) * 0.5; // (0x3F6EEEEE)
     auto line = [](float v) { return float(int(double(v) * k) * (480.0 / 224.0)); };
+    if (r.x <= 0 && r.x + r.w >= 640) return {r.x, line(r.y), r.w, line(r.h)}; // (across the page, or a wide one)
     return {float(int(r.x)), line(r.y), float(int(r.w)), line(r.h)};
 }
 
@@ -97,7 +98,8 @@ inline Rect scissor(const Rect& r) {
 struct CursorAim {
     float x = 0, y = 0, angle = 0;
 };
-inline CursorAim cursor_aim(float x1, float y1, float x2, float y2, int align) {
+// `side`: how far the page reaches past its 640 on each side (menu/wide_page.h).
+inline CursorAim cursor_aim(float x1, float y1, float x2, float y2, int align, float side = 0) {
     const float l = x1 + 2, t = y1 + 2, r = x2 - 2, b = y2 - 2;
     const float mx = (l + r) / 2, my = (t + b) / 2;
     CursorAim a{mx, my, -22.5f};
@@ -112,7 +114,7 @@ inline CursorAim cursor_aim(float x1, float y1, float x2, float y2, int align) {
     case 8: break;
     default: a = {r, b, -22.5f}; break; // 3, and 9 on
     }
-    a.x = a.x < 0 ? 0 : a.x > 640 ? 640 : a.x;
+    a.x = a.x < -side ? -side : a.x > 640 + side ? 640 + side : a.x;
     a.y = a.y < 0 ? 0 : a.y > 480 ? 480 : a.y;
     return a;
 }

@@ -25,6 +25,9 @@ load the pictures from the disc at run time (`context.loadGpb`).
 - `lobby_update` runs every picture whatever the pages do: the network never waits for a script, and a script never waits for it.
 - **Fallback.** When a picture pack is missing or a script stops at an error, the face is dropped and the lobby's own pages go on
   in the same session, on the page it was at (a car picker open then is closed). `GT4R_LOBBY_PAGES=0` starts with them.
+- **Wide screens.** The pages are 640 x 480 and laid out as wide as the screen (up to 240 units more on each side: 21:9):
+  a widget's `wide_x` and `wide_w` say how it follows (`menu/wide_page.h`; `wide()` in `tools/lobby-layout.py`). The list's own
+  places are the script's, from the root's `wide_side`.
 - `GT4R_MENU_PROJECTS=<folder>` reads our projects' files from a folder in place of the embedded ones (a script tried without a build).
 
 ### What stays native, and why

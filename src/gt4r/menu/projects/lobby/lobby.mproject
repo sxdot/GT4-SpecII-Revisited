@@ -5,6 +5,8 @@ Project {
 		RootWindow {
 			name string {"LobbyRoot"}
 			has_script digit {1}
+			wide_page digit {240}
+			wide_side digit {0}
 			children [9] {
 				Composite {
 					name string {"Home"}
@@ -510,6 +512,8 @@ Project {
 							font string {"hb_24"}
 							align digit {3}
 							text_color RGBA {222 222 222 255}
+							wide_x digit {-1}
+							wide_w digit {1}
 							geometry rectangle {40 12 400 32}
 						}
 						TextFace {
@@ -519,11 +523,14 @@ Project {
 							text_color RGBA {200 200 200 255}
 							scale_x digit {0.9}
 							scale_y digit {0.9}
+							wide_x digit {-1}
+							wide_w digit {1}
 							geometry rectangle {40 46 400 22}
 						}
 						ScrollBox {
 							name string {"Scroll"}
 							has_script digit {1}
+							wide_x digit {40}
 							geometry rectangle {40 132 566 280}
 							children [3] {
 								ListBox {
@@ -562,6 +569,7 @@ Project {
 						Composite {
 							name string {"Pane"}
 							visible digit {0}
+							wide_x digit {1}
 							geometry rectangle {460 96 172 300}
 							children [22] {
 								ColorFace {
@@ -743,6 +751,7 @@ Project {
 							name string {"Exit"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {1}
 							geometry rectangle {586 396 44 30}
 							children [2] {
 								ColorFace {
@@ -768,10 +777,43 @@ Project {
 					has_script digit {1}
 					visible digit {0}
 					geometry rectangle {0 0 640 480}
-					children [33] {
+					children [35] {
 						ImageFace {
-							name string {"bg0"}
+							name string {"bg0l"}
 							image_path string {"image/online/game/BG_pregrid.png"}
+							texcoord [4] {
+								vector2 {0 0}
+								vector2 {0.09375 0}
+								vector2 {0.09375 1}
+								vector2 {0 1}
+							}
+							wide_x digit {-1}
+							geometry rectangle {0 0 60 480}
+						}
+						ImageFace {
+							name string {"bg0m"}
+							image_path string {"image/online/game/BG_pregrid.png"}
+							texcoord [4] {
+								vector2 {0.09375 0}
+								vector2 {0.625 0}
+								vector2 {0.625 1}
+								vector2 {0.09375 1}
+							}
+							wide_x digit {-1}
+							wide_w digit {2}
+							geometry rectangle {60 0 340 480}
+						}
+						ImageFace {
+							name string {"bg0r"}
+							image_path string {"image/online/game/BG_pregrid.png"}
+							texcoord [4] {
+								vector2 {0.625 0}
+								vector2 {1 0}
+								vector2 {1 1}
+								vector2 {0.625 1}
+							}
+							wide_x digit {1}
+							geometry rectangle {400 0 240 480}
 						}
 						ColorFace {
 							name string {"bg1"}
@@ -788,6 +830,7 @@ Project {
 								RGBA {0 0 0 255}
 								RGBA {0 0 0 255}
 							}
+							wide_x digit {1}
 							geometry rectangle {452 104 188 54}
 						}
 						ImageFace {
@@ -808,6 +851,7 @@ Project {
 						ImageFace {
 							name string {"bar1"}
 							image_path string {"image/online/pregrid/bar_base.png"}
+							wide_x digit {1}
 							geometry rectangle {453 158 187 26}
 						}
 						ColorFace {
@@ -818,11 +862,13 @@ Project {
 								RGBA {0 0 0 0}
 								RGBA {0 0 0 0}
 							}
+							wide_x digit {1}
 							geometry rectangle {453 184 187 10}
 						}
 						ImageFace {
 							name string {"bar2"}
 							image_path string {"image/online/pregrid/bar_base.png"}
+							wide_x digit {1}
 							geometry rectangle {453 213 187 26}
 						}
 						ColorFace {
@@ -833,6 +879,7 @@ Project {
 								RGBA {0 0 0 0}
 								RGBA {0 0 0 0}
 							}
+							wide_x digit {1}
 							geometry rectangle {453 239 187 10}
 						}
 						ColorFace {
@@ -857,6 +904,7 @@ Project {
 							color [1] {
 								RGBA {255 255 255 40}
 							}
+							wide_x digit {0.5}
 							geometry rectangle {322 44 1 56}
 						}
 						ColorFace {
@@ -864,10 +912,12 @@ Project {
 							color [1] {
 								RGBA {255 255 255 40}
 							}
+							wide_x digit {1}
 							geometry rectangle {452 44 1 56}
 						}
 						RaceCourseMapFace {
 							name string {"RoomCar"}
+							wide_x digit {1}
 							geometry rectangle {460 72 172 86}
 						}
 						TextFace {
@@ -877,6 +927,8 @@ Project {
 							text_color RGBA {222 222 222 255}
 							scale_x digit {0.85}
 							scale_y digit {0.85}
+							wide_x digit {-1}
+							wide_w digit {1}
 							geometry rectangle {22 4 300 24}
 						}
 						TextFace {
@@ -886,12 +938,15 @@ Project {
 							text_color RGBA {165 165 167 255}
 							scale_x digit {0.8}
 							scale_y digit {0.8}
+							wide_x digit {-1}
+							wide_w digit {1}
 							geometry rectangle {22 25 300 16}
 						}
 						Composite {
 							name string {"Code"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {1}
 							geometry rectangle {456 5 176 36}
 							children [3] {
 								ColorFace {
@@ -926,6 +981,8 @@ Project {
 							name string {"Course"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {-1}
+							wide_w digit {1}
 							geometry rectangle {20 44 196 56}
 							children [6] {
 								TextFace {
@@ -933,6 +990,7 @@ Project {
 									font string {"hc_20"}
 									align digit {3}
 									text_color RGBA {0 0 0 255}
+									wide_w digit {1}
 									geometry rectangle {27 0 168 26}
 								}
 								TextFace {
@@ -942,6 +1000,7 @@ Project {
 									text_color RGBA {255 255 255 255}
 									scale_x digit {0.85}
 									scale_y digit {1}
+									wide_w digit {1}
 									geometry rectangle {4 28 190 28}
 								}
 								ImageFace {
@@ -974,6 +1033,7 @@ Project {
 							name string {"Laps"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_w digit {0.5}
 							geometry rectangle {225 44 95 56}
 							children [6] {
 								TextFace {
@@ -981,6 +1041,7 @@ Project {
 									font string {"hc_20"}
 									align digit {3}
 									text_color RGBA {0 0 0 255}
+									wide_w digit {0.5}
 									geometry rectangle {27 0 67 26}
 								}
 								TextFace {
@@ -990,6 +1051,7 @@ Project {
 									text_color RGBA {255 255 255 255}
 									scale_x digit {0.85}
 									scale_y digit {1}
+									wide_w digit {0.5}
 									geometry rectangle {4 28 90 28}
 								}
 								ImageFace {
@@ -1022,6 +1084,8 @@ Project {
 							name string {"Settings"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {0.5}
+							wide_w digit {0.5}
 							geometry rectangle {328 44 119 56}
 							children [6] {
 								TextFace {
@@ -1029,6 +1093,7 @@ Project {
 									font string {"hc_20"}
 									align digit {3}
 									text_color RGBA {0 0 0 255}
+									wide_w digit {0.5}
 									geometry rectangle {27 0 91 26}
 								}
 								TextFace {
@@ -1038,6 +1103,7 @@ Project {
 									text_color RGBA {255 255 255 255}
 									scale_x digit {0.85}
 									scale_y digit {1}
+									wide_w digit {0.5}
 									geometry rectangle {4 28 114 28}
 								}
 								ImageFace {
@@ -1070,6 +1136,7 @@ Project {
 							name string {"Car"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {1}
 							geometry rectangle {458 44 172 28}
 							children [6] {
 								TextFace {
@@ -1118,6 +1185,7 @@ Project {
 							name string {"Color"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {1}
 							geometry rectangle {457 159 172 54}
 							children [6] {
 								TextFace {
@@ -1166,6 +1234,7 @@ Project {
 							name string {"CarSettings"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {1}
 							geometry rectangle {458 214 172 54}
 							children [6] {
 								TextFace {
@@ -1213,6 +1282,7 @@ Project {
 						ScrollBox {
 							name string {"Players"}
 							has_script digit {1}
+							wide_w digit {2}
 							geometry rectangle {0 101 454 168}
 							children [3] {
 								ListBox {
@@ -1222,6 +1292,7 @@ Project {
 									clip digit {1}
 									direction digit {1}
 									cursor_align digit {3}
+									wide_w digit {2}
 									geometry rectangle {0 0 446 168}
 								}
 								ColorFace {
@@ -1229,6 +1300,7 @@ Project {
 									color [1] {
 										RGBA {0 0 0 90}
 									}
+									wide_x digit {2}
 									geometry rectangle {448 0 5 168}
 								}
 								ColorFace {
@@ -1236,6 +1308,7 @@ Project {
 									color [1] {
 										RGBA {90 82 77 255}
 									}
+									wide_x digit {2}
 									geometry rectangle {448 0 5 168}
 								}
 							}
@@ -1248,6 +1321,8 @@ Project {
 								RGBA {130 127 124 255}
 								RGBA {172 169 164 255}
 							}
+							wide_x digit {-1}
+							wide_w digit {2}
 							geometry rectangle {22 281 418 130}
 						}
 						TextFace {
@@ -1258,11 +1333,14 @@ Project {
 							scale_x digit {0.85}
 							scale_y digit {0.85}
 							text string {"No messages yet"}
+							wide_x digit {-1}
 							geometry rectangle {40 290 380 20}
 						}
 						ScrollBox {
 							name string {"Log"}
 							has_script digit {1}
+							wide_x digit {34}
+							wide_w digit {2}
 							geometry rectangle {34 283 404 128}
 							children [3] {
 								ListBox {
@@ -1272,6 +1350,7 @@ Project {
 									clip digit {1}
 									direction digit {1}
 									cursor_align digit {3}
+									wide_w digit {2}
 									geometry rectangle {0 0 396 128}
 								}
 								ColorFace {
@@ -1279,6 +1358,7 @@ Project {
 									color [1] {
 										RGBA {0 0 0 90}
 									}
+									wide_x digit {2}
 									geometry rectangle {398 0 5 128}
 								}
 								ColorFace {
@@ -1286,6 +1366,7 @@ Project {
 									color [1] {
 										RGBA {90 82 77 255}
 									}
+									wide_x digit {2}
 									geometry rectangle {398 0 5 128}
 								}
 							}
@@ -1297,12 +1378,15 @@ Project {
 							text_color RGBA {235 235 235 255}
 							scale_x digit {0.85}
 							scale_y digit {0.85}
+							wide_x digit {-1}
+							wide_w digit {2}
 							geometry rectangle {30 412 404 20}
 						}
 						Composite {
 							name string {"Ready"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {1}
 							geometry rectangle {506 286 80 80}
 							children [5] {
 								ImageFace {
@@ -1340,6 +1424,7 @@ Project {
 							name string {"Start"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {1}
 							geometry rectangle {506 296 80 80}
 							children [5] {
 								ImageFace {
@@ -1378,6 +1463,7 @@ Project {
 							name string {"Quick"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {1}
 							geometry rectangle {456 372 178 28}
 							children [3] {
 								ColorFace {
@@ -1407,6 +1493,7 @@ Project {
 							name string {"Chat"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {1}
 							geometry rectangle {456 402 120 28}
 							children [3] {
 								ColorFace {
@@ -1436,6 +1523,7 @@ Project {
 							name string {"Exit"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {1}
 							geometry rectangle {590 402 42 28}
 							children [2] {
 								ColorFace {
@@ -1478,6 +1566,8 @@ Project {
 							font string {"hb_24"}
 							align digit {3}
 							text_color RGBA {222 222 222 255}
+							wide_x digit {-1}
+							wide_w digit {1}
 							geometry rectangle {22 8 300 28}
 						}
 						TextFace {
@@ -1487,11 +1577,14 @@ Project {
 							text_color RGBA {165 165 167 255}
 							scale_x digit {0.9}
 							scale_y digit {0.9}
+							wide_x digit {1}
 							geometry rectangle {330 14 290 20}
 						}
 						Composite {
 							name string {"Card0"}
 							visible digit {0}
+							wide_x digit {-1}
+							wide_w digit {0.666667}
 							geometry rectangle {20 62 196 164}
 							children [10] {
 								ColorFace {
@@ -1508,6 +1601,7 @@ Project {
 									color [1] {
 										RGBA {0 0 0 110}
 									}
+									wide_w digit {0.666667}
 									geometry rectangle {0 0 196 24}
 								}
 								ColorFace {
@@ -1516,6 +1610,7 @@ Project {
 										RGBA {188 146 59 255}
 									}
 									visible digit {0}
+									wide_w digit {0.666667}
 									geometry rectangle {0 24 196 2}
 								}
 								TextFace {
@@ -1525,6 +1620,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.82}
 									scale_y digit {1}
+									wide_w digit {0.666667}
 									geometry rectangle {8 0 120 24}
 								}
 								TextFace {
@@ -1534,10 +1630,12 @@ Project {
 									text_color RGBA {165 165 167 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									wide_x digit {0.666667}
 									geometry rectangle {120 0 70 24}
 								}
 								RaceCourseMapFace {
 									name string {"Card0Car"}
+									wide_x digit {0.333333}
 									geometry rectangle {8 28 180 80}
 								}
 								TextFace {
@@ -1547,6 +1645,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 58 180 20}
 								}
 								TextFace {
@@ -1556,6 +1655,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 110 182 20}
 								}
 								TextFace {
@@ -1565,6 +1665,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
@@ -1574,6 +1675,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -1581,6 +1683,8 @@ Project {
 						Composite {
 							name string {"Card1"}
 							visible digit {0}
+							wide_x digit {-0.333333}
+							wide_w digit {0.666667}
 							geometry rectangle {222 62 196 164}
 							children [10] {
 								ColorFace {
@@ -1597,6 +1701,7 @@ Project {
 									color [1] {
 										RGBA {0 0 0 110}
 									}
+									wide_w digit {0.666667}
 									geometry rectangle {0 0 196 24}
 								}
 								ColorFace {
@@ -1605,6 +1710,7 @@ Project {
 										RGBA {188 146 59 255}
 									}
 									visible digit {0}
+									wide_w digit {0.666667}
 									geometry rectangle {0 24 196 2}
 								}
 								TextFace {
@@ -1614,6 +1720,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.82}
 									scale_y digit {1}
+									wide_w digit {0.666667}
 									geometry rectangle {8 0 120 24}
 								}
 								TextFace {
@@ -1623,10 +1730,12 @@ Project {
 									text_color RGBA {165 165 167 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									wide_x digit {0.666667}
 									geometry rectangle {120 0 70 24}
 								}
 								RaceCourseMapFace {
 									name string {"Card1Car"}
+									wide_x digit {0.333333}
 									geometry rectangle {8 28 180 80}
 								}
 								TextFace {
@@ -1636,6 +1745,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 58 180 20}
 								}
 								TextFace {
@@ -1645,6 +1755,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 110 182 20}
 								}
 								TextFace {
@@ -1654,6 +1765,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
@@ -1663,6 +1775,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -1670,6 +1783,8 @@ Project {
 						Composite {
 							name string {"Card2"}
 							visible digit {0}
+							wide_x digit {0.333333}
+							wide_w digit {0.666667}
 							geometry rectangle {424 62 196 164}
 							children [10] {
 								ColorFace {
@@ -1686,6 +1801,7 @@ Project {
 									color [1] {
 										RGBA {0 0 0 110}
 									}
+									wide_w digit {0.666667}
 									geometry rectangle {0 0 196 24}
 								}
 								ColorFace {
@@ -1694,6 +1810,7 @@ Project {
 										RGBA {188 146 59 255}
 									}
 									visible digit {0}
+									wide_w digit {0.666667}
 									geometry rectangle {0 24 196 2}
 								}
 								TextFace {
@@ -1703,6 +1820,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.82}
 									scale_y digit {1}
+									wide_w digit {0.666667}
 									geometry rectangle {8 0 120 24}
 								}
 								TextFace {
@@ -1712,10 +1830,12 @@ Project {
 									text_color RGBA {165 165 167 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									wide_x digit {0.666667}
 									geometry rectangle {120 0 70 24}
 								}
 								RaceCourseMapFace {
 									name string {"Card2Car"}
+									wide_x digit {0.333333}
 									geometry rectangle {8 28 180 80}
 								}
 								TextFace {
@@ -1725,6 +1845,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 58 180 20}
 								}
 								TextFace {
@@ -1734,6 +1855,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 110 182 20}
 								}
 								TextFace {
@@ -1743,6 +1865,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
@@ -1752,6 +1875,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -1759,6 +1883,8 @@ Project {
 						Composite {
 							name string {"Card3"}
 							visible digit {0}
+							wide_x digit {-1}
+							wide_w digit {0.666667}
 							geometry rectangle {20 234 196 164}
 							children [10] {
 								ColorFace {
@@ -1775,6 +1901,7 @@ Project {
 									color [1] {
 										RGBA {0 0 0 110}
 									}
+									wide_w digit {0.666667}
 									geometry rectangle {0 0 196 24}
 								}
 								ColorFace {
@@ -1783,6 +1910,7 @@ Project {
 										RGBA {188 146 59 255}
 									}
 									visible digit {0}
+									wide_w digit {0.666667}
 									geometry rectangle {0 24 196 2}
 								}
 								TextFace {
@@ -1792,6 +1920,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.82}
 									scale_y digit {1}
+									wide_w digit {0.666667}
 									geometry rectangle {8 0 120 24}
 								}
 								TextFace {
@@ -1801,10 +1930,12 @@ Project {
 									text_color RGBA {165 165 167 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									wide_x digit {0.666667}
 									geometry rectangle {120 0 70 24}
 								}
 								RaceCourseMapFace {
 									name string {"Card3Car"}
+									wide_x digit {0.333333}
 									geometry rectangle {8 28 180 80}
 								}
 								TextFace {
@@ -1814,6 +1945,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 58 180 20}
 								}
 								TextFace {
@@ -1823,6 +1955,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 110 182 20}
 								}
 								TextFace {
@@ -1832,6 +1965,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
@@ -1841,6 +1975,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -1848,6 +1983,8 @@ Project {
 						Composite {
 							name string {"Card4"}
 							visible digit {0}
+							wide_x digit {-0.333333}
+							wide_w digit {0.666667}
 							geometry rectangle {222 234 196 164}
 							children [10] {
 								ColorFace {
@@ -1864,6 +2001,7 @@ Project {
 									color [1] {
 										RGBA {0 0 0 110}
 									}
+									wide_w digit {0.666667}
 									geometry rectangle {0 0 196 24}
 								}
 								ColorFace {
@@ -1872,6 +2010,7 @@ Project {
 										RGBA {188 146 59 255}
 									}
 									visible digit {0}
+									wide_w digit {0.666667}
 									geometry rectangle {0 24 196 2}
 								}
 								TextFace {
@@ -1881,6 +2020,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.82}
 									scale_y digit {1}
+									wide_w digit {0.666667}
 									geometry rectangle {8 0 120 24}
 								}
 								TextFace {
@@ -1890,10 +2030,12 @@ Project {
 									text_color RGBA {165 165 167 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									wide_x digit {0.666667}
 									geometry rectangle {120 0 70 24}
 								}
 								RaceCourseMapFace {
 									name string {"Card4Car"}
+									wide_x digit {0.333333}
 									geometry rectangle {8 28 180 80}
 								}
 								TextFace {
@@ -1903,6 +2045,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 58 180 20}
 								}
 								TextFace {
@@ -1912,6 +2055,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 110 182 20}
 								}
 								TextFace {
@@ -1921,6 +2065,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
@@ -1930,6 +2075,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -1937,6 +2083,8 @@ Project {
 						Composite {
 							name string {"Card5"}
 							visible digit {0}
+							wide_x digit {0.333333}
+							wide_w digit {0.666667}
 							geometry rectangle {424 234 196 164}
 							children [10] {
 								ColorFace {
@@ -1953,6 +2101,7 @@ Project {
 									color [1] {
 										RGBA {0 0 0 110}
 									}
+									wide_w digit {0.666667}
 									geometry rectangle {0 0 196 24}
 								}
 								ColorFace {
@@ -1961,6 +2110,7 @@ Project {
 										RGBA {188 146 59 255}
 									}
 									visible digit {0}
+									wide_w digit {0.666667}
 									geometry rectangle {0 24 196 2}
 								}
 								TextFace {
@@ -1970,6 +2120,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.82}
 									scale_y digit {1}
+									wide_w digit {0.666667}
 									geometry rectangle {8 0 120 24}
 								}
 								TextFace {
@@ -1979,10 +2130,12 @@ Project {
 									text_color RGBA {165 165 167 255}
 									scale_x digit {0.8}
 									scale_y digit {0.8}
+									wide_x digit {0.666667}
 									geometry rectangle {120 0 70 24}
 								}
 								RaceCourseMapFace {
 									name string {"Card5Car"}
+									wide_x digit {0.333333}
 									geometry rectangle {8 28 180 80}
 								}
 								TextFace {
@@ -1992,6 +2145,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 58 180 20}
 								}
 								TextFace {
@@ -2001,6 +2155,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.9}
 									scale_y digit {0.9}
+									wide_w digit {0.666667}
 									geometry rectangle {8 110 182 20}
 								}
 								TextFace {
@@ -2010,6 +2165,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 128 182 16}
 								}
 								TextFace {
@@ -2019,6 +2175,7 @@ Project {
 									text_color RGBA {205 205 205 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {0.666667}
 									geometry rectangle {8 144 182 16}
 								}
 							}
@@ -2027,6 +2184,7 @@ Project {
 							name string {"Back"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {-1}
 							geometry rectangle {20 402 110 32}
 							children [5] {
 								FrameImageFace {
@@ -2087,6 +2245,7 @@ Project {
 							name string {"Previous"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {-1}
 							geometry rectangle {150 402 110 32}
 							children [5] {
 								FrameImageFace {
@@ -2147,6 +2306,7 @@ Project {
 							name string {"Next"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {-1}
 							geometry rectangle {270 402 110 32}
 							children [5] {
 								FrameImageFace {
@@ -2207,6 +2367,7 @@ Project {
 							name string {"Track"}
 							has_script digit {1}
 							can_focus digit {1}
+							wide_x digit {-1}
 							geometry rectangle {400 402 110 32}
 							children [5] {
 								FrameImageFace {
@@ -2320,6 +2481,7 @@ Project {
 								ScrollBox {
 									name string {"Scroll"}
 									has_script digit {1}
+									wide_x digit {4}
 									geometry rectangle {4 30 272 240}
 									children [3] {
 										ListBox {
@@ -2677,6 +2839,7 @@ Project {
 						Composite {
 							name string {"Wide"}
 							clip digit {1}
+							wide_w digit {2}
 							geometry rectangle {0 0 558 28}
 							children [11] {
 								ColorFace {
@@ -2742,6 +2905,8 @@ Project {
 									text_color RGBA {34 24 21 255}
 									scale_x digit {0.82}
 									scale_y digit {1}
+									wide_x digit {1}
+									wide_w digit {1}
 									geometry rectangle {292 0 240 28}
 								}
 								TextFace {
@@ -2752,6 +2917,7 @@ Project {
 									text string {"<"}
 									visible_condition digit {4}
 									visible_compare digit {4}
+									wide_x digit {1}
 									geometry rectangle {276 0 12 28}
 								}
 								TextFace {
@@ -2762,6 +2928,7 @@ Project {
 									text string {">"}
 									visible_condition digit {4}
 									visible_compare digit {4}
+									wide_x digit {2}
 									geometry rectangle {534 0 12 28}
 								}
 								TextFace {
@@ -2770,6 +2937,7 @@ Project {
 									align digit {4}
 									text_color RGBA {34 24 21 255}
 									text string {">"}
+									wide_x digit {2}
 									geometry rectangle {534 0 12 28}
 								}
 							}
@@ -2777,6 +2945,7 @@ Project {
 						Composite {
 							name string {"Side"}
 							clip digit {1}
+							wide_w digit {2}
 							geometry rectangle {0 0 410 28}
 							children [11] {
 								ColorFace {
@@ -2842,6 +3011,8 @@ Project {
 									text_color RGBA {34 24 21 255}
 									scale_x digit {0.82}
 									scale_y digit {1}
+									wide_x digit {1}
+									wide_w digit {1}
 									geometry rectangle {220 0 164 28}
 								}
 								TextFace {
@@ -2852,6 +3023,7 @@ Project {
 									text string {"<"}
 									visible_condition digit {4}
 									visible_compare digit {4}
+									wide_x digit {1}
 									geometry rectangle {204 0 12 28}
 								}
 								TextFace {
@@ -2862,6 +3034,7 @@ Project {
 									text string {">"}
 									visible_condition digit {4}
 									visible_compare digit {4}
+									wide_x digit {2}
 									geometry rectangle {386 0 12 28}
 								}
 								TextFace {
@@ -2870,6 +3043,7 @@ Project {
 									align digit {4}
 									text_color RGBA {34 24 21 255}
 									text string {">"}
+									wide_x digit {2}
 									geometry rectangle {386 0 12 28}
 								}
 							}
@@ -2877,6 +3051,7 @@ Project {
 						Composite {
 							name string {"Player"}
 							clip digit {1}
+							wide_w digit {2}
 							geometry rectangle {0 0 446 28}
 							children [16] {
 								ColorFace {
@@ -2946,6 +3121,7 @@ Project {
 									scale_x digit {0.85}
 									scale_y digit {1}
 									shadow digit {1}
+									wide_w digit {1}
 									geometry rectangle {54 4 112 24}
 								}
 								TextFace {
@@ -2955,6 +3131,7 @@ Project {
 									text_color RGBA {235 235 235 255}
 									scale_x digit {0.75}
 									scale_y digit {0.75}
+									wide_x digit {1}
 									geometry rectangle {164 1 54 14}
 								}
 								TextFace {
@@ -2964,6 +3141,7 @@ Project {
 									text_color RGBA {200 200 200 255}
 									scale_x digit {0.75}
 									scale_y digit {0.75}
+									wide_x digit {1}
 									geometry rectangle {164 13 54 14}
 								}
 								ColorFace {
@@ -2971,6 +3149,7 @@ Project {
 									color [1] {
 										RGBA {255 255 255 40}
 									}
+									wide_x digit {1}
 									geometry rectangle {219 2 1 26}
 								}
 								ColorFace {
@@ -2978,6 +3157,7 @@ Project {
 									color [1] {
 										RGBA {20 20 20 101}
 									}
+									wide_x digit {1}
 									geometry rectangle {225 3 10 22}
 								}
 								ColorFace {
@@ -2985,6 +3165,7 @@ Project {
 									color [1] {
 										RGBA {255 255 255 255}
 									}
+									wide_x digit {1}
 									geometry rectangle {225 3 10 22}
 								}
 								TextFace {
@@ -2995,6 +3176,8 @@ Project {
 									scale_x digit {0.85}
 									scale_y digit {1}
 									shadow digit {1}
+									wide_x digit {1}
+									wide_w digit {1}
 									geometry rectangle {242 4 202 24}
 								}
 								ColorFace {
@@ -3003,6 +3186,7 @@ Project {
 										RGBA {255 16 0 128}
 									}
 									visible digit {0}
+									wide_w digit {2}
 									geometry rectangle {54 13 390 5}
 								}
 							}
@@ -3010,6 +3194,7 @@ Project {
 						Composite {
 							name string {"Line"}
 							clip digit {1}
+							wide_w digit {2}
 							geometry rectangle {0 0 396 16}
 							children [3] {
 								ColorFace {
@@ -3036,6 +3221,7 @@ Project {
 									text_color RGBA {0 0 0 255}
 									scale_x digit {0.85}
 									scale_y digit {0.85}
+									wide_w digit {2}
 									geometry rectangle {96 0 298 16}
 								}
 							}

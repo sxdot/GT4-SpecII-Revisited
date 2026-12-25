@@ -3,6 +3,7 @@
 // When the page cannot be shown (a disc without the pictures, a script error) Settings > Leaderboard lists the times itself.
 
 #include "gt4r/app/app.h"
+#include "gt4r/app/game_area.h"
 #include "gt4r/app/car_picker.h"
 #include "gt4r/app/menu_painter.h"
 #include "gt4r/app/scoreboard.h"
@@ -61,7 +62,7 @@ public:
         if (!menus_ || !painter_) return;
         const float scale = float(Ui::kHeight) / 480.0f, x = (ui.width() - 640 * scale) / 2;
         painter_->draw(*menus_, x, scale);
-        if (const float cover = menus_->fade_cover(); cover > 0) ui.fill(x, 0, 640 * scale, float(Ui::kHeight), Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
+        if (const float cover = menus_->fade_cover(); cover > 0) ui.fill(0, 0, ui.width(), float(Ui::kHeight), Color{0, 0, 0, u8(std::clamp(cover, 0.0f, 1.0f) * 255.0f)});
     }
 
 private:
@@ -93,6 +94,7 @@ private:
         };
         menus_->options_changed();
         page_.install(*menus_);
+        menus_->beside = game_area::menu_side();
         menus_->start_project(LeaderboardPage::kProject);
         check();
     }

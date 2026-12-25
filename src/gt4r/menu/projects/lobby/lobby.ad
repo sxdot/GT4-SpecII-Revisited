@@ -79,6 +79,7 @@ module LobbyProject::LobbyRoot
     static before_choice = nil;
     static before_ask = nil;
     static is_wide = true;
+    static side = 0;          // how far the page reaches past its 640 on each side, as the list was laid out
 
     function setLabel(face, text)
     {
@@ -270,7 +271,7 @@ module LobbyProject::LobbyRoot
         row["chipshade"].visible = chip;
         row["mark"].visible = lobby.isMarked("rows", i);
         label.x = left;
-        label.w = (value == "" ? (is_wide ? 510 : 366) : (is_wide ? 270 : 196)) - left + 16;
+        label.w = (value == "" ? (is_wide ? 510 : 366) + 2 * side : (is_wide ? 270 : 196) + side) - left + 16;
         label.color = enabled ? ink(34, 24, 21) : ink(120, 112, 108);
         setLabel(label, detail == "" ? lobby.getLabel("rows", i) : lobby.getLabel("rows", i) + "  (" + detail + ")");
         row["value"].color = lobby.warns("rows", i) ? ink(168, 32, 16) : enabled ? ink(34, 24, 21) : ink(120, 112, 108);
@@ -338,7 +339,10 @@ module LobbyProject::LobbyRoot
         var lobby = main::lobby;
         var list = Listing::Scroll::List;
         var count = lobby.count("rows");
-        var another = fresh || lobby.number("page_serial") != page_serial;
+        var turned = LobbyRoot.wide_side != side; // (the window has another shape)
+        side = LobbyRoot.wide_side;
+        var another = fresh || turned || lobby.number("page_serial") != page_serial;
+        var at = !fresh && lobby.number("page_serial") == page_serial ? list.focus_index : lobby.number("focus");
         var changed = another || lobby.listSerial("rows") != rows_serial;
         page_serial = lobby.number("page_serial");
         rows_serial = lobby.listSerial("rows");
@@ -349,8 +353,8 @@ module LobbyProject::LobbyRoot
             is_wide = lobby.number("wide") > 0;
             Listing::bg.visible = is_wide;
             Listing::bgSide.visible = !is_wide;
-            var width = is_wide ? 566 : 418;
-            Listing::Scroll.x = is_wide ? 40 : 24;
+            var width = (is_wide ? 566 : 418) + 2 * side;
+            Listing::Scroll.x = (is_wide ? 40 : 24) - side;
             Listing::Scroll.y = is_wide ? 132 : 96;
             Listing::Scroll.w = width;
             Listing::Scroll.h = is_wide ? 280 : 308;
@@ -368,7 +372,7 @@ module LobbyProject::LobbyRoot
             list.setItemCount(count);
         if (another)
         {
-            list.focus_index = lobby.number("focus");
+            list.focus_index = at;
             list.visible_callback = onRowsShown;
             list.focus_callback = onRow;
             if (count > 0)
@@ -657,7 +661,7 @@ module LobbyProject::LobbyRoot
 
     function onTick(context)
     {
-        if (leaving || main::lobby.serial == serial)
+        if (leaving || (main::lobby.serial == serial && (page != "list" || LobbyRoot.wide_side == side)))
             return;
         var now = main::lobby.word("page");
         if (now != page)

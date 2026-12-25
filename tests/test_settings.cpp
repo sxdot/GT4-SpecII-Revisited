@@ -244,7 +244,7 @@ TEST(settings_video_round_trip) {
     CHECK(ini.serialize().find("video") == std::string::npos);
     // Every field changed comes back, and only the changed ones are written.
     v.fullscreen = true, v.vsync = false, v.limit_60fps = true, v.show_fps = true, v.dynamic_resolution = true, v.sharp_menu_models = false, v.texture_packs = false, v.texture_compression = true, v.quick_loading = false;
-    v.showroom_wheels = !v.showroom_wheels, v.stretch_16_9 = Stretch::Off;
+    v.showroom_wheels = !v.showroom_wheels, v.stretch_16_9 = Stretch::Off, v.wide_menus = false;
     v.car_detail = CarDetail::High;
     v.generate_mod_lods = true;
     v.draw_distance = DrawDistance::Unlimited;
