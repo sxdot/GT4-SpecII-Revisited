@@ -11,7 +11,7 @@
 namespace gt4r::net {
 
 // Which Spec II disc a player has, in its record (lobby.h).
-enum class SpecIIDisc : u8 { None = 0, Plain = 1, PspCars = 2, LmRestoration = 3 };
+enum class SpecIIDisc : u8 { None = 0, Plain = 1, PspCars = 2, LmRestoration = 3, PspLm = 4 }; // (PspLm: both patches' cars)
 
 // The patch's cars: its 33 own, and the two it changes (hsr2_concept_89, slr_mclaren_03).
 bool psp_patch_car(std::string_view label);

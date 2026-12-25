@@ -443,12 +443,12 @@ relay server that asks for a newer version is answered on the page by a text of 
 the relay's own update notices are not used.
 
 Every Spec II disc has the one id `gt4-specii`: v1.10, and v1.10 with the PSP cars patch, the NTSC-J intro and combined music
-patch (its cars are all v1.10's), LM Restoration V2.4, or the last two. The cars that are alike build alike (compared by digest).
+patch (its cars are all v1.10's), LM Restoration V2.4, or LM Restoration with either of the others or both. The cars that are alike build alike (compared by digest).
 The PSP cars patch adds 33 cars and changes two (`hsr2_concept_89`, `slr_mclaren_03`); LM Restoration adds none and changes 13,
 those two the same way. A car races only when every player's disc has the same make of it (`net/psp_cars.*`, `car_version`):
 the PSP patch's 33 while every player has that patch, LM Restoration's other 11 while every player has it or nobody has, the two
 while nobody has a disc without either patch, or everybody has. A player's record says which disc it is (`u8 'S'`, u8 1 plain
-or with the music patch, 2 PSP cars, 3 LM Restoration, right after the car; an older version reads 3 as no Spec II disc and
+or with the music patch, 2 PSP cars, 3 LM Restoration, 4 PSP cars and LM Restoration, right after the car; an older version reads 3 and 4 as no Spec II disc and
 goes by the car's digest alone); the car pages leave out the cars that may not race, a car already chosen is named with the
 reason, and the race does not start. The same holds for the host's CPU cars. ❓ A changed car does not cross to another disc:
 every machine builds it, its parts and its tuning from its own database, which the other disc's car is not in.

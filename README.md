@@ -141,6 +141,8 @@ No other disc image is accepted. The images the game starts, all made from Spec 
 | with the NTSC-J intro and combined music patch | `740d2f5f4c0a22842ea1fcc7d4e92a64` |
 | with the LM Restoration patch V2.4 | `f96baf355476e23e6d26447c514907ce` |
 | with LM Restoration V2.4 and the music patch | `c21581d9e8336683f59ab4cd7a3a5d60` |
+| with the PSP cars v1.0.1 and LM Restoration V2.4 | `cd5dd2e855b729e763158679590401ac` |
+| with the PSP cars v1.0.1, LM Restoration V2.4 and the music patch | `451cd866eec38ffef0e48ed448da7540` |
 
 They all race each other online; a car that a patch adds or changes races only when every player's disc has the same one.
 

@@ -161,7 +161,7 @@ std::optional<Member> decode_member(ByteSpan data) {
     while (next) {
         if (next == 'S') {
             const u8 disc = r.u8_();
-            m.disc = disc <= u8(SpecIIDisc::LmRestoration) ? SpecIIDisc(disc) : SpecIIDisc::None;
+            m.disc = disc <= u8(SpecIIDisc::PspLm) ? SpecIIDisc(disc) : SpecIIDisc::None;
         } else if (next == 'T' && (flags & 1)) {
             m.limits.tires = u16(r.u16_() & kAllTires);
         } else if (next == 'U' && (flags & 1)) {

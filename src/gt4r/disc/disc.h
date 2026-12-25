@@ -29,7 +29,7 @@ struct DiscInfo {
     Game game = Game::GT4;
     bool specii = false; // Spec II, with or without more cars: its ELF (GT4 Online's), GT4 assets and v7 scripts
     bool psp_cars = false; // Spec II with the "PSP cars" patch
-    bool lm_restoration = false; // Spec II with the "LM Restoration" patch, with the music patch or without
+    bool lm_restoration = false; // Spec II with the "LM Restoration" patch, whatever other patch is with it
     bool verified = false; // a release in the tested list with that release's files
     bool modified = false; // a release in the list whose files are not that release's
     std::string description;

@@ -35,9 +35,10 @@ bool lm_patch_car(std::string_view label) { return std::binary_search(std::begin
 
 int car_version(std::string_view label, SpecIIDisc disc) {
     const bool psp = psp_patch_car(label), lm = lm_patch_car(label);
-    if (disc == SpecIIDisc::PspCars && psp) return lm ? 1 : 2; // (1: the two that both patches change, alike)
-    if (disc == SpecIIDisc::LmRestoration && lm) return psp ? 1 : 3;
-    return 0;
+    const bool has_psp = disc == SpecIIDisc::PspCars || disc == SpecIIDisc::PspLm;
+    const bool has_lm = disc == SpecIIDisc::LmRestoration || disc == SpecIIDisc::PspLm;
+    if (psp && lm) return has_psp || has_lm ? 1 : 0; // (the two that both patches change, alike)
+    return has_psp && psp ? 2 : has_lm && lm ? 3 : 0;
 }
 
 } // namespace gt4r::net

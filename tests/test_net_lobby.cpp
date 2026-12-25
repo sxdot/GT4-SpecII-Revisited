@@ -361,9 +361,11 @@ TEST(net_lobby_psp_cars) {
 TEST(net_lobby_lm_restoration_cars) {
     using D = net::SpecIIDisc;
     net::Member m;
-    m.disc = D::LmRestoration;
-    const std::optional<net::Member> back = net::decode_member(net::encode_member(m, false));
-    CHECK(back && back->disc == D::LmRestoration);
+    for (const D d : {D::LmRestoration, D::PspLm}) {
+        m.disc = d;
+        const std::optional<net::Member> back = net::decode_member(net::encode_member(m, false));
+        CHECK(back && back->disc == d);
+    }
     struct Case {
         D host, guest;
         bool lm, both, psp; // may race: rx8_lm_01, slr_mclaren_03, enzo_ferrari_02
@@ -371,7 +373,9 @@ TEST(net_lobby_lm_restoration_cars) {
     for (const Case& c : {Case{D::LmRestoration, D::LmRestoration, true, true, true}, Case{D::LmRestoration, D::Plain, false, false, true},
                           Case{D::Plain, D::LmRestoration, false, false, true}, Case{D::LmRestoration, D::PspCars, false, true, false},
                           Case{D::Plain, D::Plain, true, true, true}, Case{D::PspCars, D::PspCars, true, true, true},
-                          Case{D::PspCars, D::Plain, true, false, false}}) {
+                          Case{D::PspCars, D::Plain, true, false, false}, Case{D::PspLm, D::PspLm, true, true, true},
+                          Case{D::PspLm, D::Plain, false, false, false}, Case{D::PspLm, D::PspCars, false, true, true},
+                          Case{D::LmRestoration, D::PspLm, true, true, false}}) {
         Pair p;
         CHECK(p.ok);
         if (!p.ok) return;
