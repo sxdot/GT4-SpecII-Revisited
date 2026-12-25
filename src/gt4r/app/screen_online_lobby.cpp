@@ -1175,7 +1175,7 @@ private:
         watch_packages_.clear(), watch_asked_.clear();
         watch_name_.clear(), watch_note_.clear(), watched_round_ = 0;
     }
-    void watch_failed(const std::string& why) {
+    void watch_failed(std::string why) { // (a copy: it may be the client's own text)
         stop_watching();
         internet_note_ = why;
         status(why, true);

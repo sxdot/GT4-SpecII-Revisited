@@ -6485,7 +6485,7 @@ private:
     // (0x3D9998).
     void update_panel(App& app, double dt) {
         // (0x3D8C18: the commands' panel only while the player's car is followed and out of the pits)
-        const bool up = race_ && hud_ && race_->watched() && !race_->replaying() && !monitor_ && !quick_ && race_->world().pit_stage(0) == 0 && race_->display_car() == 0;
+        const bool up = race_ && hud_ && race_->watched() && !(online_ && online_->watching()) && !race_->replaying() && !monitor_ && !quick_ && race_->world().pit_stage(0) == 0 && race_->display_car() == 0;
         if (!up) return panel_.reset();
         if (!panel_ && load_monitor_movie(app)) {
             panel_ = std::make_unique<race::StrobePlayer>(monitor_movie_, [](const std::string&, const std::vector<race::StrobePlayer::Value>&) {
