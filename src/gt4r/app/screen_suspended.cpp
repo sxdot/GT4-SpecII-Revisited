@@ -261,7 +261,11 @@ void SuspendPrompt::open(const rs::SuspendedRun& run) {
     choice_ = Choice::None;
     PageQuestion::Question q;
     q.title = "Suspended Race", q.yes = "Resume", q.other = "Start New Race", q.no = "Cancel", q.yes_first = true;
-    q.lines = {rs::run_title(run), rs::run_detail(run), "Starting a new race deletes it."};
+    const std::string title = rs::run_title(run); // "course / car - lap 3"
+    const size_t cut = title.find(" / ");
+    q.lines = {title.substr(0, cut)};
+    if (cut != std::string::npos) q.lines.push_back(title.substr(cut + 3));
+    q.lines.push_back("Starting a new race deletes it.");
     q.on_yes = [this] { choice_ = Choice::Resume; };
     q.on_other = [this] { choice_ = Choice::StartAnyway; };
     q.on_no = [this] { choice_ = Choice::Cancel; };

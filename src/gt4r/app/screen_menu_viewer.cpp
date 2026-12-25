@@ -583,11 +583,12 @@ private:
                     if (audio::AppSound* sound = app.sound()) sound->menu().stop_music(), sound->menu().stop_stream();
                     cover(app, make_race_screen(app, start));
                 }
-            } else if (c == SuspendPrompt::Choice::Cancel) {
-                pending_start_.reset();
+            } else if (c == SuspendPrompt::Choice::Cancel) { // (as a race left before its start: the menus it was asked for from)
                 menu::GameState& g = runtime_->game();
+                g.next_sequence.clear(); // (else the race is asked for again)
+                if (pending_start_) g.last_sequence = pending_start_->sequence;
+                pending_start_.reset();
                 if (g.next_menu_project.empty()) g.next_menu_project = g.major_menu_project.empty() ? std::string("arcade") : g.major_menu_project;
-                runtime_->advance();
             }
             return;
         }

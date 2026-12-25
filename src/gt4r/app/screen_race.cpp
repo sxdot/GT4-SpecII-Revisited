@@ -1504,7 +1504,7 @@ public:
             run_id_ = race::suspend::format_run_id(gt3r::race::suspend::new_run_id());
         }
         meta.run_id = run_id_;
-        const std::string label = setup_.course + " / " + car_name(0) + " - lap " +
+        const std::string label = (app_ ? course_title(*app_, setup_.course) : setup_.course) + " / " + car_name(0) + " - lap " +
                                   std::to_string(flow_.car(0).laps_done + 1);
         meta.display = race::suspend::suspend_display_text(label);
         fill_launch_shell(meta.launch, menus);
