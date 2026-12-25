@@ -44,7 +44,13 @@ void fit(LiveWidget& w, float side) {
         if (const float more = side - w.data.number("wide_done"); std::fabs(more) > 0.001f) {
             if (const std::optional<Rect> g = w.data.rect("geometry")) {
                 if (x != 0) number(w, "x", g->x + x * more);
-                if (width != 0) number(w, "w", g->w + width * more);
+                if (width != 0) {
+                    const float now = g->w + width * more;
+                    number(w, "w", now);
+                    // (A face takes its share of its parent's new size, packing.cpp: here each says itself how it follows.)
+                    for (const std::shared_ptr<LiveWidget>& c : w.children)
+                        if (c->data.has("pack_pw")) number(*c, "pack_pw", now);
+                }
             }
             number(w, "wide_done", side);
         }

@@ -41,6 +41,7 @@
 #include <map>
 #include <unordered_map>
 #include <set>
+#include <utility>
 
 namespace gt4r {
 
@@ -276,7 +277,8 @@ private:
         // (On a page that reaches the sides itself, what is over its 640 or ends at them goes on too: the lobby's backgrounds. The
         // map's pieces scroll past those: only what covers it all.)
         const float end = at.x + at.w;
-        const bool whole = at.x <= 0.5f && end >= 639.5f, inner = whole || page_ != "TopRoot";
+        const bool across = at.x <= 0.5f - page_side_ && end >= 639.5f + page_side_, over = std::fabs(at.x) <= 0.5f && std::fabs(end - 640) <= 0.5f;
+        const bool whole = across || over, inner = over || page_ != "TopRoot";
         const float left = inner && at.x > -page_side_ + 0.5f ? 0 : -page_side_, right = inner && end < 640 + page_side_ - 0.5f ? 640 : 640 + page_side_;
         if (!whole && at.h < 100 && at.w < 200) return b;
         // (One that covers part of the page only where it ends just at the edge: not one that is scrolled past it.)

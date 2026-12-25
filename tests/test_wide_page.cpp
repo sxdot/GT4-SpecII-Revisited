@@ -5,6 +5,7 @@
 
 #include "gt4r/menu/lobby_page.h"
 #include "gt4r/menu/runtime.h"
+#include "gt4r/menu/runtime_internal.h"
 #include "gt4r/menu/transform.h"
 #include "gt4r/menu/wide_page.h"
 
@@ -29,7 +30,11 @@ const char* kPage = R"(Project {
 		RootWindow {
 			name string {"Top"}
 			wide_page digit {240}
-			children [3] {
+			children [4] {
+				Composite { name string {"box"} wide_w digit {2} geometry rectangle {0 50 400 40} children [2] {
+					ColorFace { name string {"start"} geometry rectangle {40 0 100 40} }
+					ColorFace { name string {"end"} wide_x digit {2} geometry rectangle {300 0 100 40} }
+				} }
 				ColorFace { name string {"across"} wide_x digit {-1} wide_w digit {2} geometry rectangle {20 0 600 40} }
 				ColorFace { name string {"right"} wide_x digit {1} geometry rectangle {500 0 100 40} }
 				ColorFace { name string {"middle"} geometry rectangle {100 0 100 40} }
@@ -70,6 +75,10 @@ TEST(wide_page_follows_the_sides_and_comes_back) {
         CHECK(menu::wide_side(*top) == 100);
         CHECK(is(*top->child("across"), -80, 800) && is(*top->child("right"), 600, 100) && is(*top->child("middle"), 100, 100));
     }
+    // What is in a wider box goes only where it says (not by its share of the box as well).
+    const std::shared_ptr<menu::LiveWidget> box = top->child("box");
+    menu::pack_page(*top, false);
+    CHECK(is(*box, 0, 600) && is(*box->child("start"), 40, 100) && is(*box->child("end"), 500, 100));
     // A copy of a widget laid out wide follows from there.
     const std::shared_ptr<menu::LiveWidget> copy = top->child("across")->copy();
     copy->name = "copy";
