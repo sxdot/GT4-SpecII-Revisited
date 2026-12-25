@@ -66,7 +66,7 @@ struct World {
         Session session;
         net::Lobby lobby{session};
         std::optional<net::OnlineRace> race;
-        Machine() { session.set_disc({"gt4-specii", "GT4 Spec II"}); }
+        Machine() { session.set_disc({"gt4-specii", "GT4 Spec II"}), session.set_game_tag(net::game_tag()); } // (as online_setup)
     };
     gt3r::net::RelayServer server;
     std::vector<std::unique_ptr<Machine>> m;
