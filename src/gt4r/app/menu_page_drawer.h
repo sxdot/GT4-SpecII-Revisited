@@ -307,7 +307,7 @@ private:
         };
         for (const auto& p : kPainted)
             if (path == p.name) return p.strip;
-        if (path.starts_with("image/memcard/") && path.ends_with("_title.png")) return {14, 14};
+        if ((path.starts_with("image/memcard/") && path.ends_with("_title.png")) || (path.starts_with("image/labo/") && path.find("/title_") != std::string::npos)) return {14, 14};
         return {kAll, kAll};
     }
     // The page's whole rectangle grown to the screen's width in its shape (a movie behind a page).
@@ -1219,7 +1219,7 @@ private:
         if (clips && !(&live == root_ && page_side_ > 0)) { // (a wide page's own clip is `clip` already)
             Rect box = bounds(at);
             // Arcade's rows of makers, years and cars go on past the 640 on a wide screen.
-            const bool row = wide && beside > 0 && page_level() && box.w >= 560 && box.x + box.w >= 639.5f && box.x + box.w <= 640.5f && clip.x + clip.w >= 639.5f &&
+            const bool row = wide && beside > 0 && &live != root_ && page_level() && box.w >= 560 && box.x + box.w >= 639.5f && box.x + box.w <= 640.5f && clip.x + clip.w >= 639.5f &&
                              (page_ == "MakerRoot" || page_ == "HistoryRoot" || page_ == "CarRoot");
             if (row) {
                 const float x0 = box.x <= 0.5f ? -beside : box.x;
