@@ -272,7 +272,7 @@ private:
     };
     Beyond beyond(const Rect& at, const Rect& clip) const {
         Beyond b;
-        if (!wide || beside <= 0 || !page_level()) return b;
+        if (!wide || beside <= 0 || row_open_ || !page_level()) return b;
         // (On a page that reaches the sides itself, what is over its 640 or ends at them goes on too: the lobby's backgrounds. The
         // map's pieces scroll past those: only what covers it all.)
         const float end = at.x + at.w;
@@ -286,10 +286,32 @@ private:
         if (b.right < 0.01f) b.right = 0;
         return b;
     }
+    // How much of a picture's side goes on to the screen's edge, in the page's units: as much as there is (nothing would be drawn
+    // twice that is easily seen), but of one with writing or an object painted near its side only the bare strip before that,
+    // drawn as wide as the place is.
+    struct Strip {
+        float left, right;
+    };
+    static Strip bare_strip(const std::string& path) {
+        static constexpr float kAll = 10000;
+        static constexpr struct {
+            const char* name;
+            Strip strip;
+        } kPainted[] = {
+            {"image/online/home/home_bg.png", {14, kAll}},     {"image/gtmode/home/statusbg.png", {14, 12}},
+            {"image/labo/folder_bg.png", {14, kAll}},          {"image/gtmode/home/garage_bg.png", {12, kAll}},
+            {"image/arcade/maker/car_leftbar.png", {40, kAll}}, {"image/arcade/game/plate_a.png", {8, kAll}},
+            {"image/arcade/game/plate_c.png", {kAll, 8}},      {"image/arcade/game/plate_d4.png", {kAll, 8}},
+        };
+        for (const auto& p : kPainted)
+            if (path == p.name) return p.strip;
+        if (path.starts_with("image/memcard/") && path.ends_with("_title.png")) return {14, 14};
+        return {kAll, kAll};
+    }
     // The page's whole rectangle grown to the screen's width in its shape (a movie behind a page).
     std::optional<Rect> grown_whole(const Rect& at) const {
         if (!wide || beside <= page_side_ || !page_level() || at.x > 0.5f || at.x + at.w < 639.5f || at.y > 0.5f || at.y + at.h < 447.5f) return std::nullopt;
-        const float k = (640 + 2 * beside) / 640;
+        const float k = (640 + 2 * beside) / 640 * 1.01f; // (a little more: the films end in a black line)
         return Rect{320 + (at.x - 320) * k, 240 + (at.y - 240) * k, at.w * k, at.h * k};
     }
 
@@ -1079,11 +1101,11 @@ private:
         }
         const bool add = w.number("blend") != 0;
         // The line of help under a page goes on to the screen's edges, so more of a long one shows at once.
-        if (t == "ToolTipFace" && wide && beside > page_side_ && page_level() && at.x <= 0.5f && at.x + at.w >= 639.5f && clip.x <= 0.5f && clip.x + clip.w >= 639.5f) {
+        if (t == "ToolTipFace" && wide && at.x > 0.5f - beside && page_level() && at.x <= 0.5f && at.x + at.w >= 639.5f && clip.x <= 0.5f && clip.x + clip.w >= 639.5f) {
             const float to = std::max(std::min(beside, 240.0f), -at.x);
             Rect full = at;
             full.x = -to, full.w = 640 + 2 * to;
-            const Rect open = open_clip(clip);
+            const Rect open{std::min(clip.x, -beside), clip.y, 640 + 2 * beside, clip.h};
             set_clip(open);
             help_line(live, w, full, face, open);
             set_clip(clip);
@@ -1149,13 +1171,14 @@ private:
                     image(w.text("image_path"), to, tint, face, add, part, w.number("from_disk") != 0, chunk, base_at.w, false);
                 };
                 set_clip(open_clip(clip));
+                const Strip strip = bare_strip(w.text("image_path"));
                 if (more.left > 0) {
-                    const float k = std::min(more.left / at.w, 1.0f);
+                    const float k = std::min(std::min(more.left, strip.left) / at.w, 1.0f);
                     const SDL_FPoint part[4] = {between(c[0], c[1], k), c[0], c[3], between(c[3], c[2], k)};
                     side({at.x - more.left, at.y, more.left, at.h}, part, 0, 3);
                 }
                 if (more.right > 0) {
-                    const float k = std::min(more.right / at.w, 1.0f);
+                    const float k = std::min(std::min(more.right, strip.right) / at.w, 1.0f);
                     const SDL_FPoint part[4] = {c[1], between(c[1], c[0], k), between(c[2], c[3], k), c[2]};
                     side({at.x + at.w, at.y, more.right, at.h}, part, 1, 2);
                 }
@@ -1189,12 +1212,23 @@ private:
         }
 
         Rect inner = clip;
+        bool opened = false;
         const bool clips = w.has("clip") ? w.number("clip") != 0 : menu::clips_by_default(t);
         if (clips && !(&live == root_ && page_side_ > 0)) { // (a wide page's own clip is `clip` already)
-            inner = menu::cut(clip, bounds(at));
+            Rect box = bounds(at);
+            // Arcade's rows of makers, years and cars go on past the 640 on a wide screen.
+            const bool row = wide && beside > 0 && page_level() && box.w >= 560 && box.x + box.w >= 639.5f && box.x + box.w <= 640.5f && clip.x + clip.w >= 639.5f &&
+                             (page_ == "MakerRoot" || page_ == "HistoryRoot" || page_ == "CarRoot");
+            if (row) {
+                const float x0 = box.x <= 0.5f ? -beside : box.x;
+                box.w = 640 + beside - x0, box.x = x0;
+                inner = menu::cut(open_clip(clip), box);
+                opened = page_ != "CarRoot";
+            } else inner = menu::cut(clip, box);
             if (inner.w <= 0 || inner.h <= 0) return;
             set_clip(inner);
         }
+        const bool was_open = std::exchange(row_open_, row_open_ || opened);
         const bool open_menu = t == "OptionMenu" && w.number("is_popuped") != 0;
         // A texture pack's plate (a picture that fills its box, not drawn wider): the pictures over it are drawn to match it, the
         // A-spec and B-spec over an event ticket's. Not the whole page's background.
@@ -1214,6 +1248,7 @@ private:
             }
             widget(*c, at, opacity, inner, state, over);
         }
+        row_open_ = was_open;
         if (clips) set_clip(clip);
     }
 
@@ -1256,6 +1291,7 @@ private:
     const menu::KanjiFont* kanji_ = nullptr;                           // the drawn project's
     float ox_ = 0, oy_ = 0, scale_ = 1;
     float page_side_ = 0;              // how far the drawn page itself reaches past the 640 (menu/wide_page.h)
+    bool row_open_ = false;            // in a row that goes on past the 640 by itself
     bool extends_ = false;             // a page is being drawn, not a widget by itself
     Affine base_;                      // the page's own transform (a transition's)
     const LiveWidget* root_ = nullptr; // the drawn page
