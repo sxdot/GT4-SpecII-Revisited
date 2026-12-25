@@ -269,7 +269,7 @@ TEST(gtrw_road_lookups) {
     for (float z : {0.0f, 380.0f}) {
         r.wall_vertices.push_back({{12, 0, z}, 3});
         r.wall_vertices.push_back({{12, 0, z + 20}, 1});
-        r.wall_vertices.push_back({{14, 0, z + 20}, u32(u16(s16(-2)))});
+        r.wall_vertices.push_back({{14, 0, z + 20}, u32(u16(s16(-3)))});
     }
     for (int i = 0; i < 4; ++i) {
         course::Runway::Checkpoint c;
@@ -283,7 +283,7 @@ TEST(gtrw_road_lookups) {
         CHECK(first + count <= r.wall_indices.size());
         return std::set<int>(r.wall_indices.begin() + first, r.wall_indices.begin() + first + count);
     };
-    CHECK(walls(0) == (std::set<int>{0, 1, 2}));
+    CHECK(walls(0) == (std::set<int>{0, 2})); // (the segment across the chain's end, z 20, is out of reach)
     CHECK(walls(n).empty()); // (the middle of the strip, z 200)
     CHECK(walls(2 * n - 1) == (std::set<int>{3, 4, 5}));
     const auto pairs = [&r](size_t c) {
