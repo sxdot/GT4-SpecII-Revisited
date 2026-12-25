@@ -136,6 +136,8 @@ public:
     }
     void render(App& app, Ui& ui) override {
         if (face_) return face_render(app, ui);
+        // (Drawn once before the first update, which reads the menu pages: what is drawn here stays while they are read.)
+        if (available_ && !face_tried_ && LobbyFace::wanted(app)) return ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
         lobby_render(ui);
         if (page() == kPageLobby) draw_chat(ui);
         if (chat_keys_.is_open()) chat_keys_.draw(ui, chat_input_);
