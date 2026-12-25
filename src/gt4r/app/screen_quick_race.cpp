@@ -33,6 +33,8 @@
 #include "gt4r/app/text_field.h"
 
 #include "base/log.h"
+#include "gt4r/formats/course/course_file.h"
+#include "gt4r/formats/course/runway_gtrw.h"
 #include "gt4r/formats/db/race_events.h"
 #include "gt4r/formats/db/race_labels.h"
 #include "gt4r/menu/game.h"
@@ -530,6 +532,26 @@ private:
         if (int(custom_.opponents.size()) > most) custom_.opponents.resize(size_t(std::max(0, most)));
         if (custom_.place > int(custom_.opponents.size())) custom_.place = -1;
     }
+    // Arcade's scripts look a course up in a table of their own (CourseData in share/course_define: GameRoot.set_enemy_cars
+    // asks its length), where a mod's course is not: it gets an entry there, its length from its road.
+    void add_mod_course(script::Vm& vm, const std::string& label) {
+        const std::vector<db::SpecDb::ModCourse>& mods = app_.db()->mod_courses();
+        if (std::none_of(mods.begin(), mods.end(), [&](const db::SpecDb::ModCourse& m) { return m.id && m.label == label; })) return;
+        const std::shared_ptr<script::Module> table = vm.lookup("ArcadeProject::CourseData").as<script::Module>();
+        const Value cls = vm.lookup("ArcadeProject::CourseData::ArcadeCourse");
+        if (!table || cls.is_nil()) return;
+        auto [it, fresh] = mod_lengths_.try_emplace(label, 0.0f);
+        if (fresh) try {
+                if (const std::optional<Bytes> data = app_.vfs()->read("crs/" + label))
+                    if (const std::optional<course::Runway> road = course::course_road(course::CourseFile::parse(*data), *data)) it->second = road->length;
+            } catch (const std::exception& e) {
+                LOG_WARN("Quick race: the length of %s: %s", label.c_str(), e.what());
+            }
+        // (the code, the length, the height, a reverse, the 2 Player Battle, Arcade; the script asks for "r_x" as "x")
+        for (const std::string& name : {label, label.starts_with("r_") ? label.substr(2) : label})
+            if (!table->find(name))
+                table->define(name, vm.call(cls, std::vector<Value>{Value::string(name), Value::number(it->second), Value::number(0), Value::integer(0), Value::integer(0), Value::integer(1)}));
+    }
     // `count` opponents as Arcade draws them for the player's car on the course at Arcade's level (GameRoot.set_enemy_cars in
     // Arcade's own script: MCarData.PickUpEnemyCars around the car's evaluation); places past what it drew keep their cars.
     void fill_like_arcade(int count) {
@@ -548,6 +570,7 @@ private:
             set("ArcadeProject::GameRoot", "current_game", Value::string("SingleRace"));
             q.course = custom_.course, q.car = custom_.car.label, q.paint = custom_.car.paint, q.enemy_level = std::clamp(fill_level_, -10, 10);
             q.difficulty = "NORMAL", q.overwrite_enemy_num = 0, q.max_entry = count + 1, q.entries.clear(), q.entry_paints.clear();
+            add_mod_course(vm, custom_.course);
             call(vm, "ArcadeProject::GameRoot::set_enemy_cars", {Value::string(custom_.course)});
             std::vector<PickedCar> drawn;
             for (int i = 1; i <= q.overwrite_enemy_num && i < int(q.entries.size()); ++i)
@@ -791,6 +814,7 @@ private:
         int max_entry = int(call(vm, "main::menu::MCourseData::GetMaxCarNum", {Value::string(e.course)}).as_float());
         if (call(vm, "main::menu::MCarData::GetOpenModelType", {Value::string(car_.label)}).as_float() == 2 && max_entry > 2) max_entry = 2;
         q.max_entry = std::max(1, max_entry);
+        add_mod_course(vm, e.course);
         call(vm, "ArcadeProject::GameRoot::set_enemy_cars", {Value::string(e.course)});
         // Every entry through ShiftCarCode (the dirt and snow versions).
         const Value game = vm.lookup("main::game");
@@ -953,6 +977,7 @@ private:
     bool manual_ = false, free_run_ = false, script_start_ = false;
     int level_ = 0, laps_ = 0;
     std::map<std::string, bool> has_races_;
+    std::map<std::string, float> mod_lengths_; // add_mod_course: the mods' courses' lengths, metres
     std::unique_ptr<menu::Runtime> probe_;      // menus for the natives' answers on the setup page
     std::unique_ptr<menu::Runtime> race_menus_; // the last race's
     // The custom race.
