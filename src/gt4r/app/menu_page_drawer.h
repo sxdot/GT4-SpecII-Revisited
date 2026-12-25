@@ -273,8 +273,11 @@ private:
     Beyond beyond(const Rect& at, const Rect& clip) const {
         Beyond b;
         if (!wide || beside <= 0 || !page_level()) return b;
-        const float left = -page_side_, right = 640 + page_side_, end = at.x + at.w;
-        const bool whole = at.x <= left + 0.5f && end >= right - 0.5f;
+        // (On a page that reaches the sides itself, what is over its 640 or ends at them goes on too: the lobby's backgrounds. The
+        // map's pieces scroll past those: only what covers it all.)
+        const float end = at.x + at.w;
+        const bool whole = at.x <= 0.5f && end >= 639.5f, inner = whole || page_ != "TopRoot";
+        const float left = inner && at.x > -page_side_ + 0.5f ? 0 : -page_side_, right = inner && end < 640 + page_side_ - 0.5f ? 640 : 640 + page_side_;
         if (!whole && at.h < 100 && at.w < 200) return b;
         // (One that covers part of the page only where it ends just at the edge: not one that is scrolled past it.)
         if (clip.x <= left + 0.5f && at.x <= left + 0.5f && end > left + 0.5f && (whole || at.x >= left - 2)) b.left = std::max(at.x + beside, 0.0f);
@@ -982,6 +985,28 @@ private:
         if (tip_clip) set_clip(clip);
     }
 
+    // A tool tip face: the line it was given, or the focused widget's own.
+    void help_line(const LiveWidget& live, const Widget& w, const Rect& at, float face, const Rect& clip) {
+        if (w.number("detached") != 0 || !w.text("value").empty() || !w.text("text").empty() || w.has("key")) return text(w, at, face, clip, &live);
+        // An attached tip: the focused widget's own tool tip (0x235CF8 on focus entry: the root's focus
+        // +0xC8, its `tooltip` flag +0x98 bit 25 and `tooltip_key` +0x8C; no parent's), none without.
+        Widget tip = w;
+        auto put = [&tip](const char* name, const std::string& value) {
+            for (menu::Property& p : tip.properties)
+                if (p.name == name) return void(p.values = {value});
+            menu::Property p;
+            p.name = name, p.type = "string", p.values = {value};
+            tip.properties.push_back(p);
+        };
+        LiveWidget* page = const_cast<LiveWidget&>(live).page();
+        std::shared_ptr<LiveWidget> focus = page ? page->focus.lock() : nullptr;
+        if (const LiveWidget* f = focus.get(); f && f->data.number("tooltip") != 0 && !f->data.text("tooltip_key").empty()) {
+            put("key", f->data.text("tooltip_key"));
+            if (LiveWidget* fp = const_cast<LiveWidget*>(f)->page()) put("key_page", fp->name);
+        }
+        text(tip, at, face, clip, &live);
+    }
+
     // A face is drawn in its parent's state, any other widget in its own (0x231508), shown by its condition (0x265DC8).
     void widget(const LiveWidget& live, const Rect& parent, float opacity, const Rect& clip, int parent_state, bool on_plate = false) {
         const Widget& w = live.data;
@@ -1053,6 +1078,17 @@ private:
             for (Rgba& c : colors) c.a = u8(std::lround(own_alpha * 255));
         }
         const bool add = w.number("blend") != 0;
+        // The line of help under a page goes on to the screen's edges, so more of a long one shows at once.
+        if (t == "ToolTipFace" && wide && beside > page_side_ && page_level() && at.x <= 0.5f && at.x + at.w >= 639.5f && clip.x <= 0.5f && clip.x + clip.w >= 639.5f) {
+            const float to = std::max(std::min(beside, 240.0f), -at.x);
+            Rect full = at;
+            full.x = -to, full.w = 640 + 2 * to;
+            const Rect open = open_clip(clip);
+            set_clip(open);
+            help_line(live, w, full, face, open);
+            set_clip(clip);
+            return;
+        }
         const Beyond more = w.number("round") == 0 && (t == "ColorFace" || t == "ImageFace") ? beyond(at, clip) : Beyond{};
         if (t == "ColorFace") {
             if (more) {
@@ -1127,25 +1163,8 @@ private:
             }
         }
         else if (t == "FrameImageFace") frame(w, at, colors, face, add);
-        else if (t == "ToolTipFace" && w.number("detached") == 0 && w.text("value").empty() && w.text("text").empty() && !w.has("key")) {
-            // An attached tip: the focused widget's own tool tip (0x235CF8 on focus entry: the root's focus
-            // +0xC8, its `tooltip` flag +0x98 bit 25 and `tooltip_key` +0x8C; no parent's), none without.
-            Widget tip = w;
-            auto put = [&tip](const char* name, const std::string& value) {
-                for (menu::Property& p : tip.properties)
-                    if (p.name == name) return void(p.values = {value});
-                menu::Property p;
-                p.name = name, p.type = "string", p.values = {value};
-                tip.properties.push_back(p);
-            };
-            LiveWidget* page = const_cast<LiveWidget&>(live).page();
-            std::shared_ptr<LiveWidget> focus = page ? page->focus.lock() : nullptr;
-            if (const LiveWidget* f = focus.get(); f && f->data.number("tooltip") != 0 && !f->data.text("tooltip_key").empty()) {
-                put("key", f->data.text("tooltip_key"));
-                if (LiveWidget* fp = const_cast<LiveWidget*>(f)->page()) put("key_page", fp->name);
-            }
-            text(tip, at, face, clip, &live);
-        } else if (t == "TextFace" || t == "InputTextFace" || t == "InputNumberFace" || t == "ToolTipFace" || t == "TextBoxFace")
+        else if (t == "ToolTipFace") help_line(live, w, at, face, clip);
+        else if (t == "TextFace" || t == "InputTextFace" || t == "InputNumberFace" || t == "TextBoxFace")
             text(w, at, face, clip, &live, t == "InputTextFace" && (state & menu::kFocus));
         else if (t == "ColorChipFace") {
             chip(w, at, face, colors);

@@ -250,8 +250,10 @@ public:
         }
         const char* states = state_ == kFocusBits ? "focused" : state_ == kActive ? "active" : state_ == kInsensitive ? "unavailable" : "at rest";
         if (project_ && full_ && page_sel_ < int(pages_.size())) {
-            // The page over the whole height (4:3).
-            const float scale = float(Ui::kHeight) / 480.0f;
+            // The page over the whole height, as wide as the running menus show it.
+            const float scale = float(Ui::kHeight) / 480.0f, side = game_area::menu_side();
+            drawer_->beside = side, drawer_->wide = side > 0;
+            menu::fit_wide(*pages_[size_t(page_sel_)], side);
             ui.fill(0, 0, ui.width(), Ui::kHeight, {0, 0, 0});
             drawer_->draw(*project_, *pages_[size_t(page_sel_)], (ui.width() - 640 * scale) / 2, 0, scale, state_);
             return;
@@ -1068,7 +1070,7 @@ private:
     // window: in the window's corner beside it. Moved down clear of the on-screen controls.
     // `whole`: outside the game area, drawn across the whole window.
     gt3r::UiRect menu_button_rect(App& app, const Ui& ui, float x, float w, bool& whole) const {
-        constexpr float kEdge = 6, kH = Ui::kHeight, kTall = 22;
+        constexpr float kEdge = 6, kH = Ui::kHeight, kTall = 26;
         float wx0 = 0;         // the window's left edge, in UI units
         float safe_x0 = -1e9f; // phones and tablets: the left edge clear of an iPhone's camera housing and the rounded corners
         int ww = 0, wh = 0;
@@ -1081,12 +1083,15 @@ private:
                 if (SDL_RenderCoordinatesFromWindow(app.renderer(), sa.x, sa.y, &sx, &sy)) safe_x0 = sx;
             }
         }
-        const float room = w + kEdge + 2;
+        const float room = w + kEdge - 3; // (what a page has in its own corner starts a little inside it)
         const float left = std::max(x >= room ? 0.0f : std::min(wx0, 0.0f), safe_x0);
         gt3r::UiRect b{left + kEdge, kEdge, w, kTall};
         if (x - left < room) {
-            const menu::OverPage at = menu::app_button_over_page(page_id().first);
-            b.x = std::max(x + std::round(at.x * kH / 480), safe_x0 + kEdge), b.y = std::round(at.y * kH / 480);
+            const std::string project = page_id().first;
+            const menu::OverPage at = menu::app_button_over_page(project);
+            // (A page that reaches the sides: still in the screen's corner, only lower where the page has something there.)
+            if (!game_area::g_wide_menus || x <= 0 || project == "prologue") b.x = std::max(x + std::round(at.x * kH / 480), safe_x0 + kEdge);
+            b.y = std::round(at.y * kH / 480);
         }
         const std::vector<SDL_FRect> controls = app.touch_control_bounds();
         for (bool again = true; again;) { // (each move goes down, so once below a control it stays below it)
@@ -1131,9 +1136,9 @@ private:
         // not shown; it is back with the focus out of the ring.
         if (!select_is_ours()) return void(button_shown_ = false);
         const std::string icon = select_icon();
-        const float icon_w = icon.empty() ? 0 : std::ceil(Ui::text_width(icon, 2)), before = icon.empty() ? 0 : icon_w + 9;
+        const float icon_w = icon.empty() ? 0 : std::ceil(Ui::text_width(icon, 2)), before = icon.empty() ? 0 : icon_w + 7;
         bool whole = false;
-        const gt3r::UiRect to = menu_button_rect(*app_, ui, x, before + (icon.empty() ? 56.0f : 42.0f), whole);
+        const gt3r::UiRect to = menu_button_rect(*app_, ui, x, before + (icon.empty() ? 58.0f : 44.0f), whole);
         const gt3r::UiRect b = menu_button_ = slide_menu_button(to);
         float mx = 0, my = 0;
         const bool hover = app_->mouse_at(mx, my) && b.contains(mx, my);
@@ -1145,7 +1150,7 @@ private:
                 ui.button(d, {}, hover, false);
                 ui.text(d.x + (icon.empty() ? 8 : before + 2), d.y + (d.h - Ui::kChar) / 2, "R-Spec", colors::kText);
             }
-            if (!icon.empty()) ui.text_big(d.x + 6, d.y + (d.h - 2 * Ui::kChar) / 2, icon, 2, game ? Color{24, 20, 10} : colors::kText);
+            if (!icon.empty()) ui.text_big(d.x + 7, d.y + (d.h - 2 * Ui::kChar) / 2 + 0.5f, icon, 2, game ? Color{24, 20, 10} : colors::kText);
         };
         if (whole) app_->touch_overlay().draw_whole_window(ui, draw);
         else draw(0, 0);

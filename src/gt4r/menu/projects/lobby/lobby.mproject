@@ -530,7 +530,6 @@ Project {
 						ScrollBox {
 							name string {"Scroll"}
 							has_script digit {1}
-							wide_x digit {40}
 							geometry rectangle {40 132 566 280}
 							children [3] {
 								ListBox {
@@ -1282,6 +1281,7 @@ Project {
 						ScrollBox {
 							name string {"Players"}
 							has_script digit {1}
+							wide_x digit {-1}
 							wide_w digit {2}
 							geometry rectangle {0 101 454 168}
 							children [3] {
@@ -1339,7 +1339,7 @@ Project {
 						ScrollBox {
 							name string {"Log"}
 							has_script digit {1}
-							wide_x digit {34}
+							wide_x digit {-1}
 							wide_w digit {2}
 							geometry rectangle {34 283 404 128}
 							children [3] {
@@ -2481,7 +2481,6 @@ Project {
 								ScrollBox {
 									name string {"Scroll"}
 									has_script digit {1}
-									wide_x digit {4}
 									geometry rectangle {4 30 272 240}
 									children [3] {
 										ListBox {

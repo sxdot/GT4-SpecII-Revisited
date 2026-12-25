@@ -130,7 +130,7 @@ def button(name, rect, label):
 
 def scroll(name, rect, bar=8, repeat=False, x=0, more=0):
     """A list with its scroll bar at the right; `x`, `more`: wide()'s."""
-    x, y, w, h = rect
+    w, h = rect[2:]
     return wide(W("ScrollBox", name, rect, ["has_script digit {1}"], [
         wide(W("ListBox", "List", (0, 0, w - bar, h), ["has_script digit {1}", "can_focus digit {1}", "clip digit {1}", "direction digit {1}",
                                                   "cursor_align digit {3}"] + (["repeat digit {1}"] if repeat else [])), 0, more),
