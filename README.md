@@ -139,6 +139,7 @@ No other disc image is accepted. The images the game starts, all made from Spec 
 | Spec II v1.10 | `2c89bc11ccf68dc68f8af39c9e75096a` |
 | with the PSP cars patch v1.0.1 | `e5574da8ffbf2b4d5744a4c7d6c8d5ea` |
 | with the NTSC-J intro and combined music patch | `740d2f5f4c0a22842ea1fcc7d4e92a64` |
+| with the PSP cars v1.0.1 and the music patch | `1227111e9f54f5db3ff8506ce5a7c6b0` |
 | with the LM Restoration patch V2.4 | `f96baf355476e23e6d26447c514907ce` |
 | with LM Restoration V2.4 and the music patch | `c21581d9e8336683f59ab4cd7a3a5d60` |
 | with the PSP cars v1.0.1 and LM Restoration V2.4 | `cd5dd2e855b729e763158679590401ac` |
