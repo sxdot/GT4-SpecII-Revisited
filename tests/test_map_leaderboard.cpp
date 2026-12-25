@@ -6,6 +6,7 @@
 #include "gt4r/menu/runtime.h"
 #include "gt4r/menu/runtime_internal.h"
 
+#include <utility>
 #include <string>
 
 using namespace gt4r;
@@ -76,4 +77,20 @@ TEST(map_leaderboard_needs_the_map_and_the_emblem) {
     for (const char* name : {"on_enter", "on_leave"}) top->define(name, script::Vm::native(name, [](script::Vm&, const Value&, script::Args) { return Value{}; }));
     menu::add_map_leaderboard(rt, *top->project());
     CHECK(!top->child("ScrollWindow")->child("clip")->child("space")->child("Leaderboard"));
+}
+
+TEST(map_leaderboard_is_named_in_the_menus_language) {
+    for (const auto& [language, name] : {std::pair{"US", "Leaderboard"}, std::pair{"ES", "Clasificación"}, std::pair{"FR", "Classements"},
+                                         std::pair{"IT", "Classifiche"}, std::pair{"DE", "Bestenlisten"}}) {
+        menu::Runtime::Config config;
+        config.language = language;
+        menu::Runtime rt(emblem, config);
+        const auto top = rt.start_layout(menu::parse_layout(std::string_view(kMap)))->child("TopRoot");
+        rt.open_page(top, true);
+        rt.settle();
+        for (const char* w : {"on_enter", "on_leave"}) top->define(w, script::Vm::native(w, [](script::Vm&, const Value&, script::Args) { return Value{}; }));
+        menu::add_map_leaderboard(rt, *top->project());
+        const auto place = top->child("ScrollWindow")->child("clip")->child("space")->child("Leaderboard");
+        CHECK(place && place->child("label")->data.text("text") == name);
+    }
 }

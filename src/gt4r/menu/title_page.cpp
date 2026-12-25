@@ -1,5 +1,6 @@
 #include "gt4r/menu/title_page.h"
 
+#include "gt4r/base/app_words.h"
 #include "gt4r/menu/layout.h"
 #include "gt4r/menu/project.h"
 #include "gt4r/menu/runtime.h"
@@ -94,9 +95,9 @@ void dress_title(Runtime& rt, LiveWidget& project, bool leaderboard) {
     if (!page || page->path() != kTitle) return;
     write_subtitle(*page, rt);
     if (!button_list(*page) || !list_box(*page)) return;
-    add_row(rt, page, kResume, "Resume Race", &Runtime::ask_resume);
+    add_row(rt, page, kResume, app_words(rt.language()).resume_race, &Runtime::ask_resume);
     if (!leaderboard) return;
-    add_row(rt, page, kLeaderboards, "Leaderboards", &Runtime::ask_leaderboard);
+    add_row(rt, page, kLeaderboards, app_words(rt.language()).leaderboards, &Runtime::ask_leaderboard);
     list_row(*page, kLeaderboards, "GTmode", true);
     // One row more shown under the chosen one, the lower arrow under it.
     const std::shared_ptr<LiveWidget> scroll = page->child("StartScroll"), arrow = scroll->child("inc_arrow");

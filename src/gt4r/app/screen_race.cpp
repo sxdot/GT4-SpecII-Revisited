@@ -42,6 +42,7 @@
 #include "gt4r/menu/no_card.h"
 #include "gt4r/race/suspend_career.h"
 #include "gt4r/race/suspend_checkpoint.h"
+#include "gt4r/base/app_words.h"
 #include "gt4r/race/pause_suspend.h"
 #include "gt4r/race/suspend_ux.h"
 #include "race/suspend_saves.h"
@@ -7395,8 +7396,11 @@ private:
         pause_shown_ = pause_movie_;
         if (suspend_offered()) {
             if (!pause_suspend_movie_) {
+                std::string language = app.disc() ? app.disc()->info().language : std::string();
+                if (const auto l = setup_.options.find("language"); l != setup_.options.end())
+                    if (const std::string* code = std::get_if<std::string>(&l->second); code && !code->empty()) language = *code;
                 auto movie = std::make_shared<race::StrobeMovie>(*pause_movie_);
-                if (!race::add_suspend_row(*movie, race::suspend::manual_capture_menu_item())) LOG_WARN("Pause: no room for Suspend & Exit in this disc's menu");
+                if (!race::add_suspend_row(*movie, app_words(language).suspend_exit)) LOG_WARN("Pause: no room for Suspend & Exit in this disc's menu");
                 pause_suspend_movie_ = std::move(movie);
             }
             pause_shown_ = pause_suspend_movie_;

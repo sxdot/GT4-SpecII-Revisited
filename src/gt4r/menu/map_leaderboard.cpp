@@ -1,5 +1,6 @@
 #include "gt4r/menu/map_leaderboard.h"
 
+#include "gt4r/base/app_words.h"
 #include "gt4r/menu/layout.h"
 #include "gt4r/menu/project.h"
 #include "gt4r/menu/runtime.h"
@@ -67,9 +68,11 @@ void add_map_leaderboard(Runtime& rt, LiveWidget& project) {
     if (!rt.reader()("race/trophy.mdl")) return;
 
     const std::shared_ptr<LiveWidget> place = LiveWidget::build(parse_layout(std::string_view(kPlace)), nullptr, &rt);
+    const AppWords words = app_words(rt.language());
+    place->child("label")->set_property("text", Value::string(words.leaderboard));
     const std::shared_ptr<LiveWidget> notices = space->child("NoticeBase"); // (the places' speech bubbles stay over it)
     space->append(place, notices.get());
-    if (Project* files = rt.project()) files->reword(path, "TOOLTIP|RevisitedLeaderboard", "Leaderboard: See the fastest laps set online on every track.");
+    if (Project* files = rt.project()) files->reword(path, "TOOLTIP|RevisitedLeaderboard", words.leaderboard_help);
 
     const std::weak_ptr<LiveWidget> weak = place;
     const auto turn = [&rt, weak, path](const char* name) {

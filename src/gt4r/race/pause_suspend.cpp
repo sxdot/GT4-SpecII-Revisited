@@ -11,6 +11,7 @@ namespace {
 
 using Movie = StrobeMovie;
 
+constexpr size_t kRowLetters = 18; // what the row's plate holds at the size of the disc's words
 constexpr int kMaxDepth = 6; // (sprites in sprites: a file that names itself ends here)
 
 bool holds_text(const Movie& m, size_t sprite, const std::string& words, int depth = 0) {
@@ -55,6 +56,7 @@ struct Copier {
             if (t.kind == Movie::kText && t.index < m.texts.size() && m.texts[t.index].text == "EXIT") {
                 Movie::TextField text = m.texts[t.index];
                 text.text = words;
+                if (words.size() > kRowLetters) text.height *= float(kRowLetters) / float(words.size());
                 m.texts.push_back(std::move(text));
                 t.index = u16(m.texts.size() - 1);
             } else if (t.kind == Movie::kSprite) {

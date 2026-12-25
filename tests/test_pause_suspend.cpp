@@ -3,6 +3,7 @@
 
 #include "test_framework.h"
 
+#include "gt4r/base/app_words.h"
 #include "gt4r/race/pause_suspend.h"
 
 #include <algorithm>
@@ -107,6 +108,18 @@ TEST(pause_suspend_row_is_the_last_and_answers_suspend) {
     p.key(0x20);
     play(p, 4);
     CHECK(result == race::kPauseSuspend);
+}
+
+TEST(pause_suspend_row_fits_longer_words) {
+    for (const char* language : {"US", "ES", "FR", "IT", "DE"}) {
+        StrobeMovie m = pause_menu();
+        const std::string row = app_words(language).suspend_exit;
+        const float height = m.texts[1].height;
+        CHECK(race::add_suspend_row(m, row));
+        const StrobeMovie::TextField& text = m.texts.back();
+        CHECK(text.text == row && (row.size() > 18 ? text.height < height && text.height > height * 0.75f : text.height == height));
+        CHECK(m.texts[1].height == height);
+    }
 }
 
 TEST(pause_suspend_row_makes_its_panels_taller) {
