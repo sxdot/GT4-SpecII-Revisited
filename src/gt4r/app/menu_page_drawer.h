@@ -571,7 +571,7 @@ private:
     // A flash face (mFlashFace, 0x292D70 / 0x292E70): its movie's frame at the face's time (1/60 s
     // a picture from its start or its reset(t); round with `repeat`, else nothing past the end),
     // fitted inside the rectangle and centred.
-    void flash(const LiveWidget& live, const Rect& at, float opacity) {
+    void flash(const LiveWidget& live, const Rect& at, float opacity, bool cover = false) { // (`cover`: fills `at`, cut by the clip)
         const Widget& w = live.data;
         const std::string path = w.text("flash_path");
         if (path.empty()) return;
@@ -620,7 +620,7 @@ private:
         float time = c.from + float(menu_frame - c.start) / 60.0f;
         const float length = f.movie.frames > 0 && f.movie.rate > 0 ? float(f.movie.frames) / f.movie.rate : 0;
         if (length > 0 && time >= length) time = (!w.has("repeat") || w.number("repeat") != 0) ? std::fmod(time, length) : length;
-        const float k = std::min(at.w / f.movie.width, at.h / f.movie.height);
+        const float k = cover ? std::max(at.w / f.movie.width, at.h / f.movie.height) : std::min(at.w / f.movie.width, at.h / f.movie.height);
         const float ox = at.x + (at.w - f.movie.width * k) / 2, oy = at.y + (at.h - f.movie.height * k) / 2;
         for (const menu::FlashQuad& q : f.movie.at(time)) {
             if (q.image < 0 || size_t(q.image) >= f.textures.size() || !f.textures[size_t(q.image)]) continue;
@@ -1205,7 +1205,7 @@ private:
             }
             if (own.w > 0 && own.h > 0) {
                 set_clip(own);
-                flash(live, to, face);
+                flash(live, to, face, to.w > at.w);
                 set_clip(clip);
             }
         }
