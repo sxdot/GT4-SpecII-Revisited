@@ -13,7 +13,7 @@ namespace {
 
 using Movie = StrobeMovie;
 
-constexpr size_t kRowLetters = 16; // what the row's plate holds at the size of the disc's words
+constexpr size_t kRowLetters = 14; // what the row's plate holds at the size of the disc's words
 constexpr int kMaxDepth = 6; // (sprites in sprites: a file that names itself ends here)
 
 bool holds_text(const Movie& m, size_t sprite, const std::string& words, int depth = 0) {

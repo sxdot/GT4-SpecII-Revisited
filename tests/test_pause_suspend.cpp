@@ -118,8 +118,8 @@ TEST(pause_suspend_row_fits_longer_words) {
         m.texts[1].font = 0;
         CHECK(race::add_suspend_row(m, row));
         const StrobeMovie::TextField& text = m.texts.back();
-        CHECK(text.text == row && (size_t(text.font) == 1) == (row.size() > 16));
-        if (language == std::string("FR")) CHECK(m.fonts[1] == "hm_16#1*64,90"); // (narrower, no lower)
+        CHECK(text.text == row && (size_t(text.font) == 1) == (row.size() > 14));
+        if (language == std::string("FR")) CHECK(m.fonts[1] == "hm_16#1*56,90"); // (narrower, no lower)
         CHECK(m.texts[1].font == 0 && m.fonts[0] == "hm_16#1*80,90");
     }
 }

@@ -31,7 +31,7 @@ load the pictures from the disc at run time (`context.loadGpb`).
 
 | Part | Why | What shows |
 |---|---|---|
-| Text entry (codes, names, addresses, chat, search) | The program's input face needs the console's keyboard library; the engine's already takes a real keyboard, the pad, touch and a headset | The script's dialog shows the text as it is typed; the engine's on-screen keyboard opens over it where there is no real one |
+| Text entry (codes, names, addresses, chat, search) | The program's input face needs the console's keyboard library; the engine's already takes a real keyboard, the pad, touch and a headset | The script's dialog shows the text as it is typed; the on-screen keyboard opens over it where there is no real one: the engine's keys, drawn as the game's name entry (menu/keyboard_look.h, app/game_keyboard.h; GT4R_GAME_KEYBOARD=0 for the engine's own) |
 | Course photo, map and lap length | They come from the course files and a movie-like still pack, which no menu face reads | Drawn by the app into the script's own faces (`MenuPainter::course_map`) |
 | Clipboard, join links, Discord | System services | The question is the script's dialog |
 | The race and its pages | Not the lobby | Unchanged |
