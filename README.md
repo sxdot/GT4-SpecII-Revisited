@@ -32,8 +32,8 @@
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-GT4 SpecII Revisited runs **Gran Turismo 4 Spec II** (the 1.10 disc image, plain, with the
-PSP cars patch or with the NTSC-J intro and combined music patch) natively on Windows, Linux, macOS, Android and VR headsets. Its engine is a clean-room one: not a
+GT4 SpecII Revisited runs **Gran Turismo 4 Spec II** (the 1.10 disc image, plain, or with the
+PSP cars, LM Restoration or combined music patch) natively on Windows, Linux, macOS, Android and VR headsets. Its engine is a clean-room one: not a
 decompilation and not a recompilation, written to match the original game's play step by step.
 You need your own disc image, read at runtime; the repository contains no game data or assets.
 
@@ -131,9 +131,20 @@ needs one extra step:
   app's folder) and is read where it is, never copied; it is remembered.
 
 On a computer, the first start asks for your disc image: press Enter (or Cross) and choose your
-Gran Turismo 4 Spec II image (`.iso` or `.chd`; plain v1.10, with the PSP cars patch or with the NTSC-J intro and combined music patch), or drop the file on the window.
-No other disc image is accepted.
-It is remembered, and later launches go straight to the game. Your saved games and settings are
+Gran Turismo 4 Spec II image (`.iso` or `.chd`; v1.10, plain or with one of the patches below), or drop the file on the window.
+No other disc image is accepted. The images the game starts, all made from Spec II v1.10:
+
+| Image | MD5 of the `.iso` |
+|---|---|
+| Spec II v1.10 | `2c89bc11ccf68dc68f8af39c9e75096a` |
+| with the PSP cars patch v1.0.1 | `e5574da8ffbf2b4d5744a4c7d6c8d5ea` |
+| with the NTSC-J intro and combined music patch | `740d2f5f4c0a22842ea1fcc7d4e92a64` |
+| with the LM Restoration patch V2.4 | `f96baf355476e23e6d26447c514907ce` |
+| with LM Restoration V2.4 and the music patch | `c21581d9e8336683f59ab4cd7a3a5d60` |
+
+They all race each other online; a car that a patch adds or changes races only when every player's disc has the same one.
+
+The image you choose is remembered, and later launches go straight to the game. Your saved games and settings are
 kept in the app's data folder, not beside the program, so a new version replaces the old one
 without touching them. [docs/PLAYING.md](docs/PLAYING.md) has the controls and what works.
 

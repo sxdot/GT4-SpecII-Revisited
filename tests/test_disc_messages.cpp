@@ -127,7 +127,7 @@ TEST(disc_refusal_names_the_playable_discs) {
         info.game = game;
         const std::string m = disc_refusal(info);
         CHECK(contains(m, game_name(game)) && contains(m, "SCUS-97328") && contains(m, playable_discs()));
-        CHECK(contains(m, "Spec II v1.10 with the PSP cars patch") && contains(m, "NTSC-J intro and combined music patch") && contains(m, "USA") && contains(m, "SCUS-97436"));
+        CHECK(contains(m, "Spec II v1.10 with the PSP cars patch") && contains(m, "NTSC-J intro and combined music patch") && contains(m, "LM Restoration") && contains(m, "USA") && contains(m, "SCUS-97436"));
         CHECK(plain(m));
     }
     info.specii = true, info.digest = "0123456789abcdef";

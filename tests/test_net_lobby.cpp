@@ -348,12 +348,43 @@ TEST(net_lobby_psp_cars) {
         p.b.lobby.change([&](net::Member& x) { x.disc = p.b.lobby.our_disc, x.choice = some_choice(), x.sequence = 8; });
         CHECK(pump({&p.a, &p.b}, [&] { return p.a.lobby.member(1).choice && p.b.lobby.member(0).choice; }));
         for (Machine* x : {&p.a, &p.b}) {
-            CHECK(x->lobby.discs_mixed() == !guest_has_it && x->lobby.car_problem(0).empty() == guest_has_it);
+            CHECK(x->lobby.car_problem(0).empty() == guest_has_it);
             CHECK(x->lobby.car_problem(1).empty() && x->lobby.patch_problem("nsx_r_02").empty());
         }
         p.a.lobby.change([&](net::Member& x) { x.choice = some_choice(); });
         p.a.lobby.set_cpu_cars({some_choice(), some_choice(psp.c_str())});
         CHECK(p.a.lobby.car_problem(0).empty() && p.a.lobby.cpu_problem().empty() == guest_has_it);
+    }
+}
+
+// Which discs race which cars: LM Restoration's changed cars, and the two that it and the PSP cars patch change alike.
+TEST(net_lobby_lm_restoration_cars) {
+    using D = net::SpecIIDisc;
+    net::Member m;
+    m.disc = D::LmRestoration;
+    const std::optional<net::Member> back = net::decode_member(net::encode_member(m, false));
+    CHECK(back && back->disc == D::LmRestoration);
+    struct Case {
+        D host, guest;
+        bool lm, both, psp; // may race: rx8_lm_01, slr_mclaren_03, enzo_ferrari_02
+    };
+    for (const Case& c : {Case{D::LmRestoration, D::LmRestoration, true, true, true}, Case{D::LmRestoration, D::Plain, false, false, true},
+                          Case{D::Plain, D::LmRestoration, false, false, true}, Case{D::LmRestoration, D::PspCars, false, true, false},
+                          Case{D::Plain, D::Plain, true, true, true}, Case{D::PspCars, D::PspCars, true, true, true},
+                          Case{D::PspCars, D::Plain, true, false, false}}) {
+        Pair p;
+        CHECK(p.ok);
+        if (!p.ok) return;
+        p.a.lobby.our_disc = c.host, p.b.lobby.our_disc = c.guest;
+        p.a.lobby.change([&](net::Member& x) { x.disc = c.host, x.choice = some_choice("rx8_lm_01"), x.sequence = 8; });
+        p.b.lobby.change([&](net::Member& x) { x.disc = c.guest, x.choice = some_choice(), x.sequence = 8; });
+        CHECK(pump({&p.a, &p.b}, [&] { return p.a.lobby.member(1).choice && p.b.lobby.member(0).choice; }));
+        for (Machine* x : {&p.a, &p.b}) {
+            CHECK(x->lobby.patch_problem("rx8_lm_01").empty() == c.lm && x->lobby.car_problem(0).empty() == c.lm);
+            CHECK(x->lobby.patch_problem("slr_mclaren_03").empty() == c.both);
+            CHECK(x->lobby.patch_problem("enzo_ferrari_02").empty() == c.psp);
+            CHECK(x->lobby.patch_problem("nsx_r_02").empty() && x->lobby.car_problem(1).empty());
+        }
     }
 }
 

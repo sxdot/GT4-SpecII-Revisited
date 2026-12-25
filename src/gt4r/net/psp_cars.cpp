@@ -19,8 +19,25 @@ constexpr std::string_view kCars[] = {
 };
 static_assert(std::is_sorted(std::begin(kCars), std::end(kCars)));
 
+// The same of Spec II v1.10 with LM Restoration V2.4 (with the music patch or without). The other 731 are alike.
+constexpr std::string_view kLmCars[] = {
+    "_350z_lm_us_02", "altezza_lm_race_00", "fto_lm_race_00", "hsr2_concept_89", "impreza_lm_race_00", "integra_r_lm_01",
+    "nsx_r_proto_lm_01", "nsx_r_proto_lm_road_01", "rsc_tmv_lm_01", "rx7_lm_race_00", "rx8_lm_01", "s2000_lm_race_00",
+    "slr_mclaren_03",
+};
+static_assert(std::is_sorted(std::begin(kLmCars), std::end(kLmCars)));
+
 } // namespace
 
 bool psp_patch_car(std::string_view label) { return std::binary_search(std::begin(kCars), std::end(kCars), label); }
+
+bool lm_patch_car(std::string_view label) { return std::binary_search(std::begin(kLmCars), std::end(kLmCars), label); }
+
+int car_version(std::string_view label, SpecIIDisc disc) {
+    const bool psp = psp_patch_car(label), lm = lm_patch_car(label);
+    if (disc == SpecIIDisc::PspCars && psp) return lm ? 1 : 2; // (1: the two that both patches change, alike)
+    if (disc == SpecIIDisc::LmRestoration && lm) return psp ? 1 : 3;
+    return 0;
+}
 
 } // namespace gt4r::net

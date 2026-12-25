@@ -6,7 +6,7 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your disc image (.iso or .chd) of Gran Turismo 4 Spec II v1.10, plain, with the PSP cars patch or with the NTSC-J intro and combined music patch (SCUS-97436).",
+      "label": "Your disc image (.iso or .chd) of Gran Turismo 4 Spec II v1.10, plain or with the PSP cars, LM Restoration or combined music patch (SCUS-97436).",
       "formats": [
         {
           "type": "file",

@@ -175,8 +175,7 @@ public:
     std::function<int(const CarChoice&)> top_speed_of; // km/h as raced
     // Our Spec II disc, by whoever has it (before begin: our record carries it).
     SpecIIDisc our_disc = SpecIIDisc::None;
-    // The players' discs differ in the PSP patch, and why a car may not race for it ("" : it may).
-    bool discs_mixed() const;
+    // Why a car may not race because the players' discs, by their patches, have other makes of it ("" : it may).
     std::string patch_problem(const std::string& label) const;
     std::string cpu_problem() const; // the same of the host's CPU cars: the first that may not, named
     std::string car_problem(int index); // ("" : none, or it has no car yet)
