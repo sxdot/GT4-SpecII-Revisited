@@ -1,6 +1,7 @@
 #include "gt4r/app/app.h"
 #include "gt4r/app/app_identity.h"
 #include "gt4r/app/disc_letters.h"
+#include "gt4r/app/game_keyboard.h"
 #include "gt4r/app/launcher.h"
 #include "gt4r/app/online.h"
 #include "gt4r/app/presence.h"
@@ -384,6 +385,7 @@ bool App::init(int argc, char** argv) {
         SDL_SetRenderVSync(renderer_, gpu.vsync ? 1 : 0);
     }
     ui_ = std::make_unique<Ui>(renderer_);
+    start_game_keyboard(*this);
     layout_ui(false);
     reset_dynamic_scale();
     apply_frame_limit();
@@ -1225,6 +1227,7 @@ void App::shutdown() {
     course_ahead_.forget();
     music_.library().cancel(); // (a scan's and the measuring's threads)
     forget_disc_music();
+    end_game_keyboard();
     sound_.reset();
     audio_.reset();
     db_.reset();
