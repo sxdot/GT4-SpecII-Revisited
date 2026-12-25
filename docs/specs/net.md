@@ -442,7 +442,8 @@ must update ("The host has version 0.2.0 (you have 0.1.0): update to join."; tes
 relay server that asks for a newer version is answered on the page by a text of ours with no other name and no download;
 the relay's own update notices are not used.
 
-Every Spec II disc (v1.10, and v1.10 with the PSP cars patch) has the one id `gt4-specii`: their 742 cars that are alike
+Every Spec II disc (v1.10, v1.10 with the PSP cars patch, and v1.10 with the NTSC-J intro and combined music patch, whose
+cars are all v1.10's) has the one id `gt4-specii`: their 742 cars that are alike
 build alike (compared by digest). The patch adds 33 cars and changes two (`hsr2_concept_89`, `slr_mclaren_03`); these 35
 (`net/psp_cars.*`) race only while every player of the lobby has the patch. A player's record says which disc it is
 (`u8 'S'`, u8 1 plain or 2 patched, right after the car); with both in the lobby, the car pages leave the 35 out, a car already

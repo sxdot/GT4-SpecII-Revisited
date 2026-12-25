@@ -32,7 +32,7 @@ change the game. These checks make a made-up time slow and difficult to send, an
 | **Speed limits.** From each track's length (read from the disc): an average above 480 km/h is refused; above 340 km/h held. | website | impossible times |
 | **Record jumps held.** A time more than 2 % under the track's record is held. | website | a made-up time that is merely plausible taking the top spot unseen |
 | **Review queue.** Held times show nowhere until an administrator approves them; they see the run's laps and how long the race took, and can approve, reject or ban. | website | the above, by a person |
-| **Spec II discs and cars.** Any Spec II image the game starts (v1.10 made from the USA Online Beta, with or without the PSP cars patch; the disc's fingerprint is kept with the time), its own tracks and cars; no mod that changes cars' data or courses; no B-spec, no computer-driven laps, no license tests or missions. | game, website | laps from modified games |
+| **Spec II discs and cars.** Any Spec II image the game starts (v1.10 made from the USA Online Beta, plain, with the PSP cars patch or with the NTSC-J intro and combined music patch; the disc's fingerprint is kept with the time), its own tracks and cars; no mod that changes cars' data or courses; no B-spec, no computer-driven laps, no license tests or missions. | game, website | laps from modified games |
 | **Bans and limits.** Administrators remove times and ban a game (its random id) under any name; 20 uploads and 20 tickets a minute per address. | website, directory | repeat offenders, floods |
 
 ## What it does not stop

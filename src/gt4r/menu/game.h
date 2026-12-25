@@ -250,6 +250,9 @@ struct GameState {
         u16 seed = 0;
         u32 kept = 0; // the header's last word
         std::array<Row, 128> row{};
+        // The list made to hold `pieces` rows, for a saved game of a disc with another number of songs (Spec II with its
+        // music patch has 104, without it 65): more are added off, and those the disc lacks leave the order without a gap.
+        void fit(u32 pieces);
     };
     PlayList bgm_playlist, slide_playlist;
 

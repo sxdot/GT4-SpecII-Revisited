@@ -32,8 +32,8 @@
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-GT4 SpecII Revisited runs **Gran Turismo 4 Spec II** (the 1.10 disc image, with or without the
-PSP cars patch) natively on Windows, Linux, macOS, Android and VR headsets. Its engine is a clean-room one: not a
+GT4 SpecII Revisited runs **Gran Turismo 4 Spec II** (the 1.10 disc image, plain, with the
+PSP cars patch or with the NTSC-J intro and combined music patch) natively on Windows, Linux, macOS, Android and VR headsets. Its engine is a clean-room one: not a
 decompilation and not a recompilation, written to match the original game's play step by step.
 You need your own disc image, read at runtime; the repository contains no game data or assets.
 
@@ -131,7 +131,7 @@ needs one extra step:
   app's folder) and is read where it is, never copied; it is remembered.
 
 On a computer, the first start asks for your disc image: press Enter (or Cross) and choose your
-Gran Turismo 4 Spec II image (`.iso` or `.chd`; with the PSP cars patch or without), or drop the file on the window.
+Gran Turismo 4 Spec II image (`.iso` or `.chd`; plain v1.10, with the PSP cars patch or with the NTSC-J intro and combined music patch), or drop the file on the window.
 No other disc image is accepted.
 It is remembered, and later launches go straight to the game. Your saved games and settings are
 kept in the app's data folder, not beside the program, so a new version replaces the old one

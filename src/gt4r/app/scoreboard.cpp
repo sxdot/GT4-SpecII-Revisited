@@ -80,7 +80,7 @@ bool Scoreboard::may_upload(App& app) {
     // (A scripted run uploads only with a directory of its own named, as net/time_upload.cpp reads it: never to the public board.)
     const char* directory = std::getenv("GT4R_DIRECTORY_HOST");
     if (app.scripted() && !(directory && *directory)) return false;
-    // (Every disc the game starts: Spec II v1.10 made from the USA Online Beta, with or without the PSP cars patch.)
+    // (Every disc the game starts: Spec II v1.10 made from the USA Online Beta, plain or with a patch that disc.cpp knows.)
     // (No name yet still counts: the run gets its ticket and, after it, the game asks for a name: race screen ask_best_lap.)
     return enabled(app) && net::can_sign_laps() && app.disc() && app.disc()->info().specii && app.db() && app.vfs() && !laps_modded(app);
 }

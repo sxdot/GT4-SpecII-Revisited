@@ -599,6 +599,10 @@ rows of three; its list is 100 rows, 22 enabled, place 0 at row 18). A saved gam
 after its first race has the US list: 36 of the 65 pieces, the first 15 disabled, place 0 at
 row 15 (the configuration's init_raceplaylist gives the same here).
 
+Spec II v1.10 has 65 pieces too, and 104 with the NTSC-J intro and combined music patch. A saved game's list is made to
+fit the disc when the menus first read it (`PlayList::fit`): added songs come turned off, and songs the disc lacks leave
+the order.
+
 ### The calendar
 
 `today` is a day number: the proleptic Gregorian ordinal + 1,721,424 (0x5797A8); a new game
