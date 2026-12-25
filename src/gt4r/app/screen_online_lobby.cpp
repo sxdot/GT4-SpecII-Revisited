@@ -30,6 +30,9 @@
 #include "gt4r/net/relay_directory.h"
 #include "gt4r/app/presence.h"
 #include "gt4r/net/presence_text.h"
+#include "gt4r/net/mod_server.h"
+#include "gt4r/net/spectate.h"
+#include "net/join_link.h"
 #include "net/socket.h"
 
 #include <algorithm>
@@ -179,7 +182,13 @@ public:
             directory_join_.clear();
             return join;
         }
-        return discord_status().take_join();
+        std::optional<std::string> join = discord_status().take_join();
+        if (join && net::is_watch_link(*join)) { // (a link to watch, opened while the lobby is)
+            std::string server, code;
+            if (gt3r::net::parse_join_link(*join, server, code)) net::request_watch({server, code, true});
+            return std::nullopt;
+        }
+        return join;
     }
 
 private:
@@ -1201,7 +1210,7 @@ private:
         net::Lobby& l = net::lobby();
         if (!card.disc.empty() && card.disc != l.disc_id) return watch_failed("That race is on another disc of the game."), false;
         gt3r::Vfs* vfs = app_.vfs();
-        const std::string forward = card.course.rfind("r_", 0) == 0 ? card.course.substr(2) : card.course;
+        const std::string forward = card.course.rfind("r_", 0) == 0 ? card.course.substr(2) : card.course.front() == '_' ? card.course.substr(1) : card.course;
         if (!vfs || (!vfs->exists("crs/" + card.course) && !vfs->exists("crs/" + forward))) return watch_failed("This disc does not have the race's course."), false;
         if (!watch_cars_here(card)) return false;
         if (watched_round_ == card.round) return false; // (left already, or just seen)

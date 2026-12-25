@@ -12,6 +12,7 @@
 #include "gt4r/input/player_controls.h"
 #include "gt4r/menu/game.h"
 #include "gt4r/menu/program_tables.h"
+#include "gt4r/net/spectate.h"
 
 #include "app/button_prompts.h"
 #include "app/online_lobby.h"
