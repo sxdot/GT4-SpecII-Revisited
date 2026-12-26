@@ -12,6 +12,7 @@
 #include "race/custom_paints.h"
 #include "vfs/vfs.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -20,9 +21,12 @@ using namespace gt4r;
 
 namespace {
 constexpr u32 rgb(u32 hex) { return (hex >> 16 & 0xFF) | (hex & 0xFF00) | (hex & 0xFF) << 16; } // as written, #RRGGBB
+// `a` is the color `b` as the lit car shows it: up to half again as bright.
 bool like(u32 a, u32 b) {
+    const int top = std::max({int(b & 0xFF), int(b >> 8 & 0xFF), int(b >> 16 & 0xFF), 1});
+    const float lift = std::max(1.0f, std::min(1.5f, 245.0f / float(top)));
     for (int k = 0; k < 24; k += 8)
-        if (std::abs(int(a >> k & 0xFF) - int(b >> k & 0xFF)) > 12) return false;
+        if (std::abs(int(a >> k & 0xFF) - int(float(b >> k & 0xFF) * lift)) > 12) return false;
     return true;
 }
 // A look of 1000 places: each color on that many of them.

@@ -129,13 +129,11 @@ std::vector<u32> main_colors(const std::vector<u32>& look, const std::vector<flo
         }
         const bool spare = !take && c.light() && taken.size() == 1 && taken[0].black() && !white;
         if (take || spare) {
-            // (Pictures keep white at a light gray, for the light on the car to brighten.)
-            const double lift = c.light() ? 1.25 : 1;
+            // As the lit car shows it: the light on it is half again as bright as the pictures are drawn, up to white.
+            const std::array<double, 3>& color = bins[shown].color;
+            const double top = std::max({color[0], color[1], color[2], 1.0}), lift = std::max(1.0, std::min(1.5, 245 / top));
             u32 rgb = 0;
-            for (int k = 0; k < 3; ++k) {
-                const double v = bins[shown].color[size_t(k)];
-                rgb |= u32(std::lround(std::max(v, std::min(v * lift, 245.0)))) << (8 * k);
-            }
+            for (int k = 0; k < 3; ++k) rgb |= u32(std::lround(color[size_t(k)] * lift)) << (8 * k);
             if (take) out.push_back(rgb), taken.push_back(c);
             else white = rgb;
         }
