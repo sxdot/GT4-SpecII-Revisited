@@ -115,8 +115,7 @@ TEST(car_livery_on_disc_car) {
         std::optional<Bytes> beside;
         ByteSpan pat = c.body_paint && c.body_paint < file->size() ? ByteSpan(*file).subspan(c.body_paint)
                                                                     : ((beside = read(path + ".pat")) ? ByteSpan(*beside) : ByteSpan{});
-        const Bytes painted = car::painted_file(*file, pat, worn.paint);
-        const ByteSpan body = ByteSpan(painted).subspan(c.body);
+        const Bytes body = car::apply_paint(ByteSpan(*file).subspan(c.body), pat, worn.paint);
         mdls::Scene sc;
         sc.resolve_callbacks = true;
         mdls::Converted converted(body, sc);
@@ -349,8 +348,8 @@ TEST(car_colour_computed_disc) {
         if (label == multi) CHECK(kept > 0);
         // The body built in it.
         const car::CarFile c = car::CarFile::parse(*f);
-        const Bytes painted = c.painted(*f, recoloured, cp.paint);
-        CHECK(painted != car::painted_file(*f, pat, cp.paint));
+        const ByteSpan body = ByteSpan(*f).subspan(c.body);
+        CHECK(car::apply_paint(body, recoloured, cp.paint) != car::apply_paint(body, pat, cp.paint));
     }
     gt3r::race::set_custom_paints(nullptr);
     std::filesystem::remove_all(mods.parent_path());

@@ -1173,16 +1173,16 @@ private:
         else draw(0, 0);
     }
 
-    // The body kits of the car on the dealer's page (menu/dealer_kits.h), over the strip of cars: the kit shown between two arrows,
+    // The body kits of the car on the dealer's page (menu/dealer_kits.h), under its price: the kit shown between two arrows,
     // which one of how many under it.
     void draw_kit_bar(Ui& ui, float x, float scale) {
         kit_bar_ = {};
         if (loading_ && loading_->active()) return;
         const std::optional<menu::DealerKits> k = menu::dealer_kits(*runtime_);
         if (!k) return;
-        constexpr float kW = 210, kH = 30, kArrow = 34;
+        constexpr float kW = 170, kH = 30, kArrow = 32;
         const bool keys = !app_->touch_ui() || SDL_HasGamepad();
-        const gt3r::UiRect b = kit_bar_ = {x + 320 * scale - kW / 2, 296 * scale - kH, kW, kH};
+        const gt3r::UiRect b = kit_bar_ = {x + 26 * scale, 86 * scale, kW, kH};
         float mx = 0, my = 0;
         const bool pointed = app_->mouse_at(mx, my) && b.contains(mx, my);
         ui.fill_round(b.x, b.y, b.w, b.h, 4, Color{16, 18, 26, 215});

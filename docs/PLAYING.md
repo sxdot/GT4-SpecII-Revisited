@@ -286,7 +286,7 @@ the mod is back. A repaint at GT Auto takes it off. Arcade and the Quick race do
 the paint.
 
 **Body kits**: a mod car whose kits are cars of their own (the same name with "Kit B", "Race Kit"...) is at its dealer once. On
-its page **L2** and **R2**, or a click or tap on the arrows over the strip of cars, choose the kit; the price, figures and colors
+its page **L2** and **R2**, or a click or tap on the arrows under the price, choose the kit; the price, figures and colors
 are that kit's. Choose it before the color. Arcade lists the kits as cars, as before.
 
 **Mod courses** are a course file in a mod's `files/crs/<label>` (and its computer drivers' `crs/<label>.ad`) with a
