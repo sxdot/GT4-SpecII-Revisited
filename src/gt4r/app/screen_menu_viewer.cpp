@@ -1173,16 +1173,16 @@ private:
         else draw(0, 0);
     }
 
-    // The body kits of the car on the dealer's page (menu/dealer_kits.h), under its price: the kit shown between two arrows,
-    // which one of how many under it.
+    // The body kits of the car on the dealer's page (menu/dealer_kits.h), one line right above the strip of cars, clear of
+    // the car on show: the kit and which one of how many, between two arrows.
     void draw_kit_bar(Ui& ui, float x, float scale) {
         kit_bar_ = {};
         if (loading_ && loading_->active()) return;
         const std::optional<menu::DealerKits> k = menu::dealer_kits(*runtime_);
         if (!k) return;
-        constexpr float kW = 170, kH = 30, kArrow = 32;
+        constexpr float kW = 210, kH = 18, kArrow = 40;
         const bool keys = !app_->touch_ui() || SDL_HasGamepad();
-        const gt3r::UiRect b = kit_bar_ = {x + 26 * scale, 86 * scale, kW, kH};
+        const gt3r::UiRect b = kit_bar_ = {x + 320 * scale - kW / 2, 350 * scale - kH, kW, kH};
         float mx = 0, my = 0;
         const bool pointed = app_->mouse_at(mx, my) && b.contains(mx, my);
         ui.fill_round(b.x, b.y, b.w, b.h, 4, Color{16, 18, 26, 215});
@@ -1190,11 +1190,15 @@ private:
         for (const int side : {-1, 1}) {
             const float cx = side < 0 ? b.x + kArrow / 2 : b.right() - kArrow / 2;
             const bool lit = pointed && (mx < b.x + b.w / 2) == (side < 0);
-            centered(cx, b.y + (keys ? 4 : 10), side < 0 ? "<" : ">", lit ? colors::kAccent : colors::kText);
-            if (keys) centered(cx, b.y + 16, side < 0 ? "{L2}" : "{R2}", colors::kDim);
+            const Color c = lit ? colors::kAccent : colors::kText;
+            centered(keys ? cx + side * 9 : cx, b.y + 4, side < 0 ? "<" : ">", c);
+            if (keys) centered(cx - side * 5, b.y + 4, side < 0 ? "{L2}" : "{R2}", colors::kDim);
         }
-        centered(b.x + b.w / 2, b.y + 4, Ui::clip(k->kits[size_t(k->at)].name, b.w - 2 * kArrow - 4), colors::kText);
-        centered(b.x + b.w / 2, b.y + 17, "Body kit " + std::to_string(k->at + 1) + " of " + std::to_string(k->kits.size()), colors::kDim);
+        const std::string of = "  " + std::to_string(k->at + 1) + " of " + std::to_string(k->kits.size());
+        const std::string name = Ui::clip(k->kits[size_t(k->at)].name, b.w - 2 * kArrow - Ui::text_width(of));
+        const float left = b.x + (b.w - Ui::text_width(name) - Ui::text_width(of)) / 2;
+        ui.text(left, b.y + 4, name, colors::kText);
+        ui.text(left + Ui::text_width(name), b.y + 4, of, colors::kDim);
     }
 
     // The R-Spec Menu button moves to a new place (the on-screen controls shown or hidden, the window's shape) as the game's
