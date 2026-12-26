@@ -104,10 +104,10 @@ std::vector<u32> main_colors(const std::vector<u32>& look, const std::vector<flo
         for (size_t i = 0, tried = 0; i < bins.size() && tried < 64; ++i) {
             if (!(bins[i].left > 0)) continue;
             ++tried;
-            double near = 0;
+            double around = 0;
             for (const Bin& b : bins)
-                if (b.left > 0 && distance(b.lab, bins[i].lab) < 18) near += b.left;
-            if (near > most) most = near, center = i;
+                if (b.left > 0 && distance(b.lab, bins[i].lab) < 18) around += b.left;
+            if (around > most) most = around, center = i;
         }
         const double share = most / total;
         if (share < 0.03) break;

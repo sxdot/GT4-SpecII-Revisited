@@ -12,6 +12,7 @@
 #include "race/custom_paints.h"
 #include "vfs/vfs.h"
 
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 
@@ -19,7 +20,7 @@ using namespace gt4r;
 
 namespace {
 constexpr u32 rgb(u32 hex) { return (hex >> 16 & 0xFF) | (hex & 0xFF00) | (hex & 0xFF) << 16; } // as written, #RRGGBB
-bool near(u32 a, u32 b) {
+bool like(u32 a, u32 b) {
     for (int k = 0; k < 24; k += 8)
         if (std::abs(int(a >> k & 0xFF) - int(b >> k & 0xFF)) > 12) return false;
     return true;
@@ -50,26 +51,26 @@ TEST(livery_chip_colors_of_a_look) {
     const std::vector<float> even(1000, 1.0f);
     const auto of = [&](const std::vector<std::pair<u32, int>>& parts) { return race::look_colors({look(parts)}, even).front(); };
     std::vector<u32> c = of({{0x1E3A8A, 600}, {0xFFFFFF, 390}, {0xCC0000, 10}}); // (the last: a small mark)
-    CHECK(c.size() == 2 && near(c[0], rgb(0x1E3A8A)) && near(c[1], 0xFFFFFFu));
+    CHECK(c.size() == 2 && like(c[0], rgb(0x1E3A8A)) && like(c[1], 0xFFFFFFu));
     c = of({{0x050505, 930}, {0xCCBC29, 70}}); // black with gold lines
-    CHECK(c.size() == 2 && near(c[0], rgb(0x050505)) && near(c[1], rgb(0xCCBC29)));
+    CHECK(c.size() == 2 && like(c[0], rgb(0x050505)) && like(c[1], rgb(0xCCBC29)));
     c = of({{0x050505, 900}, {0xF0F0F0, 60}, {0xB80000, 40}}); // black with white and red marks: the red
-    CHECK(c.size() == 2 && near(c[1], rgb(0xB80000)));
+    CHECK(c.size() == 2 && like(c[1], rgb(0xB80000)));
     c = of({{0x050505, 930}, {0xF0F0F0, 70}});
-    CHECK(c.size() == 2 && near(c[1], 0xF0F0F0u));
+    CHECK(c.size() == 2 && like(c[1], 0xF0F0F0u));
     c = of({{0xC83D08, 700}, {0x681705, 300}}); // orange and its shadow
-    CHECK(c.size() == 1 && near(c[0], rgb(0xC83D08)));
+    CHECK(c.size() == 1 && like(c[0], rgb(0xC83D08)));
     c = of({{0xF5F5F5, 450}, {0x350058, 350}, {0xC0A03F, 200}});
-    CHECK(c.size() == 3 && near(c[1], rgb(0x350058)) && near(c[2], rgb(0xC0A03F)));
+    CHECK(c.size() == 3 && like(c[1], rgb(0x350058)) && like(c[2], rgb(0xC0A03F)));
     CHECK(race::look_colors({{}}, {}).front().empty());
 
     // The cabin, black in every livery, is not the car's color.
     const auto two = race::look_colors({look({{0x080808, 600}, {0x005978, 250}, {0xBC2908, 150}}), look({{0x080808, 600}, {0xE4C60A, 400}})}, even);
-    CHECK(two.size() == 2 && two[0].size() == 2 && near(two[0][0], rgb(0x005978)) && near(two[0][1], rgb(0xBC2908)));
-    CHECK(two[1].size() == 1 && near(two[1][0], rgb(0xE4C60A)));
+    CHECK(two.size() == 2 && two[0].size() == 2 && like(two[0][0], rgb(0x005978)) && like(two[0][1], rgb(0xBC2908)));
+    CHECK(two[1].size() == 1 && like(two[1][0], rgb(0xE4C60A)));
     // A car black in all of them stays black.
     const auto black = race::look_colors({look({{0x080808, 1000}}), look({{0x080808, 950}, {0xE4C60A, 50}})}, even);
-    CHECK(black[0].size() == 1 && near(black[0][0], rgb(0x080808)) && black[1].size() == 2);
+    CHECK(black[0].size() == 1 && like(black[0][0], rgb(0x080808)) && black[1].size() == 2);
 }
 
 // On a disc's car: a livery's own `chip`, one worked out from its picture, and the cache.
@@ -116,7 +117,7 @@ TEST(livery_chips_disc) {
         CHECK((chips.of(label, n) == std::vector<u32>{rgb(0x112233), 0xFFFFFFu}));
         for (int k = 1; k < 3; ++k) {
             const std::vector<u32> c = chips.of(label, n + k);
-            CHECK(c.size() == 2 && near(c[0], rgb(0x0040C0)) && near(c[1], rgb(0xFFD000)));
+            CHECK(c.size() == 2 && like(c[0], rgb(0x0040C0)) && like(c[1], rgb(0xFFD000)));
         }
         CHECK(chips.of(label, 0).empty() && chips.of(label, n + 3).empty() && chips.of("no_such_car", 0).empty());
         CHECK(chips.errors().size() == 1);
