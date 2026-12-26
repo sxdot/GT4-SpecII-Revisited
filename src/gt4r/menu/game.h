@@ -189,6 +189,9 @@ struct GarageEntry {
     bool used = false;
     std::string car;     // its label
     int paint = 0;       // 7 bits
+    // The livery of a mod it wears (race::livery_id), "": none. Its record and `paint` hold the paint the livery is over, so the
+    // game's save stays the game's; the livery is kept beside it (save/memory_card.h) and is worn while its mod is here.
+    std::string livery;
     u32 power = 0;       // PS x 100, 18 bits: the list's column, from the record
     u32 weight = 0;      // kg, 13 bits
     u32 day = 0;         // the day number it was got on

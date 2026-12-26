@@ -154,7 +154,7 @@ void SaveEditor::set_car_paint(int slot, int paint) {
     GarageEntry& e = state().garage[size_t(slot)];
     const int n = std::max(1, int(paints(e.car).size()));
     paint = ((paint % n) + n) % n;
-    e.paint = paint;
+    e.paint = paint, e.livery.clear();
     if (e.record)
         for (int s = 0; s < 3; ++s) e.record->sheet(s)[0x18] = u8(paint);
 }

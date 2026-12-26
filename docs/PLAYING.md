@@ -277,8 +277,17 @@ down* on a mod's page write its `priority`). A texture pack's pictures (PNG, any
 the texture they replace: *Save the game's textures* writes every car's, course's and figure's texture under that name
 (`gt4tool textures <disc> <folder> car/lod/fdeu0006` a few of them). Packs change what is loaded from then on. They replace
 the textures of the 3D models, the menus' pictures and the race display's pictures; the fonts are not replaced. A menu or
-race display picture drawn larger than the original takes the original's place on screen. Mods' cars and events are below; their
-liveries are not read.
+race display picture drawn larger than the original takes the original's place on screen. Mods' cars and events are below.
+
+**Liveries** of mods are on the color page when you buy a new car in Gran Turismo mode, after the car's own paints, by name; the
+car on show changes to the one chosen. A livery's chip shows its main colors. The bought car keeps it in the garage, races and replays. It is saved by name beside the
+save (`<save>.modliveries`): with its mod switched off the car is in the paint under the livery, and wears the livery again when
+the mod is back. A repaint at GT Auto takes it off. Arcade and the Quick race do not offer liveries, and online the others see
+the paint.
+
+**Body kits**: a mod car whose kits are cars of their own (the same name with "Kit B", "Race Kit"...) is at its dealer once. On
+its page **L2** and **R2**, or a click or tap on the arrows above the strip of cars, choose the kit; the price, figures and colors
+are that kit's. Choose it before the color. Arcade lists the kits as cars, as before.
 
 **Mod courses** are a course file in a mod's `files/crs/<label>` (and its computer drivers' `crs/<label>.ad`) with a
 text file `courses/<label>.ini`: `[course]` with `name` (shown in the lists; the label without it) and `cars` (the most
@@ -840,8 +849,7 @@ The ones a player meets first:
   are Japan's). The European release races at 60 frames a second like the others.
 - Photo Lab: films cannot be developed; the printer page finds no printer, and the USB memory is the data folder's
   `photos/`.
-- Mods: files, textures, texture packs, cars and makers are used; mods' events and liveries are not read yet, and a mod
-  car has no body or electric drive of its own yet.
+- Mods: a mod car has no electric drive; liveries are chosen only when a car is bought in Gran Turismo mode.
 
 ## Scripted play (for checks)
 

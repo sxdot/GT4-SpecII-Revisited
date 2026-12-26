@@ -5,10 +5,12 @@
 #include "formats/course/course_model.h"
 #include "formats/model/brake_model.h"
 #include "formats/model/gltf.h"
+#include "formats/model/livery_transfer.h"
 #include "formats/model/rim_light.h"
 #include "formats/model/wheel_model.h"
 #include "race/wheel_fx.h"
 #include "gt4r/race/car_lamps.h"
+#include "gt4r/race/car_liveries.h"
 #include "gt4r/race/car_pose.h"
 #include "gt4r/race/driver_figure.h"
 #include "gt4r/race/picture_scale.h"
@@ -34,6 +36,24 @@ namespace scene = gt3r::scene;
 using render::Mat4;
 
 thread_local bool t_unuploaded = false; // make_unuploaded is building
+thread_local const gt3r::texture_pack::Pack* t_livery = nullptr; // the livery of the car being built (car_options)
+
+// Gives every set a car's constructor decodes its livery (Options::livery).
+struct LiveryScope {
+    explicit LiveryScope(const gt3r::texture_pack::Pack* p) : was(t_livery) { t_livery = p; }
+    ~LiveryScope() { t_livery = was; }
+    const gt3r::texture_pack::Pack* was;
+};
+
+// The livery from a model's nearest level on its farther ones where they have textures of their own.
+void carry_livery(scene::Model& m) {
+    if (!t_livery || std::none_of(m.meshes.begin(), m.meshes.end(), [](const scene::Mesh& x) { return x.lod >= 1; })) return;
+    scene::Model nearest;
+    nearest.textures = m.textures;
+    for (const scene::Mesh& mesh : m.meshes)
+        if (mesh.lod == 0) nearest.meshes.push_back(mesh);
+    gt3r::livery_transfer::apply(m, nearest);
+}
 
 constexpr int kSkip = 99;       // a callback value no switch has a case for: the construct is left out
 constexpr int kWheelLevels = 2; // the body's levels whose wheels are items of their own (the far level draws its own)
@@ -247,6 +267,7 @@ gt3r::gtm1::Options car_options(bool frame_alpha = false) {
     // Parts the program draws with culling off are seen from both sides (a fitted wing's stays,
     // callback 47's case 1: each a flat shape, the far one seen from its inner face).
     o.program_cull = true;
+    o.livery = t_livery;
     use_node_fog(o);
     return o;
 }
@@ -510,6 +531,8 @@ scene::Model own_body(const ModCarBody& b, const CarSpec& spec, const std::strin
     go.car_body = true; // (an exported car's wheel nodes are left out: the car draws its own)
     go.looks = own_body_looks(); // (Gran Turismo 4's own surfaces, for materials without settings of their own)
     go.reflection_rows = std::array<float, 2>{1, 0}; // (the rows the course's factors take the place of)
+    go.livery = t_livery; // (keyed by the body's embedded images: every level draws the same ones)
+    if (t_livery) go.livery_paint = b.paint; // (the livery's paint, what its pictures were painted over)
     if (spoiler != 0) go.layer = wing_body_layer(*b.glb);
     scene::Model m = gt3r::load_glb(*b.glb, go, name + "/own");
     try {
@@ -548,6 +571,7 @@ gt3r::race::HoodCameraProfile hood_camera_profile(const scene::Model& body, floa
 
 CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const CarSpec& spec, const Options& opt, const std::string& name)
     : spec_(spec), ctx_(&ctx) {
+    const LiveryScope livery(opt.livery.get());
     if (!car::CarFile::is_car(file) && is_gt3_car(file)) {
         build_gt3(file, opt, name); // (Prologue's cars)
         return;
@@ -556,6 +580,8 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
     lamp_level_ = opt.lamp_level;
     const car::CarFile c = car::CarFile::parse(file);
     if (c.body_paint && c.body_paint < file.size()) pat = file.subspan(c.body_paint);
+    Bytes recoloured;
+    if (opt.computed) recoloured = computed_pat(pat, *opt.computed), pat = recoloured;
     Bytes painted;
     ByteSpan body = file.subspan(c.body);
     if (car::paint_count(pat)) {
@@ -708,6 +734,7 @@ CarVisual::CarVisual(render::GpuContext& ctx, ByteSpan file, ByteSpan pat, const
             for (scene::Mesh& mesh : far.meshes) mesh.lod = 2;
             gt3r::course::append_model(m, std::move(far));
         }
+        carry_livery(m);
         return m;
     };
     const ModCarBody* mod = opt.mod_body.get();

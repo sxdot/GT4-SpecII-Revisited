@@ -1978,10 +1978,10 @@ std::shared_ptr<script::Reference> widget_class_member(Runtime& rt, const W& w, 
         // setData(car, index): a paint chip takes the car's paint of that index; setData(garage
         // car): that car's own paint (the header's car, the used cars' rows).
         if (type == "ColorChipFace" && n == "setData")
-            return fn([w](Vm& vm, const Value&, Args a) {
+            return fn([r, w](Vm& vm, const Value&, Args a) {
                 if (a.empty()) return Value{};
                 s32 i = 0;
-                if (a.size() >= 2) i = arg_int(a, 1);
+                if (a.size() >= 2) i = car_paint_choice(*r, vm.attribute(a[0], "car_code").to_string(), arg_int(a, 1));
                 else {
                     const Value own = vm.attribute(a[0], "getColorIndex");
                     if (own.is_nil()) return Value{};
@@ -2132,8 +2132,8 @@ std::shared_ptr<script::Reference> widget_class_member(Runtime& rt, const W& w, 
             return w->extras["car_model"];
         }
         if (n == "setColorIndex")
-            return fn([w](Vm&, const Value&, Args a) {
-                w->set_property("car_color", Value::integer(arg_int(a, 0)));
+            return fn([r, w](Vm&, const Value&, Args a) {
+                w->set_property("car_color", Value::integer(car_paint_choice(*r, w->data.text("car_code"), arg_int(a, 0))));
                 return Value{};
             });
     }

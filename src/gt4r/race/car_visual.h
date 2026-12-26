@@ -22,6 +22,7 @@
 #include "race/occluder.h"
 #include "race/wheel_fx.h"
 #include "gt4r/formats/model/model_script.h"
+#include "formats/texture_pack.h"
 #include "render/gpu_model.h"
 #include "render/view3d.h"
 
@@ -33,6 +34,8 @@
 namespace gt4r::race {
 
 namespace render = gt3r::render;
+
+struct ComputedColour; // car_liveries.h
 
 // A lamp's directional power: the record's (+0x60) x the course's factor (Env0 +0x17A0; 0 reads as 1), rounded as the EE does
 // (+ 0.5, toward zero), at most 32; a negative one is none (0x3B8460).
@@ -147,6 +150,11 @@ public:
         bool driver = false; // draw the driver
         // A Gran Turismo 3 car file's brake parts (Prologue's cars): the disc's race/brake.bin. Empty: none drawn.
         ByteSpan brake_parts;
+        // A livery's pictures over `paint` (car_liveries.h): on the body, its far level (carried from the nearest,
+        // gt3r::livery_transfer), the wheels and the wing. Null: none.
+        std::shared_ptr<const gt3r::texture_pack::Pack> livery;
+        // A colour of a mod's (car_liveries.h): `paint` with its majority colour made this one (computed_pat). Null: none.
+        std::shared_ptr<const ComputedColour> computed;
         // A mod car's body (mod_car_body.h): the model's stretched, or one of its own in its place. Null: the file's.
         std::shared_ptr<const ModCarBody> mod_body;
         // Generate automatic LOD 1/2 for single-LOD high-poly glTF mod bodies ([video] generate_mod_lods).

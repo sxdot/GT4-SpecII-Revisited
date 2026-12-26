@@ -21,6 +21,9 @@ struct ReplayFile {
     struct Car {
         std::string label; // the car database's label
         u32 paint = 0;
+        // A mod's livery over that paint, by its name (car_liveries.h livery_id; a tagged section "LIVR", "": none): a number
+        // would be another livery as mods come and go.
+        std::string livery{};
     };
     std::string course;  // the course file's name
     std::string sequence, race; // what was run ("single_race", the event's label)

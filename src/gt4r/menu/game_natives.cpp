@@ -17,6 +17,7 @@
 #include "gt4r/audio/race_playlist.h"
 #include "gt4r/formats/sound/sound_index.h"
 #include "gt4r/menu/game_opponents.h"
+#include "gt4r/race/car_liveries.h"
 #include "gt4r/sim/ai/bspec_skill.h"
 #include "gt4r/menu/game_settings.h"
 #include "gt4r/save/card_image.h"
@@ -659,13 +660,15 @@ std::shared_ptr<Object> GameNatives::make_garage(GameState* s) {
             GarageEntry e;
             e.day = s->today;
             if (CarHandle* h = a.empty() ? nullptr : car_handle(a[0])) {
-                e.car = h->label, e.record = h->record();
+                e.car = h->label, e.record = h->record(), e.livery = h->livery();
                 entry_from_record(self->db(), e);
                 if (!used) e.odometer = 0;
             } else {
                 e.car = arg_text(a, 0);
                 CarRecord r;
-                if (!set_car(self->db(), r, e.car, arg_int(a, 1))) {
+                const int paint = dealer_paint_choice(*self, e.car, arg_int(a, 1)); // (a dealer's color page: its place)
+                e.livery = race::livery_id(e.car, paint);
+                if (!set_car(self->db(), r, e.car, paint)) {
                     if (e.car.empty()) return number(-1);
                     e.paint = arg_int(a, 1);
                 } else {
@@ -713,8 +716,10 @@ std::shared_ptr<Object> GameNatives::make_garage(GameState* s) {
     auto ride = [self, s, valid](s32 i, CarHandle* with) {
         if (!valid(i)) return false;
         GarageEntry& e = s->garage[size_t(i)];
-        if (with) e.record = with->record();
-        else {
+        if (with) {
+            const std::string livery = with->livery();
+            e.record = with->record(), e.livery = livery;
+        } else {
             s->riding_fresh = !e.record;
             if (!e.record) e.record = car_from_entry(self->db(), *s, i, false)->own;
         }
@@ -734,7 +739,8 @@ std::shared_ptr<Object> GameNatives::make_garage(GameState* s) {
             const s32 i = arg_int(a, 0, -1);
             if (!valid(i)) return Value{};
             CarRecord r;
-            if (set_car(self->db(), r, arg_text(a, 1), arg_int(a, 2))) s->garage[size_t(i)].record = r;
+            if (set_car(self->db(), r, arg_text(a, 1), arg_int(a, 2)))
+                s->garage[size_t(i)].record = r, s->garage[size_t(i)].livery = race::livery_id(arg_text(a, 1), arg_int(a, 2));
             s->riding_car = i;
             return Value{};
         }
@@ -1521,12 +1527,18 @@ void apply_monitor(GameNatives& n) {
     for (u32 i = 0; i < 0x2C; ++i) s.monitor_params[i] = d.program.b(table + i);
 }
 
+int car_paint_choice(Runtime& rt, const std::string& label, int place) {
+    const std::shared_ptr<GameNatives> n = g_natives_of(rt).lock();
+    return n ? dealer_paint_choice(*n, label, place) : place;
+}
+
 Value make_car_object(Runtime& rt, const std::string& label, int paint) {
     const std::shared_ptr<GameNatives> n = g_natives_of(rt).lock();
     if (!n) return Value{};
     auto c = std::make_shared<CarHandle>();
     c->state = &n->state(), c->label = label;
     set_car(n->db(), c->own, label, paint);
+    c->own_livery = race::livery_id(label, paint);
     return make_car_value(*n, c);
 }
 
@@ -1664,7 +1676,7 @@ void complete_race_request(Runtime& rt, RaceRequest& r) {
         // the race starts from its condition block and gives it back.
         if (!e.record) e.record = car_from_entry(d, s, s.riding_car, false)->own;
         r.car = e.car, r.garage_slot = s.riding_car;
-        r.paint = e.record ? s8(e.record->active()[0x18]) : e.paint;
+        r.paint = race::worn_pick(e.car, e.record ? s8(e.record->active()[0x18]) : e.paint, e.livery);
     }
 }
 

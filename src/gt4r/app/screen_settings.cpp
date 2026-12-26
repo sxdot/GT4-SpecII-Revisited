@@ -1299,7 +1299,8 @@ private:
         mod_makers(app, *m);
         mod_cars(app, *m);
         mod_events(app, *m);
-        if (!m->liveries.empty()) rows_.info("Liveries of mods are not read by this game yet", "");
+        if (!m->liveries.empty())
+            rows_.info("Liveries", count_text(m->liveries.size(), "livery", "liveries") + ", on the color page when you buy the car");
     }
     // A mod's events (formats/db/mod_events.h): each one's title and hall, or why it is not in the game, and what of its file
     // this game does otherwise or leaves out.

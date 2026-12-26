@@ -6,7 +6,8 @@
 // getCarNum(NewCarData / LegendCarData, dealer) (`<dealer>_carnum`) is above 0; a tuner's dealer shows CompleteCarData's. The
 // lists are by the cars' brand (add_to below). A mod car joins the end of its brand's list as the file is read: Arcade's
 // always, a dealer's when it is for sale, on the page(s) of `[dealer] list` (new, legendary, both); a dealer without that
-// page's list (Plymouth has no New cars) gets one made, so the page's button appears.
+// page's list (Plymouth has no New cars) gets one made, so the page's button appears. A car's body kits (cars of their own,
+// formats/db/mod_car_kits.h) are not on the dealers' lists while the car is: its page chooses among them (dealer_kits.h).
 //
 // The mods' makers (formats/db/mod_makers.h) join the menus as the game's own dealers are made: their numbers on the program's
 // makers' and tuners' lists (the cars' maker and brand), their names in the text "TunerName" (the pages' and the app's maker
@@ -59,6 +60,28 @@ void put_on(GameNatives& n, const std::shared_ptr<Module>& lists, const std::str
         count->value = Value::integer(count->value.i + 1);
 }
 
+// The labels on a module's lists.
+std::vector<std::string> listed(const std::shared_ptr<Module>& lists) {
+    std::vector<std::string> out;
+    if (!lists) return out;
+    for (const auto& [key, v] : lists->members)
+        if (key.size() > 8 && key.compare(key.size() - 8, 8, "_carlist") == 0 && v && v->value.items())
+            for (const Value& x : *v->value.items()) out.push_back(x.as_string());
+    return out;
+}
+
+// A label off a module's lists, their counts down.
+void take_off(const std::shared_ptr<Module>& lists, const std::string& label) {
+    if (!lists) return;
+    for (const auto& [key, v] : lists->members) {
+        if (key.size() <= 8 || key.compare(key.size() - 8, 8, "_carlist") != 0 || !v || !v->value.items()) continue;
+        std::vector<Value>& items = *v->value.items();
+        if (!std::erase_if(items, [&](const Value& x) { return x.kind == Kind::String && x.as_string() == label; })) continue;
+        if (const std::shared_ptr<script::Variable> count = lists->find(key.substr(0, key.size() - 8) + "_carnum"); count && count->value.kind == Kind::Int)
+            count->value = Value::integer(s32(items.size()));
+    }
+}
+
 bool has_list(const std::shared_ptr<Module>& lists, const std::string& key) { return lists && !key.empty() && lists->find(key + "_carlist"); }
 
 // The mods' cars on a script file's lists, by the car's brand (GENERIC_CAR +0x10, the program's tuners' list) as the disc's
@@ -67,14 +90,26 @@ bool has_list(const std::shared_ptr<Module>& lists, const std::string& key) { re
 // - Gran Turismo mode's dealers, the cars for sale: a brand with New or Legendary cars (NewCarData, LegendCarData) gets the car
 //   on the page(s) of its `[dealer] list` (new, legendary, both); else a brand with complete cars (CompleteCarData: the
 //   Tuners hall's Spoon, HPA..., Nissan's Nismo) on those.
+// A car's kits are left off the dealers' lists the car is on (`kits` false: the cars that are no kit; true: the kits whose car
+// no dealer here has).
 // A brand with no list (a donor's or a mod maker's brand with no cars on the page yet) leaves the car to its maker's lists
 // (+0x0F): a mod maker's are its brand's; a disc maker's brand of no dealer is a warning on the car's status.
 void add_to(GameNatives& n, const std::shared_ptr<Module>& fresh, const std::shared_ptr<Module>& legend, const std::shared_ptr<Module>& complete,
-            const std::shared_ptr<Module>& arcade) {
+            const std::shared_ptr<Module>& arcade, bool kits) {
     Database& d = n.db();
     if (!d.db) return;
     const db::ModCars& mods = d.db->mod_cars();
+    std::map<std::string, std::string> kit_of; // a kit -> its car
+    for (const auto& [base, group] : d.kits)
+        for (const db::KitChoice& k : group)
+            if (k.label != base) kit_of[k.label] = base;
+    std::set<std::string> sold; // the cars on the dealers' lists
+    if (kits)
+        for (const std::shared_ptr<Module>& lists : {fresh, legend, complete})
+            for (const std::string& label : listed(lists)) sold.insert(label);
     for (const std::string& label : mods.labels()) {
+        const auto kit = kit_of.find(label);
+        if ((kit != kit_of.end()) != kits) continue;
         const db::ModCarDef* def = mods.def(label);
         const ByteSpan row = d.car_row(label);
         if (!def || row.size() < 0x18) continue;
@@ -88,6 +123,10 @@ void add_to(GameNatives& n, const std::shared_ptr<Module>& fresh, const std::sha
             else put_on(n, arcade, key, label);
         }
         if (!def->for_sale || (!fresh && !legend && !complete)) continue;
+        if (kits && sold.count(kit->second)) { // (the car's own page has it; on a list from before its car came: off it)
+            for (const std::shared_ptr<Module>& lists : {fresh, legend, complete}) take_off(lists, label);
+            continue;
+        }
         using gt3r::data::DealerShelf;
         const gt3r::data::DealerChoice c = db::mod_car_dealer(
             brand, maker, [&](const std::string& key) { return has_list(fresh, key) || has_list(legend, key); },
@@ -243,7 +282,14 @@ void add_mod_cars_to_lists(GameNatives& n, const std::shared_ptr<Module>& into) 
         const std::shared_ptr<script::Variable> data = into->find(name);
         return data ? data->value.as<Module>() : nullptr;
     };
-    add_to(n, module("NewCarData"), module("LegendCarData"), module("CompleteCarData"), module("CarData"));
+    Database& d = n.db();
+    if (d.db) {
+        const db::ModCars& mods = d.db->mod_cars();
+        std::vector<const db::ModCarDef*> defs;
+        for (const std::string& label : mods.labels()) defs.push_back(mods.def(label));
+        d.kits = db::kit_groups(defs, [&d](const std::string& label) { return d.car(label) != nullptr; });
+    }
+    for (const bool kits : {false, true}) add_to(n, module("NewCarData"), module("LegendCarData"), module("CompleteCarData"), module("CarData"), kits);
     add_to_prizes(n, into);
 }
 
@@ -326,6 +372,9 @@ std::vector<std::string> refresh_mod_cars(Runtime& rt) {
         for (const std::string& l : removed) d.specs.erase(l), d.stock_figures_.erase(l);
         for (const std::weak_ptr<Module>& m : std::vector<std::weak_ptr<Module>>(d.car_lists))
             if (const std::shared_ptr<Module> into = m.lock()) remove_from_lists(d, into, labels);
+        // (a kit whose car went is on its dealer's list itself)
+        for (const std::weak_ptr<Module>& m : std::vector<std::weak_ptr<Module>>(d.car_lists))
+            if (const std::shared_ptr<Module> into = m.lock()) add_mod_cars_to_lists(*n, into);
         garage_without(rt.game(), gone);
         count_dealer_photos(*n);
         rt.note("mod cars taken out: " + std::to_string(removed.size()));

@@ -10,6 +10,7 @@
 #include "gt4r/menu/prologue_passcode.h"
 #include "gt4r/menu/prologue_license.h"
 #include "gt4r/race/start_rule.h"
+#include "gt4r/race/car_liveries.h"
 #include "gt4r/sim/car_spec.h"
 #include "gt4r/sim/pit_tires.h"
 #include "gt4r/sim/showroom.h"
@@ -575,7 +576,7 @@ s64 Runtime::race_finished(const RaceResult& r) {
                 if (f.entry < 0) continue;
                 if (size_t(f.entry) >= s.series.entrants.size()) s.series.entrants.resize(size_t(f.entry) + 1);
                 GameState::Series::Entrant& e = s.series.entrants[size_t(f.entry)];
-                if (e.code == ~u64(0)) e.code = d.code(kCarTable, f.car), e.paint = f.paint;
+                if (e.code == ~u64(0)) e.code = d.code(kCarTable, f.car), e.paint = race::own_paint(f.car, f.paint); // (saved: a livery as its paint)
                 e.points += championship_points(d, k, series);
                 ++k;
             }

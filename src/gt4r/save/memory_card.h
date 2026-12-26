@@ -77,6 +77,12 @@ private:
     std::string mod_records_file() const;
     void write_mod_records(const menu::GameState& s) const;
     void read_mod_records(menu::GameState& s) const;
+    // The liveries the garage's cars wear (GarageEntry::livery): a text file beside the save's folder too ("<folder>.modliveries"),
+    // a line each of the garage's place, the car's code, the paint in the save's own record and the livery's name. One is given
+    // back to its place when the car and its paint there are still those (another program may have changed the save since).
+    std::string mod_liveries_file() const;
+    void write_mod_liveries(const menu::GameState& s) const;
+    void read_mod_liveries(menu::GameState& s) const;
     std::string icon_path() const; // the disc's icon for the save
     Result save_prologue(menu::GameState& s, const std::string* title); // a new save with a title, else written over
     bool write(const std::string& file, ByteSpan data) const;

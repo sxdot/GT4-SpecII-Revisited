@@ -17,8 +17,8 @@ void need(bool ok, const char* message) {
 constexpr std::array<xs::ChunkTag, 6> kRequiredChunks = {
     xs::tag("GTID"), xs::tag("GCTX"), xs::tag("GRCP"), xs::tag("GSNP"), xs::tag("GRTX"), xs::tag("GLCH"),
 };
-constexpr std::array<xs::ChunkTag, 3> kOptionalChunks = {
-    xs::tag("GPNT"), xs::tag("GBRN"), xs::tag("GGHO"),
+constexpr std::array<xs::ChunkTag, 4> kOptionalChunks = {
+    xs::tag("GPNT"), xs::tag("GLVR"), xs::tag("GBRN"), xs::tag("GGHO"),
 };
 
 bool is_known_chunk(xs::ChunkTag t) {
@@ -145,6 +145,12 @@ Bytes write_checkpoint(const sim::suspend::RaceSnapshot& snapshot_state, u64 che
     }
     put(xs::tag("GLCH"), sim::suspend::encode_launch_shell(meta.launch), true);
     if (meta.paint) put(xs::tag("GPNT"), xs::encode_paint_metadata(*meta.paint), false, false);
+    if (!meta.liveries.empty()) {
+        xs::Writer w;
+        w.u32v(u32(meta.liveries.size()));
+        for (const std::string& l : meta.liveries) w.str32(l);
+        put(xs::tag("GLVR"), w.finish(), false, false);
+    }
     if (!meta.best_run.empty()) put(xs::tag("GBRN"), meta.best_run, true, false);
     if (!meta.ghost.empty()) put(xs::tag("GGHO"), meta.ghost, true, false);
     return xs::write_container(chunks, compression_level, compression, sim::suspend::kGt4Container);
@@ -169,6 +175,13 @@ Checkpoint parse_checkpoint(ByteSpan file) {
     need(!out.run_id.empty(), "run id empty");
     out.launch = sim::suspend::parse_launch_shell(container.require(xs::tag("GLCH")).payload);
     if (const xs::ReadChunk* c = container.find(xs::tag("GPNT"))) out.paint = xs::parse_paint_metadata(c->payload);
+    if (const xs::ReadChunk* c = container.find(xs::tag("GLVR"))) {
+        xs::Reader r(c->payload);
+        const u32 n = r.u32v();
+        need(n <= xs::kMaxLaunchRows, "too many GLVR liveries");
+        for (u32 i = 0; i < n; ++i) out.liveries.push_back(r.str32());
+        r.require_done("GLVR");
+    }
     if (const xs::ReadChunk* c = container.find(xs::tag("GBRN"))) {
         const sim::suspend::BestRunChunk br = sim::suspend::parse_best_run(c->payload);
         if (out.launch.best_run_ms > 0) need(br.total_ms == out.launch.best_run_ms, "GBRN total time mismatch");

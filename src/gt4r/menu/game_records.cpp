@@ -4,6 +4,7 @@
 // (docs/formats/save.md; the natives' addresses there and in docs/formats/menu.md).
 
 #include "gt4r/menu/game_internal.h"
+#include "gt4r/race/car_liveries.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -202,10 +203,11 @@ void install_records(GameNatives& n, Object& g, script::Module& menu) {
         s->put_day(DayEvent{});
         return Value{};
     });
-    auto put_car = [s, db](u8 kind) {
-        return [s, db, kind](Vm&, const Value&, Args a) {
+    // (a livery is written as the paint it is over: the diary's byte is the game's own)
+    auto put_car = [s, db, &n](u8 kind) {
+        return [s, db, kind, &n](Vm&, const Value&, Args a) {
             DayEvent e;
-            e.type = 1, e.b1 = u8(arg_int(a, 1)), e.b2 = kind, e.code = db().code(kCarTable, arg_text(a, 0));
+            e.type = 1, e.b1 = u8(race::own_paint(arg_text(a, 0), dealer_paint_choice(n, arg_text(a, 0), arg_int(a, 1)))), e.b2 = kind, e.code = db().code(kCarTable, arg_text(a, 0));
             s->put_day(e);
             return Value{};
         };
@@ -218,7 +220,7 @@ void install_records(GameNatives& n, Object& g, script::Module& menu) {
     calendar->method("putSellCarEvent", [s, db](Vm&, const Value&, Args a) {
         DayEvent e;
         const u32 price = u32(std::clamp<s32>(arg_int(a, 2), 0, 0xFFFF));
-        e.type = 2, e.b1 = u8(arg_int(a, 1)), e.b2 = u8(price), e.b3 = u8(price >> 8), e.code = db().code(kCarTable, arg_text(a, 0));
+        e.type = 2, e.b1 = u8(race::own_paint(arg_text(a, 0), arg_int(a, 1))), e.b2 = u8(price), e.b3 = u8(price >> 8), e.code = db().code(kCarTable, arg_text(a, 0));
         s->put_day(e);
         return Value{};
     });

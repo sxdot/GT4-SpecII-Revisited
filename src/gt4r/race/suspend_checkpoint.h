@@ -35,6 +35,8 @@ struct WriteMetadata {
     std::string display;  // GRTX: what the resume menu shows
     Bytes best_run, ghost; // the visit's best run / ghost as they stand (empty: none)
     std::optional<xs::PaintMetadata> paint; // GPNT (absent: none in v1)
+    // GLVR: the livery each entry wears over its paint (car_liveries.h livery_id, "" none), entry 0 the player's; empty: none.
+    std::vector<std::string> liveries;
     sim::suspend::LaunchShell launch;
 };
 
@@ -45,6 +47,7 @@ struct Checkpoint {
     xs::Context context;
     xs::ResumeMetadata resume;
     std::optional<xs::PaintMetadata> paint;
+    std::vector<std::string> liveries; // GLVR (empty: none)
     sim::suspend::LaunchShell launch;
     Bytes record; // GRCP
     sim::suspend::SnapshotPackage snapshot;

@@ -7,10 +7,15 @@
 #include "gt4r/menu/runtime.h"
 #include "gt4r/menu/program_sort.h"
 #include "gt4r/menu/faces_graph.h"
+#include "gt4r/menu/runtime_internal.h"
 
+#include "gt4r/race/car_liveries.h"
+#include "gt4r/race/livery_chips.h"
 #include "gt4r/sim/car_spec.h"
 #include "gt4r/sim/equipment.h"
 #include "gt4r/sim/showroom.h"
+
+#include "base/config.h"
 
 #include <algorithm>
 #include <array>
@@ -231,7 +236,29 @@ CarRecord& CarHandle::record() {
     return own;
 }
 
+std::string& CarHandle::livery() {
+    if (refers && state && garage_slot >= 0 && size_t(garage_slot) < state->garage.size()) return state->garage[size_t(garage_slot)].livery;
+    return own_livery;
+}
+
+int CarHandle::paint_choice() { return race::worn_pick(label, s8(record().active()[0x18]), livery()); }
+
+bool dealer_lists_liveries(Runtime& rt) {
+    const LiveWidget* page = rt.current_page();
+    if (!page || rt.project_name() != "gtmode" || (page->name != "BuyCarRoot" && page->name != "GetCarRoot")) return false;
+    // (a used car: the page's `current_gcar`)
+    const std::shared_ptr<script::Module> m = rt.vm().lookup("GTmodeProject::" + page->name).as<script::Module>();
+    const std::shared_ptr<script::Variable> used = m ? m->find("current_gcar") : nullptr;
+    return m && (!used || used->value.is_nil());
+}
+
+int dealer_paint_choice(GameNatives& n, const std::string& label, int place) {
+    db::SpecDb* db = n.db().db.get();
+    return db && dealer_lists_liveries(n.rt) ? race::pick_of_place(*db, label, place) : place;
+}
+
 bool set_car(Database& d, CarRecord& r, const std::string& label, int paint) {
+    paint = race::own_paint(label, paint);
     r = CarRecord{};
     if (!d.db) return false;
     sim::Equipment eq;
@@ -300,7 +327,7 @@ std::shared_ptr<CarHandle> car_from_entry(Database& d, GameState& s, int slot, b
     c->state = &s, c->garage_slot = slot;
     if (slot < 0 || size_t(slot) >= s.garage.size() || !s.garage[size_t(slot)].used) return c;
     GarageEntry& e = s.garage[size_t(slot)];
-    c->label = e.car, c->day = e.day, c->ride_history = e.ride_rank;
+    c->label = e.car, c->day = e.day, c->ride_history = e.ride_rank, c->own_livery = e.livery;
     c->power100 = s32(e.power), c->weight = s32(e.weight);
     if (e.record) {
         if (refer) c->refers = true;
@@ -349,7 +376,7 @@ Value make_car_value(GameNatives& n, std::shared_ptr<CarHandle> c) {
     // The car and its paint.
     auto set_label = [c, db](const std::string& label) {
         Database& dd = db();
-        c->label = label, c->refers = false;
+        c->label = label, c->refers = false, c->own_livery.clear();
         return set_car(dd, c->own, label, 0);
     };
     car->property("car_code", [c] { return text(c->label); }, [set_label](const Value& v) { set_label(v.to_string()); });
@@ -387,14 +414,36 @@ Value make_car_value(GameNatives& n, std::shared_ptr<CarHandle> c) {
         const int n = int(spec().paints.size()) - (row.size() > 0x12 && (row[0x12] & 2) ? 1 : 0);
         return number(std::max(n, 1));
     });
-    auto colors = [c, spec, db](bool all) {
-        return [c, spec, db, all](Vm&, const Value&, Args) {
+    // getColors: the paints shown, and on a dealer's color page the car's liveries after them; getAllColors: every paint, then
+    // the liveries (by paint choice, what setData takes).
+    auto colors = [c, spec, db, np](bool all) {
+        return [c, spec, db, np, all](Vm&, const Value&, Args) {
             const ByteSpan row = db().car_row(c->label);
             size_t n = spec().paints.size();
             if (!all && n > 1 && row.size() > 0x12 && (row[0x12] & 2)) --n;
             std::vector<Value> out;
-            for (size_t i = 0; i < n; ++i) {
-                const Database::Paint& p = spec().paints[i];
+            std::vector<Database::Paint> list(spec().paints.begin(), spec().paints.begin() + std::ptrdiff_t(n));
+            // (a mod's own swatch: the colors of a livery drawn on the body, race/livery_chips.h)
+            const auto swatch = [&](Database::Paint& p, int pick) {
+                const std::vector<u32> colors = race::livery_chip(c->label, pick);
+                if (colors.empty()) return;
+                const std::array<u32, 4> chip = race::colored_chip({p.chip[0], p.chip[1], p.chip[2], p.chip[3]}, colors);
+                std::copy(chip.begin(), chip.end(), p.chip);
+                p.rgb[0] = u8(colors[0]), p.rgb[1] = u8(colors[0] >> 8), p.rgb[2] = u8(colors[0] >> 16);
+            };
+            for (size_t i = 0; i < list.size(); ++i) swatch(list[i], int(i));
+            int pick = int(spec().paints.size());
+            if (db().db && (all || (c->garage_slot < 0 && dealer_lists_liveries(np->rt))))
+                for (const gt3r::race::CustomPaint* l : race::listed_liveries(*db().db, c->label)) {
+                    Database::Paint p = spec().paints[size_t(std::clamp(l->finish, 0, int(spec().paints.size()) - 1))];
+                    if (l->colour) { // (a color alone: that color, not its paint's)
+                        p.rgb[0] = u8(l->rgb), p.rgb[1] = u8(l->rgb >> 8), p.rgb[2] = u8(l->rgb >> 16);
+                        p.chip[0] = (p.chip[0] & 0xFF000000u) | (l->rgb & 0xFFFFFFu), p.chip[1] = p.chip[2] = p.chip[3] = 0;
+                    }
+                    swatch(p, pick++);
+                    list.push_back(std::move(p));
+                }
+            for (const Database::Paint& p : list) {
                 auto col = std::make_shared<Object>("MColorObject");
                 // The row's colour through the color constructor, each part times 1.35 (0x145C30).
                 col->set("r", Value::number(std::min(1.0f, float(p.rgb[0]) / 255.0f * 1.35f)));
@@ -412,12 +461,18 @@ Value make_car_value(GameNatives& n, std::shared_ptr<CarHandle> c) {
     };
     car->method("getColors", colors(false));
     car->method("getAllColors", colors(true));
-    car->method("getColorName", [spec, rec](Vm&, const Value&, Args a) {
+    car->method("getColorName", [c, np, spec](Vm&, const Value&, Args a) {
         const std::vector<Database::Paint>& paints = spec().paints;
-        const s32 i = a.empty() ? s32(s8(rec().active()[0x18])) : arg_int(a, 0);
+        const s32 i = a.empty() ? c->paint_choice() : dealer_paint_choice(*np, c->label, arg_int(a, 0));
+        if (const gt3r::race::CustomPaint* l = gt3r::race::custom_paints()->at(gt3r::to_lower(c->label), i)) return text(l->name);
         return text(i >= 0 && size_t(i) < paints.size() ? paints[size_t(i)].name : std::string());
     });
-    car->method("getColorIndex", [rec](Vm&, const Value&, Args) { return number(s8(rec().active()[0x18])); });
+    // (GT Auto's paint page offers the car's own paints: a car in a livery wears none of them.)
+    car->method("getColorIndex", [c, rec, np](Vm&, const Value&, Args) {
+        const int own = s8(rec().active()[0x18]), pick = c->paint_choice();
+        const LiveWidget* page = pick != own ? np->rt.current_page() : nullptr;
+        return number(page && page->name == "CarPaintRoot" ? -1 : pick);
+    });
 
     // The catalog's figures (the car as sold).
     auto train_name = [c, db]() -> std::string {
@@ -520,6 +575,7 @@ Value make_car_value(GameNatives& n, std::shared_ptr<CarHandle> c) {
             c->own = copy, c->refers = false, c->label = from.label, c->parts = from.parts, c->parts_for = from.parts_for;
             c->weight = from.weight, c->power100 = from.power100, c->torque100 = from.torque100, c->day = from.day;
             c->ride_history = from.ride_history, c->garage_slot = from.garage_slot;
+            c->own_livery = o->car->livery();
         }
         (void)vm, (void)np;
         return Value{};
@@ -828,8 +884,10 @@ Value make_car_value(GameNatives& n, std::shared_ptr<CarHandle> c) {
         CarRecord& r = rec();
         Database& d = db();
         if (paint < 0) paint = gt3r::ee::to_int(between(F::raw(0), gt3r::ee::int_to_f(s32(d.spec(c->label).paints.size()))));
-        if (paint >= 0 && size_t(paint) < d.spec(c->label).paints.size())
-            for (int s = 0; s < 3; ++s) r.sheet(s)[0x18] = u8(paint);
+        if (const int own = race::own_paint(c->label, paint); own >= 0 && size_t(own) < d.spec(c->label).paints.size()) {
+            for (int s = 0; s < 3; ++s) r.sheet(s)[0x18] = u8(own);
+            c->livery() = race::livery_id(c->label, paint);
+        }
         if (meters < 0 && d.program.known()) {
             // Thousands of km by the model year from 1990 (0 .. 14): the program's table 0x6A6910, {least, most} each.
             const ByteSpan row = d.car_row(c->label);
@@ -1141,6 +1199,7 @@ void install_car_class(GameNatives& n, script::Module& menu) {
         if (!a.empty() && a[0].kind == Kind::String) {
             c->label = a[0].as_string();
             set_car(np->db(), c->own, c->label, arg_int(a, 1));
+            c->own_livery = race::livery_id(c->label, arg_int(a, 1));
         }
         return make_car_value(*np, c);
     };

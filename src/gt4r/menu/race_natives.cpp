@@ -7,6 +7,7 @@
 
 #include "gt4r/menu/game.h"
 #include "gt4r/menu/game_internal.h"
+#include "gt4r/race/car_liveries.h"
 #include "gt4r/sim/car_spec.h"
 #include "gt4r/menu/native.h"
 #include "gt4r/menu/runtime.h"
@@ -249,7 +250,7 @@ void install_race_natives(Runtime& rt, script::Module& menu) {
             const QuickRow* q = row(a);
             if (q && !q->car.empty()) {
                 const Value car = make_car_object(*r, q->car, q->paint);
-                const Value colors = vm.call(vm.attribute(car, "getColors"), {});
+                const Value colors = vm.call(vm.attribute(car, race::own_paint(q->car, q->paint) != q->paint ? "getAllColors" : "getColors"), {}); // (a livery: past the paints)
                 if (const std::vector<Value>* list = colors.items(); list && q->paint >= 0 && size_t(q->paint) < list->size())
                     if (const Value chip = vm.attribute((*list)[size_t(q->paint)], "chip"); chip.items()) return chip;
             }

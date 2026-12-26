@@ -90,6 +90,7 @@ struct Photo {
 struct Car {
     std::string label, paint; // the car's label, its paint's
     u8 b = 0;
+    std::string livery; // a mod's livery over the paint (race/car_liveries.h livery_id); a chunk of ours, LIVR, after the CDTLs
     // CDTL: its two driver texts, two more, a byte (the entry's +0x345C)
     std::array<std::string, 4> looks{"", "", "default", "default"};
     u8 c = 0;
