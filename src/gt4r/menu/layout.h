@@ -49,6 +49,8 @@ struct Widget {
     std::string name() const { return text("name"); }
     std::string text(std::string_view property, std::string_view fallback = {}) const;
     float number(std::string_view property, float fallback = 0) const;
+    // A whole number exactly: number()'s float keeps only 24 bits (a color chip's words have more).
+    s32 integer(std::string_view property, s32 fallback = 0) const;
     bool has(std::string_view property) const { return find(property) != nullptr; }
     std::optional<Rect> rect(std::string_view property) const;
     std::optional<Rgba> color(std::string_view property) const; // an RGBA value

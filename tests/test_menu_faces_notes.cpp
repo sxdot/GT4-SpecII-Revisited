@@ -5,6 +5,7 @@
 
 #include "gt4r/menu/runtime_internal.h"
 
+#include <array>
 #include <cmath>
 #include <cstdlib>
 
@@ -52,6 +53,31 @@ TEST(menu_color_face_set_color) {
     vm.call(vm.attribute(corners, "setColor"), blue_last);
     c = top->child("corners")->data.colors("color");
     CHECK(c.size() == 4 && c[2].r == 255 && c[3].b == 255 && c[3].r == 0);
+}
+
+// A color chip's words are 25 bits and more: a paint whose red is FF keeps its low bit (#FFD405 was drawn green) and its
+// "has a color" bit (#FFFFFF had none left).
+TEST(menu_color_chip_words_exact) {
+    menu::Runtime rt([](const std::string&) -> std::optional<Bytes> { return std::nullopt; });
+    const auto top = page(rt, R"([1] {
+				ColorChipFace { name string {"chip"} }
+			})");
+    const auto chip = top->child("chip");
+    CHECK((menu::chip_words(chip->data) == std::array<u32, 4>{}));
+    script::Vm& vm = rt.vm();
+    auto words_after = [&](std::array<u32, 4> words) {
+        std::vector<Value> list;
+        for (const u32 w : words) list.push_back(Value::integer(s32(w)));
+        const Value args[1] = {Value::array(std::move(list))};
+        vm.call(vm.attribute(menu::widget_value(chip), "setColor"), args);
+        return menu::chip_words(chip->data);
+    };
+    const std::array<u32, 4> yellow = {0x0105D4FF, 0, 0, 0};                             // #FFD405
+    const std::array<u32, 4> white = {0x01FFFFFF, 0, 0, 0};                              // #FFFFFF
+    const std::array<u32, 4> flags = {0x0FFFFFFF, 0x0105D4FF, 0x01FFFFFF, 0x81FFFFFF}; // every word, its flags and the sign bit
+    CHECK(words_after(yellow) == yellow);
+    CHECK(words_after(white) == white);
+    CHECK(words_after(flags) == flags);
 }
 
 // texcoord_right = t: the picture's right corners at u = t, the rest the whole picture.
