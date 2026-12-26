@@ -1,0 +1,172 @@
+diff --git a/src/race/custom_paints.cpp b/src/race/custom_paints.cpp
+index 6ea5f1e..7c6e1c4 100644
+--- a/src/race/custom_paints.cpp
++++ b/src/race/custom_paints.cpp
+@@ -81,7 +81,7 @@ std::optional<CustomPaint> parse_custom_paint(std::string_view ini_text, std::st
+     const bool mod = p.model.rfind(prefix, 0) == 0;
+     const std::string body = mod ? p.model.substr(prefix.size()) : p.model;
+     if (body.empty()) return fail("[livery] model: missing");
+-    if (body.size() > (mod ? 40u : 16u)) return fail("model: not a model name: " + p.model);
++    if (body.size() > 40u) return fail("model: not a model name: " + p.model);
+     for (char c : body)
+         if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return fail("model: not a model name: " + p.model);
+     p.colour = has_rgb;
+@@ -192,15 +192,10 @@ size_t CustomPaints::size() const {
+     return n;
+ }
+ 
+-std::shared_ptr<CustomPaints> load_custom_paints(const Vfs& vfs) {
+-    CarColors colors;
+-    colors.load(vfs);
+-    // Mod cars' paints (colours and liveries for "mod:<label>").
+-    if (std::any_of(vfs.mods().begin(), vfs.mods().end(), [](const ModInfo& m) { return m.active() && !m.cars.empty(); })) {
+-        data::CarDatabase db;
+-        if (db.load(vfs)) colors.add_mod_cars(db);
+-    }
+-    auto out = std::make_shared<CustomPaints>(std::move(colors));
++namespace {
++
++// The enabled mods' definitions, added to `out` (a model's paints first from `paints_of`, when given and it has none yet).
++void add_mod_paints(CustomPaints& out, const Vfs& vfs, const PaintsOf* paints_of, bool computed) {
+     for (const ModInfo& m : vfs.mods()) {
+         if (!m.active()) continue;
+         for (const std::string& f : m.liveries) {
+@@ -220,14 +215,45 @@ std::shared_ptr<CustomPaints> load_custom_paints(const Vfs& vfs) {
+                     if (pack->size()) p->pictures = std::move(pack);
+                     p->id = m.id + "/" + dir.substr(dir.rfind('/') + 1);
+                 }
++                if (paints_of && !out.disc_count(p->model))
++                    if (std::vector<u32> rgb = (*paints_of)(p->model); !rgb.empty()) out.add_model(p->model, rgb);
++                if (!computed && p->colour) {
++                    if (!p->pictures) {
++                        err = "a color alone is not drawn in this game (a livery folder with pictures is)";
++                        p.reset();
++                    } else {
++                        if (p->finish < 0) p->finish = nearest_paint(out.paint_rgb(p->model), p->rgb);
++                        p->colour = false;
++                    }
++                }
+             }
+-            if (!p || !out->add(std::move(*p), &err)) {
++            if (!p || !out.add(std::move(*p), &err)) {
+                 LOG_WARN("Custom paint %s: %s", f.c_str(), err.c_str());
+-                out->add_error(f + ": " + err);
++                out.add_error(f + ": " + err);
+             }
+         }
+     }
+-    if (out->size()) LOG_INFO("Custom paints: %zu colours and liveries", out->size());
++    if (out.size()) LOG_INFO("Custom paints: %zu colours and liveries", out.size());
++}
++
++} // namespace
++
++std::shared_ptr<CustomPaints> load_custom_paints(const Vfs& vfs) {
++    CarColors colors;
++    colors.load(vfs);
++    // Mod cars' paints (colours and liveries for "mod:<label>").
++    if (std::any_of(vfs.mods().begin(), vfs.mods().end(), [](const ModInfo& m) { return m.active() && !m.cars.empty(); })) {
++        data::CarDatabase db;
++        if (db.load(vfs)) colors.add_mod_cars(db);
++    }
++    auto out = std::make_shared<CustomPaints>(std::move(colors));
++    add_mod_paints(*out, vfs, nullptr, true);
++    return out;
++}
++
++std::shared_ptr<CustomPaints> load_custom_paints(const Vfs& vfs, const PaintsOf& paints_of, bool computed) {
++    auto out = std::make_shared<CustomPaints>();
++    add_mod_paints(*out, vfs, &paints_of, computed);
+     return out;
+ }
+ 
+diff --git a/src/race/custom_paints.h b/src/race/custom_paints.h
+index c17265a..2dbf438 100644
+--- a/src/race/custom_paints.h
++++ b/src/race/custom_paints.h
+@@ -10,6 +10,7 @@
+ //   name = Sunday Cup Blue
+ //   author = you
+ //   model = am0006      ; the body it is for: every car on it (carcolor.db's model), or "mod:<label>", a mod car
++//                       ; (a game with lists of its own, load_custom_paints(vfs, paints_of): its name for the car)
+ //   color = #1E3A8A
+ //   finish = 4          ; the car's paint (0 = its first) whose finish it takes; none = the nearest in colour
+ //
+@@ -33,6 +34,7 @@
+ #include "formats/model/gtm1.h"
+ #include "race/paint.h"
+ 
++#include <functional>
+ #include <map>
+ #include <memory>
+ #include <optional>
+@@ -82,6 +84,8 @@ public:
+     bool add(CustomPaint p, std::string* error = nullptr, int* index = nullptr);
+ 
+     const CarColors& colors() const { return colors_; }
++    // A game's own list of a model's paints (bytes R, G, B in paint order), for a game without carcolor.db.
++    void add_model(const std::string& model, const std::vector<u32>& rgb) { colors_.add_model(model, rgb); }
+     // carcolor.db's colours of a model's paints, in paint order (empty: unknown model).
+     std::vector<u32> paint_rgb(const std::string& model) const;
+     int disc_count(const std::string& model) const;
+@@ -109,6 +113,12 @@ private:
+ 
+ // The enabled mods' colours on this disc (mods in ascending priority, files by name).
+ std::shared_ptr<CustomPaints> load_custom_paints(const Vfs& vfs);
++// The same for a game without carcolor.db: the paints of each model a definition names come from `paints_of`
++// (bytes R, G, B in paint order; empty when the model has none on this disc). `computed` false: a game that draws
++// no computed colours refuses a colour alone, and a livery's colour gives only its paint (the nearest, when it
++// names none).
++using PaintsOf = std::function<std::vector<u32>(const std::string& model)>;
++std::shared_ptr<CustomPaints> load_custom_paints(const Vfs& vfs, const PaintsOf& paints_of, bool computed = true);
+ 
+ // The app's current colours (an empty set before a disc opens), and setting them: that also
+ // makes load_car_model draw paint indices past a model's disc colours in them.
+diff --git a/src/race/paint.cpp b/src/race/paint.cpp
+index de561fe..ff7f4a2 100644
+--- a/src/race/paint.cpp
++++ b/src/race/paint.cpp
+@@ -61,6 +61,16 @@ u32 CarColors::id_at(const std::string& model, int index) const {
+     return l && index >= 0 && size_t(index) < l->size() ? (*l)[size_t(index)] : 0xFFFFFFFFu;
+ }
+ 
++void CarColors::add_model(const std::string& model, const std::vector<u32>& rgb) {
++    std::vector<u32>& ids = models_[db::id_hash(model)];
++    ids.clear();
++    for (u32 c : rgb) {
++        const u32 id = kListedPaint | (listed_++ & 0x0FFFFFFFu);
++        ids.push_back(id);
++        rgb_[id] = c;
++    }
++}
++
+ u32 mod_paint_id(size_t mod_car, int paint) {
+     return kModPaint | (u32(mod_car) & 0xFFFFu) << 12 | (u32(paint) & 0xFFFu);
+ }
+diff --git a/src/race/paint.h b/src/race/paint.h
+index 582e429..dc7d6e4 100644
+--- a/src/race/paint.h
++++ b/src/race/paint.h
+@@ -45,16 +45,22 @@ public:
+     // Lists the mod cars' paints under their paint_key, so a mod car's chosen paint and the opponents' draw work
+     // as for disc cars: their own ([paints]), with mod_paint_id ids and the files' colours, else their body's.
+     void add_mod_cars(const data::CarDatabase& db);
++    // A game without carcolor.db: lists a model's paints by their colours (bytes R, G, B in paint order), with
++    // kListedPaint ids. Replaces the model's list.
++    void add_model(const std::string& model, const std::vector<u32>& rgb);
+ 
+ private:
+     std::map<u64, std::vector<u32>> models_;
+     std::map<u32, u32> rgb_;
++    u32 listed_ = 0; // add_model's ids so far
+ };
+ 
+ // Mod cars' own paints ([paints]) get ids of their own: kModPaint | car << 12 | paint, car = the
+ // car's place in CarDatabase::mod_cars(). GT Mode gives them the same ids (GtData::color_id).
+ constexpr u32 kModPaint = 0xF0000000u;
+ u32 mod_paint_id(size_t mod_car, int paint);
++// The ids of paints a game lists itself (CarColors::add_model): kListedPaint | n.
++constexpr u32 kListedPaint = 0xE0000000u;
+ 
+ // The name a car's colour list is kept under (its custom colours and liveries too, race/custom_paints.h): its
+ // model (the disc's carcolor.db), or for a mod car "mod:<car label>" (mod cars may share a body with a disc car

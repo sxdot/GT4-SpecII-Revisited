@@ -69,7 +69,7 @@ struct Reader {
 
 namespace {
 constexpr u32 tag_of(const char (&t)[5]) { return u32(u8(t[0])) | u32(u8(t[1])) << 8 | u32(u8(t[2])) << 16 | u32(u8(t[3])) << 24; }
-constexpr u32 kInfo = tag_of("INFO"), kPicture = tag_of("PICT"), kGame = tag_of("GAME");
+constexpr u32 kInfo = tag_of("INFO"), kPicture = tag_of("PICT"), kGame = tag_of("GAME"), kLiveries = tag_of("LIVR");
 constexpr char kMagic[] = "GT4RRPL2", kMagicStates[] = "GT4RRPL1";
 } // namespace
 
@@ -92,6 +92,11 @@ Bytes ReplayFile::encode() const {
         Writer g;
         g.str(game);
         section(kGame, g.b);
+    }
+    if (std::any_of(cars.begin(), cars.end(), [](const Car& c) { return !c.livery.empty(); })) {
+        Writer l;
+        for (const Car& c : cars) l.str(c.livery);
+        section(kLiveries, l.b);
     }
     if (!title.empty() || !mode.empty() || time_ms) {
         Writer info;
@@ -139,6 +144,9 @@ ReplayFile ReplayFile::decode(ByteSpan file) {
         Reader in{b};
         if (tag == kInfo) f.title = in.str(), f.mode = in.str(), f.submode = int(s32(in.u32v())), f.time_ms = in.u32v(), f.bspec = in.u8v() != 0;
         else if (tag == kGame) f.game = in.str();
+        else if (tag == kLiveries) {
+            for (Car& c : f.cars) c.livery = in.str();
+        }
         else if (tag == kPicture && bytes == 64 * 64 * 4) {
             for (int i = 0; i < 64 * 64; ++i) f.picture.push_back(in.u32v());
         } else f.other.emplace_back(tag, b);

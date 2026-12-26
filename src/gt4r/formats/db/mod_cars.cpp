@@ -419,6 +419,8 @@ std::optional<ModCarDef> parse_mod_car(std::string_view text, std::string* error
                 else if (key == "picture") d.picture = v;
                 else if (key == "thumb") d.thumb = v;
                 else if (key == "logo") d.logo = v;
+                else if (key == "kit_of") d.kit_of = to_lower(v);
+                else if (key == "kit") d.kit = v;
                 else if (key == "picture_paint") {
                 } else known = false;
             } else if (sn == "opponent") {

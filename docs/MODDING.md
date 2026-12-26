@@ -15,13 +15,13 @@ different is how *this* game reads it.
 | Texture packs | `textures/` | [Texture packs](#texture-packs) |
 | PCSX2 texture packs | `replacements/` | [PCSX2 texture packs](#pcsx2-texture-packs) |
 | New cars | `cars/` | [Mod cars](#mod-cars) |
+| Liveries and paint colors | `liveries/` | [Liveries](#liveries) |
 | New makers and dealers | `makers/` | [Mod makers](#mod-makers) |
 | New wheels at GT Auto | `wheels/` | [Mod wheels](#mod-wheels) |
 | New courses | `courses/` (and `files/crs/`) | [Mod courses](#mod-courses) |
 | New Gran Turismo mode events | `events/` | [Mod events](#mod-events) |
 
-Not read by this game yet: mod **liveries** (the Mods page says so on a mod that has them), mod **paint colour** files
-(`liveries/*.ini`), **menu music** recordings, and **electric** cars. See [What is not supported yet](#what-is-not-supported-yet).
+Not read by this game yet: **menu music** recordings and **electric** cars. See [What is not supported yet](#what-is-not-supported-yet).
 
 ---
 
@@ -54,6 +54,8 @@ mods/
     replacements/   <- a PCSX2 texture pack's pictures
     cars/
       my_coupe_26.ini
+    liveries/
+      red_stripes/     <- livery.ini and its pictures
     makers/
       voltra.ini
     wheels/
@@ -236,9 +238,17 @@ grip_pct = 105          ; the grip of its tires as sold
 | `picture` | PNG: the showroom picture |
 | `logo` | PNG: the name's artwork |
 | `description` | the dealer page's text |
+| `kit_of` | this car is a body kit of another: that car's label. `none`: it is not, whatever its name |
+| `kit` | the kit's name on the dealer's page (`Kit B`); on the car itself, the name of the car without a kit (else `Stock`) |
 
 A mod car is listed at the end of its maker's dealer and its maker's page in Arcade (where it is always available).
 Pictures the mod leaves out are the body car's.
+
+**Body kits.** Make each kit a car of its own (its own label, body, wheels and figures). The dealer then lists the car once, and
+its page chooses the kit. Kits are found by name: `Kit <letter or number>` or `<word> Kit` added to the name of another car for
+sale, of the same `maker` and `year`. So `Corrado VR6 IE Kit B FH1 '95` and `Corrado VR6 IE Race Kit FH1 '95` are kits of
+`Corrado VR6 IE FH1 '95`. For other names use `kit_of`, which may also name one of the disc's cars. A kit whose car is not
+installed is listed on its own. Arcade lists every kit as a car, and a save keeps the kit's own label.
 
 ### [opponent]
 
@@ -453,6 +463,32 @@ exported car is never sent.
 A save keeps a mod car by a code made from its label. With the mod removed or off, the garage leaves the car out but the
 save keeps it unchanged (if it was the car you drive, no car is driven meanwhile). With the mod back, the car is there
 again.
+
+---
+
+## Liveries
+
+A livery is a folder in `liveries/` with a `livery.ini` and pictures, as in GT3 Revisited:
+
+```ini
+[livery]
+name = Red Stripes
+author = You
+model = my_coupe_26      ; the car's label: a disc car or a mod car
+paint = 0                ; the car's paint it goes over, from 0
+```
+
+- Each picture is a PNG named by the texture it covers, `<any name>-<key>.png`: a disc car's textures are the ones *Save the
+  game's textures* writes; a mod car with a body of its own, its `.glb`'s images.
+- `color = #1E3A8A` in the same file, or in a file `liveries/<name>.ini` without pictures, is a paint color of that value with
+  the finish of the paint `finish` (else the nearest in color).
+- **Where they are**: when you buy a new car in Gran Turismo mode, its color page lists its liveries after its own paints, by
+  name. The bought car wears it in the garage, races, replays and photos.
+- **Saves**: a car's livery is kept by name (`<mod folder>/<livery folder>`), beside the save in `<save>.modliveries`; the save
+  itself holds the paint under it. Without the mod the car is in that paint, and wears the livery again when the mod is back.
+  So do not rename the folders of a livery you have shared.
+- Not in Arcade, the Quick race, GT Auto's paint page (a repaint takes the livery off) or on other players' screens online, which
+  show the paint.
 
 ---
 
@@ -680,7 +716,6 @@ The in-game **Model viewer** and the Mods page's lists are the quickest way to l
 
 ## What is not supported yet
 
-- **Liveries and paint colour files** (`liveries/`): not read. A body of your own takes colours from `[paints]`.
 - **Electric cars** (`[powertrain] type = electric`, makers with `type = electric`): refused. The game has no drive
   without an engine. One gear and a curve of your own come closest.
 - **Menu music recordings** (`files/music/*.flac`): not read.

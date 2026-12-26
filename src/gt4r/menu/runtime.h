@@ -248,6 +248,7 @@ public:
     // of it runs. `files`: the project's pictures and text. Read once; nullptr when the disc has no such page.
     std::shared_ptr<LiveWidget> borrowed_page(const std::string& project, const std::string& page, Project*& files);
     LiveWidget* current_page() { return pages_.empty() ? nullptr : pages_.back().get(); }
+    const std::string& project_name() const { return project_name_; } // the project whose pages run ("gtmode")
     LiveWidget* focused();
     // A championship's points for a place (0 first; the program's table 0x6A6EF0), for the race's points pages.
     s32 points_for_place(int place);

@@ -104,6 +104,7 @@ struct ModCarDef {
 
     // [dealer]
     std::string description, picture, thumb, logo;
+    std::string kit_of, kit; // the car it is a body kit of ("none": of none, whatever its name), the kit's name (mod_car_kits.h)
 
     // [opponent] races: Gran Turismo mode's races whose pools of opponents it joins, as sold (labels of RACE; "am_sunday_*" any
     // that starts so)

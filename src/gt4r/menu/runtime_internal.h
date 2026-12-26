@@ -155,6 +155,8 @@ void install_fallback_world(Runtime& rt);
 void complete_race_request(Runtime& rt, RaceRequest& r);
 // An MCarGarage object for a car by its label (what a car face's `car_data` is).
 script::Value make_car_object(Runtime& rt, const std::string& label, int paint);
+// The paint choice of a place on a page's list of a car's colors (game_internal.h dealer_paint_choice).
+int car_paint_choice(Runtime& rt, const std::string& label, int place);
 
 // ---- race_natives.cpp
 // The objects the race's menus call (MQuickWork).

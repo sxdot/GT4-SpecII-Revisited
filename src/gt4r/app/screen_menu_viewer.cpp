@@ -18,6 +18,7 @@
 #include "gt4r/race/suspend_checkpoint.h"
 #include "gt4r/race/suspend_ux.h"
 #include "gt4r/menu/app_button.h"
+#include "gt4r/menu/dealer_kits.h"
 #include "gt4r/menu/game_internal.h"
 #include "gt4r/menu/keyboard_typing.h"
 #include "gt4r/menu/game_network.h"
@@ -607,6 +608,13 @@ private:
         if (menu_button_.w > 0)
             for (const gt3r::PointerInput::Action& a : app.pointer())
                 if (a.kind == gt3r::PointerInput::Action::Kind::Click && menu_button_.contains(a.x, a.y)) return use_button(app);
+        // The dealer page's body kits: a click or a tap on an arrow, L2 and R2 (keys the page has no use for).
+        if (player_ && kit_bar_.w > 0 && !(loading_ && loading_->active())) {
+            for (const gt3r::PointerInput::Action& a : app.pointer())
+                if (a.kind == gt3r::PointerInput::Action::Kind::Click && kit_bar_.contains(a.x, a.y))
+                    return void(menu::change_dealer_kit(*runtime_, a.x < kit_bar_.x + kit_bar_.w / 2 ? -1 : 1));
+            if (m.pressed(PadButton::L2) != m.pressed(PadButton::R2)) menu::change_dealer_kit(*runtime_, m.pressed(PadButton::L2) ? -1 : 1);
+        }
         try {
             static const std::pair<PadButton, menu::Key> keys[] = {
                 {PadButton::Cross, menu::Key::Accept}, {PadButton::Triangle, menu::Key::Cancel}, {PadButton::Start, menu::Key::Start},
@@ -944,6 +952,7 @@ private:
         }
         if (player_) {
             draw_menu_button(ui, x, scale);
+            draw_kit_bar(ui, x, scale);
         }
         suspend_prompt_.render(ui);
         const size_t lines = player_ ? 0 : std::min<size_t>(log.size(), 26);
@@ -1162,6 +1171,30 @@ private:
         };
         if (whole) app_->touch_overlay().draw_whole_window(ui, draw);
         else draw(0, 0);
+    }
+
+    // The body kits of the car on the dealer's page (menu/dealer_kits.h), over the strip of cars: the kit shown between two arrows,
+    // which one of how many under it.
+    void draw_kit_bar(Ui& ui, float x, float scale) {
+        kit_bar_ = {};
+        if (loading_ && loading_->active()) return;
+        const std::optional<menu::DealerKits> k = menu::dealer_kits(*runtime_);
+        if (!k) return;
+        constexpr float kW = 210, kH = 30, kArrow = 34;
+        const bool keys = !app_->touch_ui() || SDL_HasGamepad();
+        const gt3r::UiRect b = kit_bar_ = {x + 320 * scale - kW / 2, 296 * scale - kH, kW, kH};
+        float mx = 0, my = 0;
+        const bool pointed = app_->mouse_at(mx, my) && b.contains(mx, my);
+        ui.fill_round(b.x, b.y, b.w, b.h, 4, Color{16, 18, 26, 215});
+        const auto centered = [&](float cx, float y, const std::string& s, Color c) { ui.text(cx - Ui::text_width(s) / 2, y, s, c); };
+        for (const int side : {-1, 1}) {
+            const float cx = side < 0 ? b.x + kArrow / 2 : b.right() - kArrow / 2;
+            const bool lit = pointed && (mx < b.x + b.w / 2) == (side < 0);
+            centered(cx, b.y + (keys ? 4 : 10), side < 0 ? "<" : ">", lit ? colors::kAccent : colors::kText);
+            if (keys) centered(cx, b.y + 16, side < 0 ? "{L2}" : "{R2}", colors::kDim);
+        }
+        centered(b.x + b.w / 2, b.y + 4, Ui::clip(k->kits[size_t(k->at)].name, b.w - 2 * kArrow - 4), colors::kText);
+        centered(b.x + b.w / 2, b.y + 17, "Body kit " + std::to_string(k->at + 1) + " of " + std::to_string(k->kits.size()), colors::kDim);
     }
 
     // The R-Spec Menu button moves to a new place (the on-screen controls shown or hidden, the window's shape) as the game's
@@ -1453,6 +1486,7 @@ private:
     long long credits_ = -1; // a scripted run's credits; -1: the game's own
     std::optional<menu::RaceRequest> race_; // what the running menus asked for at their end
     App* app_ = nullptr;                    // set when the menus start running
+    gt3r::UiRect kit_bar_{};                // the dealer page's body kits as last drawn (UI units), empty when not shown
     gt3r::UiRect menu_button_{};            // the button beside the page as last drawn (UI units), empty when not shown (way())
     std::optional<race::suspend::Checkpoint> pending_resume_;
     bool resume_launched_ = false;

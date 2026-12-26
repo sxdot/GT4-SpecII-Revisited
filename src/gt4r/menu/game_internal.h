@@ -6,6 +6,7 @@
 // turn the scripts' values into the program's.
 
 #include "gt4r/formats/db/car_parts.h"
+#include "gt4r/formats/db/mod_car_kits.h"
 #include "gt4r/formats/db/specdb.h"
 #include "gt4r/menu/program_tables.h"
 #include "gt4r/menu/prologue_license.h"
@@ -81,6 +82,7 @@ struct Database {
     const Spec& spec(const std::string& label);
     // The script modules the makers' lists were read into (mod_car_lists.cpp: refresh_mod_cars adds to them).
     std::vector<std::weak_ptr<script::Module>> car_lists;
+    db::KitGroups kits; // the mod cars that are one car with body kits (mod_car_lists.cpp, dealer_kits.cpp)
 
     // The showroom car (sim/showroom.h: ShowRoomCar's figures and evaluation); none without the
     // database or for a program whose tables are not mapped.
@@ -148,6 +150,9 @@ struct CarHandle {
 
     CarRecord& record();
     const CarRecord& record() const { return const_cast<CarHandle*>(this)->record(); }
+    std::string own_livery; // the livery it wears (GarageEntry::livery); the garage's own when it refers
+    std::string& livery();
+    int paint_choice(); // the livery's when it wears one that is here, else its record's paint
 };
 // The MCarGarage object.
 struct CarObject : Object {
@@ -159,7 +164,12 @@ struct GameNatives;
 // The MCarGarage class and its objects.
 void install_car_class(GameNatives& n, script::Module& menu);
 script::Value make_car_value(GameNatives& n, std::shared_ptr<CarHandle> car);
-// A car as sold: its three sheets, paint, owned stock parts, a new engine (the program's
+// Gran Turismo mode's color page lists a new car's liveries after the paints it shows (BuyCarRoot, and GetCarRoot after it; a
+// used car's pages have its own paint alone). Whether the page now is one of them; the paint choice of a place on its list
+// (elsewhere the place is the choice).
+bool dealer_lists_liveries(Runtime& rt);
+int dealer_paint_choice(GameNatives& n, const std::string& label, int place);
+// A car as sold: its three sheets, paint (a livery's: the paint it is over), owned stock parts, a new engine (the program's
 // set-car, 0x440EC8). False when the database has no such car.
 bool set_car(Database& d, CarRecord& r, const std::string& label, int paint);
 // A garage entry's columns from its record (0x434FD0: the power and the weight).

@@ -360,6 +360,11 @@ Bytes Film::encode() const {
         w.u8_(c.c);
         w.close();
     }
+    if (std::any_of(cars.begin(), cars.end(), [](const Car& c) { return !c.livery.empty(); })) {
+        w.open("LIVR");
+        for (const Car& c : cars) w.text(c.livery);
+        w.close();
+    }
     w.close();
     // SFRM a frame (0x33A018): its camera (PCAM, 0x33ADE8), a CARD a car (0x339F38), the gadgets and particles when kept.
     for (const Frame& f : frames) {
@@ -425,6 +430,8 @@ std::optional<Film> Film::decode(ByteSpan data) {
             for (std::string& s : c.looks) s = d->text();
             c.c = d->u8_();
         }
+    if (auto l = h->chunk("LIVR"))
+        for (Car& c : film.cars) c.livery = l->text();
     while (auto s = top.chunk("SFRM")) {
         Frame fr;
         auto cam = s->chunk("PCAM");

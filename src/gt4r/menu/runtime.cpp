@@ -2,6 +2,7 @@
 #include "gt4r/menu/faces_car.h"
 #include "gt4r/menu/stand_ins.h"
 #include "gt4r/photo/film.h"
+#include "gt4r/race/car_liveries.h"
 
 #include "gt4r/menu/game_network.h"
 #include "gt4r/menu/game_internal.h"
@@ -750,7 +751,7 @@ void Runtime::finish() {
         !game_->develop_film.empty())
         if (const std::optional<photo::film::Film> f = photo::film::Film::decode(game_->develop_film); f && !f->cars.empty()) {
             game_->next_sequence = "photo_develop";
-            game_->race.course = f->course, game_->race.car = f->cars.front().label, game_->race.paint = f->cars.front().b;
+            game_->race.course = f->course, game_->race.car = f->cars.front().label, game_->race.paint = race::worn_pick(f->cars.front().label, f->cars.front().b, f->cars.front().livery);
             game_->race.max_entry = int(f->cars.size()), game_->race.laps = 0, game_->race.race.clear();
         }
     // The Photo Lab's project ended: the project print when its result is "print", else the lab again, until its result

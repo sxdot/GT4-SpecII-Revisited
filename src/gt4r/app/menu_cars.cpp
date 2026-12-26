@@ -12,6 +12,7 @@
 #include "gt4r/menu/stage_motion.h"
 #include "gt4r/formats/db/car_parts.h"
 #include "gt4r/formats/db/specdb.h"
+#include "gt4r/race/car_liveries.h"
 #include "gt4r/race/car_spec.h"
 #include "gt4r/race/light_model.h"
 #include "gt4r/sim/equipment.h"
@@ -228,14 +229,15 @@ void MenuCars::start(Car& c) {
         if (model == models_.end()) throw FormatError("no such car in the database");
         const std::string path = "car/menu/" + model->second;
         c.spec = race::read_car_spec(*db, code);
-        const std::vector<u32> paints = race::car_paints(*db, code);
         race::CarVisual::Options o;
         o.reflection_by_draw = true;
         o.frame_alpha = c.per_pixel;
-        const u32 pick = u32(std::max(c.color, 0));
-        o.paint = paints.empty() ? pick : paints[pick % paints.size()];
+        const race::CarPaint cp = race::car_paint(*db, code, u32(std::max(c.color, 0)));
+        o.paint = cp.paint, o.livery = cp.livery, o.computed = cp.computed;
         // (a mod car's body, mod_car_body.h: for a GT4 car file, which the worker tells)
-        if (std::optional<race::ModCarBody> b = race::mod_car_body(*db, code, true, 0, int(pick))) o.mod_body = std::make_shared<const race::ModCarBody>(std::move(*b));
+        std::optional<race::ModCarBody> b = race::mod_car_body(*db, code, true, 0, cp.index);
+        race::colour_mod_body(b, cp);
+        if (b) o.mod_body = std::make_shared<const race::ModCarBody>(std::move(*b));
         render::GpuContext* gpu = app_.gpu();
         c.loading = std::async(std::launch::async, [gpu, vfs = app_.vfs(), path, spec = c.spec, o, code, wing, wheel]() mutable {
             std::optional<Bytes> file = vfs->read(path);

@@ -24,6 +24,7 @@
 #include "gt4r/sim/ai/bspec_skill.h"
 #include "gt4r/sim/ai/pit_tire_change.h"
 #include "gt4r/formats/model/car_model.h"
+#include "gt4r/race/car_liveries.h"
 #include "gt4r/race/car_spec.h"
 #include "gt4r/race/course_ahead.h"
 #include "gt4r/race/exhaust_flames.h"
@@ -401,13 +402,16 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
         const int lamp_level = night_ || entry->label == kPaceCar ? 1 : 0;
         // A mod car's body (race/mod_car_body.h): stretched, or one of its own (the time of day's: night or day).
         std::shared_ptr<const race::ModCarBody> mod_body;
-        if (std::optional<race::ModCarBody> b = race::mod_car_body(*app.db(), entry->label, false, night_ ? 2 : 0, e.paint))
-            mod_body = std::make_shared<const race::ModCarBody>(std::move(*b));
+        const race::CarPaint car_paint = race::car_paint(*app.db(), entry->label, e.paint);
+        std::optional<race::ModCarBody> own_body = race::mod_car_body(*app.db(), entry->label, false, night_ ? 2 : 0, car_paint.index);
+        race::colour_mod_body(own_body, car_paint);
+        if (own_body) mod_body = std::make_shared<const race::ModCarBody>(std::move(*own_body));
         const bool open = !app.db()->prologue() && race::open_body(race::open_top_kind(*app.db(), entry->label), setup.entries.size(), dirt_course, setup.split_screen) &&
                           app.vfs()->exists("car/open/" + entry->model);
         const bool showroom = setup.showroom_cars && app.vfs()->exists("car/menu/" + entry->model);
         const std::string folder = showroom ? "car/menu/" : open ? "car/open/" : "car/lod/";
-        const std::string key = folder + entry->model + "#" + std::to_string(e.paint) + "#" + wing + "#" + wheel + "#" + std::to_string(lamp_level) + (mod_body ? "#" + mod_body->key() : std::string());
+        const std::string key = folder + entry->model + "#" + std::to_string(e.paint) + "#" + wing + "#" + wheel + "#" + std::to_string(lamp_level) + (mod_body ? "#" + mod_body->key() : std::string()) +
+                                (car_paint.livery || car_paint.computed ? "#" + entry->label : std::string()); // (a livery is its car's, not its model's)
         if (const auto [at, fresh] = job_of.try_emplace(key, jobs.size()); fresh) {
             CarJob& job = jobs.add();
             job.key = key, job.label = entry->label, job.spec = spec;
@@ -415,9 +419,8 @@ RaceWorld::RaceWorld(App& app, const WorldSetup& setup) : app_(app), setup_(setu
             job.pat = app.vfs()->read(folder + entry->model + ".pat");
             const std::optional<Bytes>& file = job.file;
             if (!file || (!car::CarFile::is_car(*file) && !race::CarVisual::is_gt3_car(*file))) throw FormatError("This car has no race model on the disc (" + entry->model + ").");
-            const std::vector<u32> paints = race::car_paints(*app.db(), entry->label);
             race::CarVisual::Options& o = job.options;
-            o.paint = paints.empty() ? e.paint : paints[e.paint % paints.size()];
+            o.paint = car_paint.paint, o.livery = car_paint.livery, o.computed = car_paint.computed;
             o.lamp_level = lamp_level;
             o.hood_profile = true; // (a custom camera on the bonnet: the car's own shape)
             o.clamp_rim_highlights = true; // (the course's light: no rim's highlight layer wraps)
@@ -3023,7 +3026,12 @@ float RaceWorld::nearest_depth(size_t i, const race::CarState& state, const rend
 // A car's length and height, metres (its CHASSIS row's +0x08 / +0x0A, mm: 0x445D90 / 0x445DC0).
 std::array<u32, 4> RaceWorld::paint_chip(size_t i) const {
     if (i >= setup_.entries.size() || !app_.db()) return {};
-    return race::paint_chip(*app_.db(), setup_.entries[i].label, setup_.entries[i].paint);
+    const std::string& label = setup_.entries[i].label;
+    const race::CarPaint cp = race::car_paint(*app_.db(), label, setup_.entries[i].paint);
+    // (a choice of the car's own paints as before; a livery's: its paint's chip, a mod's color: that color alone)
+    std::array<u32, 4> chip = race::paint_chip(*app_.db(), label, cp.livery || cp.computed ? cp.paint : setup_.entries[i].paint);
+    if (cp.computed) chip = {(chip[0] & 0xFF000000u) | cp.computed->rgb, 0, 0, 0};
+    return chip;
 }
 
 std::pair<float, float> RaceWorld::car_size(size_t i) const {

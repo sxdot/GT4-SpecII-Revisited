@@ -119,6 +119,7 @@
 #include "race/controls.h"
 #include "race/race_audio.h"
 #include "race/interp.h"
+#include "gt4r/race/car_liveries.h"
 #include "gt4r/race/car_pose.h"
 
 #include <algorithm>
@@ -556,7 +557,7 @@ void draw_grid(App& app, Setup& setup, const menu::RaceRequest& q) {
                 grid.push_back(g);
             }
             sim::ai::GridEntry me;
-            me.car = q.car, me.paint = q.paint, me.player = true;
+            me.car = q.car, me.paint = race::own_paint(q.car, q.paint), me.player = true;
             grid.push_back(me);
         }
         std::optional<sim::Program> program;
@@ -675,6 +676,20 @@ bool any_button_pressed(const MenuInput& m) {
     for (size_t b = 0; b < gt3r::kPadButtonCount; ++b)
         if (m.pressed(PadButton(b))) return true;
     return false;
+}
+// The paint of each entry of a race's record (its own and the changed ones) as `paint` gives it for the entry's number.
+void set_paints(WorldRecord& r, const std::function<u32(size_t, u32)>& paint) {
+    for (size_t i = 0; i < r.setup.entries.size(); ++i) r.setup.entries[i].paint = paint(i, r.setup.entries[i].paint);
+    for (size_t i = 0; i < r.overrides.size(); ++i)
+        if (r.overrides[i]) r.overrides[i]->paint = paint(i, r.overrides[i]->paint);
+}
+// A saved replay's record with the cars in the liveries it names (one whose mod is not here: its paint); the file's cars too.
+WorldRecord record_in_liveries(race::ReplayFile& f, const Bytes& record) {
+    WorldRecord r = WorldRecord::decode(record);
+    if (std::all_of(f.cars.begin(), f.cars.end(), [](const race::ReplayFile::Car& c) { return c.livery.empty(); })) return r;
+    for (race::ReplayFile::Car& c : f.cars) c.paint = u32(race::worn_pick(c.label, int(c.paint), c.livery));
+    set_paints(r, [&f](size_t i, u32 paint) { return i < f.cars.size() ? f.cars[i].paint : paint; });
+    return r;
 }
 // The entries of a file: u32 the cars, then each its equipment record (0x178 bytes) and its grid place (u32).
 void load_entries(App& app, Setup& setup) {
@@ -1257,8 +1272,20 @@ public:
         race::ReplayFile f;
         f.course = setup_.course, f.sequence = sequence, f.race = race_label, f.laps = setup_.laps;
         if (db_) f.game = db_->prologue() ? race::ReplayFile::kPrologue : race::ReplayFile::kGt4;
-        for (size_t i = 0; i < world_->car_count(); ++i) f.cars.push_back({world_->setup().entries[i].label, world_->setup().entries[i].paint});
-        if (const std::shared_ptr<const WorldRecord> r = run_record()) f.other.emplace_back(race::ReplayFile::kWorldRecord, r->encode());
+        for (size_t i = 0; i < world_->car_count(); ++i) {
+            // (a livery by its name, over its paint: here and in the race's record)
+            const WorldEntry& e = world_->setup().entries[i];
+            f.cars.push_back({e.label, u32(race::own_paint(e.label, int(e.paint))), race::livery_id(e.label, int(e.paint))});
+        }
+        const bool liveries = std::any_of(f.cars.begin(), f.cars.end(), [](const race::ReplayFile::Car& c) { return !c.livery.empty(); });
+        if (std::shared_ptr<const WorldRecord> r = run_record()) {
+            if (liveries) {
+                auto own = std::make_shared<WorldRecord>(*r);
+                set_paints(*own, [&f](size_t i, u32 paint) { return i < f.cars.size() ? f.cars[i].paint : paint; });
+                r = own;
+            }
+            f.other.emplace_back(race::ReplayFile::kWorldRecord, r->encode());
+        }
         if (recording_ && !records_.empty()) try {
                 const Bytes b = recording();
                 if (!b.empty()) f.other.emplace_back(race::ReplayFile::kRecording, b);
@@ -1297,7 +1324,7 @@ public:
         }
         rs.playlist = setup_.playlist_bytes;
         std::vector<sim::Entry> entries = world_->session_entries();
-        for (size_t i = 0; i < entries.size(); ++i) entries[i].equipment.bytes[0x18] = u8(world_->setup().entries[i].paint);
+        for (size_t i = 0; i < entries.size(); ++i) entries[i].equipment.bytes[0x18] = u8(race::own_paint(world_->setup().entries[i].label, int(world_->setup().entries[i].paint)));
         return race::recording_file(race::make_recording(rs, entries, records_), sim::Program::load(*disc_), u32(std::time(nullptr)));
     }
     // The last run's record (kept once its replay plays: the replay leaves the world where it stops); none for a run that is not
@@ -1509,6 +1536,16 @@ public:
                                   std::to_string(flow_.car(0).laps_done + 1);
         meta.display = race::suspend::suspend_display_text(label);
         fill_launch_shell(meta.launch, menus);
+        // (the liveries by their names, over their paints)
+        std::vector<std::string> liveries;
+        for (size_t i = 0; i < meta.launch.entries.size() && i < meta.launch.entry_paints.size(); ++i) {
+            s32& paint = meta.launch.entry_paints[i];
+            liveries.push_back(race::livery_id(meta.launch.entries[i], paint));
+            paint = race::own_paint(meta.launch.entries[i], paint);
+        }
+        if (liveries.empty()) liveries.push_back(race::livery_id(meta.launch.car, meta.launch.paint)); // (the player's car alone)
+        meta.launch.paint = race::own_paint(meta.launch.car, meta.launch.paint);
+        if (std::any_of(liveries.begin(), liveries.end(), [](const std::string& l) { return !l.empty(); })) meta.liveries = std::move(liveries);
         if (menus && !setup_.is_quick_race) {
             const menu::RaceRequest req = menu::kept_race_request(menus->game(), setup_.sequence);
             if (race::suspend::career_launch(req)) {
@@ -1543,7 +1580,9 @@ public:
     bool install_suspension(const race::suspend::Checkpoint& cp) {
         if (!world_) return false;
         try {
-            const WorldRecord rec = WorldRecord::decode(cp.record);
+            WorldRecord rec = WorldRecord::decode(cp.record);
+            const std::vector<WorldEntry>& shown_entries = world_->setup().entries;
+            set_paints(rec, [&shown_entries](size_t i, u32 paint) { return i < shown_entries.size() ? shown_entries[i].paint : paint; });
             world_->install_suspension(rec, cp.snapshot.state);
             sim::suspend::install_flow(flow_, cp.snapshot.state.flow);
             sim::suspend::RaceSnapshot now;
@@ -2551,7 +2590,7 @@ public:
         rs.playlist = setup_.playlist_bytes;
         std::vector<sim::Entry> entries = world_->session_entries();
         entries.resize(1);
-        entries[0].equipment.bytes[0x18] = u8(world_->setup().entries[0].paint);
+        entries[0].equipment.bytes[0x18] = u8(race::own_paint(world_->setup().entries[0].label, int(world_->setup().entries[0].paint)));
         std::vector<replay::PadRecord> records;
         for (const race::PadRecord& f : ghost_best_->frames) records.push_back(replay::PadRecord{f.bytes});
         replay::Demonstration d = race::make_recording(rs, entries, records);
@@ -4425,7 +4464,7 @@ public:
         for (size_t i = 0; i < world_->car_count() && i < world_->setup().entries.size(); ++i) {
             const auto& e = world_->setup().entries[i];
             photo::film::Car c;
-            c.label = e.label, c.paint = paint_set(e.label), c.b = u8(e.paint);
+            c.label = e.label, c.paint = paint_set(e.label), c.b = u8(race::own_paint(e.label, int(e.paint))), c.livery = race::livery_id(e.label, int(e.paint));
             f.cars.push_back(std::move(c));
         }
         const std::span<const race::CarState> now = shown();
@@ -5201,7 +5240,7 @@ public:
                     saved = race::ReplayFile::decode(*read);
                     const Bytes* record = saved->world_record();
                     if (!record) throw FormatError("the saved replay has no race record");
-                    setup_.world_record = std::make_shared<const WorldRecord>(WorldRecord::decode(*record));
+                    setup_.world_record = std::make_shared<const WorldRecord>(record_in_liveries(*saved, *record));
                     if (setup_.world_record->steps == 0) throw FormatError("the saved replay has no recorded steps");
                     if (setup_.world_record->end.empty()) throw FormatError("the saved replay has no final car positions");
                     setup_.course = saved->course, setup_.laps = std::max(0, saved->laps);
@@ -5238,7 +5277,7 @@ public:
                     saved = race::ReplayFile::decode(b);
                     const Bytes* record = saved->world_record();
                     if (!record) throw FormatError("the saved replay has no race record");
-                    setup_.world_record = std::make_shared<const WorldRecord>(WorldRecord::decode(*record));
+                    setup_.world_record = std::make_shared<const WorldRecord>(record_in_liveries(*saved, *record));
                     setup_.course = saved->course, setup_.laps = std::max(0, saved->laps);
                     setup_.cars = int(saved->cars.size());
                     setup_.opponents.clear(), setup_.paints.clear();
@@ -5337,7 +5376,10 @@ public:
     // starts the world, installs GRCP + GSNP + GBRN/GGHO with hash verification, and opens paused at tick T.
     RaceScreen(App& app, race::suspend::Checkpoint&& cp, menu::Runtime* menus, std::unique_ptr<menu::Runtime> owned_menus)
         : app_(app), own_menus_(std::move(owned_menus)) {
-        const sim::suspend::LaunchShell& v = cp.launch;
+        sim::suspend::LaunchShell v = cp.launch;
+        for (size_t i = 0; i < cp.liveries.size() && i < v.entries.size() && i < v.entry_paints.size(); ++i) // (a livery whose mod is gone: its paint)
+            v.entry_paints[i] = race::worn_pick(v.entries[i], v.entry_paints[i], cp.liveries[i]);
+        if (!cp.liveries.empty()) v.paint = race::worn_pick(v.car, v.paint, cp.liveries[0]);
         wheel_ = input::WheelSettings::load(app.config());
         from_menus_ = true;
         menus_ = own_menus_ ? own_menus_.get() : menus;
@@ -7234,9 +7276,10 @@ private:
         setup_.cars = int(film_->cars.size());
         setup_.opponents.clear(), setup_.paints.clear(), setup_.opponent_equipment.clear();
         for (size_t i = 0; i < film_->cars.size(); ++i) {
-            if (i == 0) setup_.car = film_->cars[i].label, setup_.paint = film_->cars[i].b;
+            const u32 paint = u32(race::worn_pick(film_->cars[i].label, film_->cars[i].b, film_->cars[i].livery));
+            if (i == 0) setup_.car = film_->cars[i].label, setup_.paint = paint;
             else setup_.opponents.push_back(film_->cars[i].label);
-            setup_.paints.push_back(film_->cars[i].b);
+            setup_.paints.push_back(paint);
         }
         setup_.laps = 0, setup_.start = race::StartType::None, setup_.start_given = true, setup_.course_start = false;
         setup_.player_equipment.reset(), setup_.player_condition.reset();
