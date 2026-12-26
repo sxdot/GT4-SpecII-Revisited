@@ -1,0 +1,54 @@
+# GT7 HUD fork patch for GT4 SpecII Revisited
+
+A code patch (not a mod zip) that replaces the race HUD layout with a
+Gran Turismo 7 style one, after GT7's chase and cockpit displays:
+
+- Top left: black position box with "/ field", POSITION and LAP beside it
+- Left: leaderboard tower (first three + cars around the player, player row
+  white with a red gap box)
+- Top middle: lap timer in a dark pill
+- Top right: course map, with BEST / LAST rows under it
+- Chase views: digital cluster bottom middle (trapezoid, pink-to-red rev
+  segments on top, big speed + gear), tire diagram and fuel bottom left,
+  pedal bars and boost gauge right of the cluster
+- Driver views: analog cluster — white-arc speedometer left, red-ring
+  tachometer right (both drawn in code, no picture assets), digital
+  speed/gear trapezoid above them, pedal bars, boost, tire/fuel
+
+B-spec, license tests, replays and two-player split keep the original HUD.
+The hybrid (Prius) panel also keeps its own.
+
+## Files changed
+
+- `src/gt4r/app/race_hud.h` — `HudState` gains `field_size` and `standings`
+- `src/gt4r/app/race_hud.cpp` — the GT7 drawing code and dispatch
+- `src/gt4r/app/screen_race.cpp` — fills the standings (race order, car
+  names, gaps behind the leader) each frame
+
+## Apply and build
+
+Against the `ReSpecII` branch of sxdot/GT4-SpecII-Revisited:
+
+```bash
+git clone --recurse-submodules -b ReSpecII https://github.com/sxdot/GT4-SpecII-Revisited
+cd GT4-SpecII-Revisited
+git apply gt7-hud-fork.patch
+```
+
+Android (needs Android SDK + NDK 27.0.12077973, CMake 3.22.1+, JDK 17/21):
+
+```bash
+android/fetch-sdl.sh
+cd android && ./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The debug APK installs beside the release app with its own saves/settings,
+so the release install is untouched. Desktop: `cmake -S . -B build
+-DCMAKE_BUILD_TYPE=RelWithDebInfo && cmake --build build -j`.
+
+## Status
+
+Written against the ReSpecII branch as of 2026-12-23. Not yet compiled or
+run in game — first build may need small fixes. Report build errors and
+in-game screenshots for the next revision.
