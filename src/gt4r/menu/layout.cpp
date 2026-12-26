@@ -213,6 +213,11 @@ float Widget::number(std::string_view property, float fallback) const {
     return p && !p->values.empty() ? to_float(p->values[0]) : fallback;
 }
 
+s32 Widget::integer(std::string_view property, s32 fallback) const {
+    const Property* p = find(property);
+    return p && !p->values.empty() ? s32(std::strtoll(p->values[0].c_str(), nullptr, 10)) : fallback;
+}
+
 std::optional<Rect> Widget::rect(std::string_view property) const {
     const Property* p = find(property);
     if (!p || p->values.size() < 4) return std::nullopt;

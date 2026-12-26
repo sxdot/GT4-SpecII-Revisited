@@ -1175,6 +1175,16 @@ void set_chip_words(LiveWidget& w, const Value& words) {
         w.set_property("chip_" + std::to_string(i), Value::integer(i < list->size() && (*list)[i].kind == Kind::Int ? s32((*list)[i].i) : 0));
 }
 
+} // namespace
+
+std::array<u32, 4> chip_words(const Widget& w) {
+    std::array<u32, 4> words{};
+    for (size_t i = 0; i < 4; ++i) words[i] = u32(w.integer("chip_" + std::to_string(i)));
+    return words;
+}
+
+namespace {
+
 // How a scrolling list stands in its box, as fractions of its whole length: where the shown part
 // starts (mScrollable's slot 104: 0x2DB9E8 a select box's, 0x2B45E0 a list box's) and how long it
 // is (slot 105: 0x2DBAD0, 0x2B4668).

@@ -70,7 +70,7 @@ TEST(disc_menu_used_car_thumb_and_chips) {
     if (!pinch || !chip) return;
     const std::optional<menu::Rect> top = pinch->data.rect("geometry");
     CHECK(top && top->h > 4 && top->h < 120);
-    CHECK((u32(s32(chip->data.number("chip_0"))) >> 24 & 1) == 1);
+    CHECK((menu::chip_words(chip->data)[0] >> 24 & 1) == 1);
     for (int i = 0; i < 12; ++i) f.press({menu::Key::Down});
     for (int i = 0; i < 120; ++i) f.rt->update();
     const std::optional<menu::Rect> down = pinch->data.rect("geometry");
