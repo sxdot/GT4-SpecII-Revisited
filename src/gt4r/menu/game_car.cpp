@@ -10,6 +10,7 @@
 #include "gt4r/menu/runtime_internal.h"
 
 #include "gt4r/race/car_liveries.h"
+#include "gt4r/race/livery_chips.h"
 #include "gt4r/sim/car_spec.h"
 #include "gt4r/sim/equipment.h"
 #include "gt4r/sim/showroom.h"
@@ -422,6 +423,16 @@ Value make_car_value(GameNatives& n, std::shared_ptr<CarHandle> c) {
             if (!all && n > 1 && row.size() > 0x12 && (row[0x12] & 2)) --n;
             std::vector<Value> out;
             std::vector<Database::Paint> list(spec().paints.begin(), spec().paints.begin() + std::ptrdiff_t(n));
+            // (a mod's own swatch: the colors of a livery drawn on the body, race/livery_chips.h)
+            const auto swatch = [&](Database::Paint& p, int pick) {
+                const std::vector<u32> colors = race::livery_chip(c->label, pick);
+                if (colors.empty()) return;
+                const std::array<u32, 4> chip = race::colored_chip({p.chip[0], p.chip[1], p.chip[2], p.chip[3]}, colors);
+                std::copy(chip.begin(), chip.end(), p.chip);
+                p.rgb[0] = u8(colors[0]), p.rgb[1] = u8(colors[0] >> 8), p.rgb[2] = u8(colors[0] >> 16);
+            };
+            for (size_t i = 0; i < list.size(); ++i) swatch(list[i], int(i));
+            int pick = int(spec().paints.size());
             if (db().db && (all || (c->garage_slot < 0 && dealer_lists_liveries(np->rt))))
                 for (const gt3r::race::CustomPaint* l : race::listed_liveries(*db().db, c->label)) {
                     Database::Paint p = spec().paints[size_t(std::clamp(l->finish, 0, int(spec().paints.size()) - 1))];
@@ -429,6 +440,7 @@ Value make_car_value(GameNatives& n, std::shared_ptr<CarHandle> c) {
                         p.rgb[0] = u8(l->rgb), p.rgb[1] = u8(l->rgb >> 8), p.rgb[2] = u8(l->rgb >> 16);
                         p.chip[0] = (p.chip[0] & 0xFF000000u) | (l->rgb & 0xFFFFFFu), p.chip[1] = p.chip[2] = p.chip[3] = 0;
                     }
+                    swatch(p, pick++);
                     list.push_back(std::move(p));
                 }
             for (const Database::Paint& p : list) {

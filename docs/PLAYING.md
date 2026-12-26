@@ -280,7 +280,7 @@ the textures of the 3D models, the menus' pictures and the race display's pictur
 race display picture drawn larger than the original takes the original's place on screen. Mods' cars and events are below.
 
 **Liveries** of mods are on the color page when you buy a new car in Gran Turismo mode, after the car's own paints, by name; the
-car on show changes to the one chosen. The bought car keeps it in the garage, races and replays. It is saved by name beside the
+car on show changes to the one chosen. A livery's chip shows its main colors. The bought car keeps it in the garage, races and replays. It is saved by name beside the
 save (`<save>.modliveries`): with its mod switched off the car is in the paint under the livery, and wears the livery again when
 the mod is back. A repaint at GT Auto takes it off. Arcade and the Quick race do not offer liveries, and online the others see
 the paint.

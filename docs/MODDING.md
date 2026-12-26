@@ -327,6 +327,18 @@ Pearl White = #E9E9E6
 The paint materials take the chosen colour. A car with a borrowed body keeps the body car's paints, and the Mods page
 warns about a `[paints]` section it cannot use.
 
+When a paint is really a livery drawn in the body's own textures (`Works 75 = #FFFFFF`), its chip can have the livery's
+colors. Give them in the mod's **`mod.ini`**, by the paint's name:
+
+```ini
+[chips]
+Works 75 = #001B5B, #F5F5F5, #890000   ; one to four colors, the main one first
+```
+
+Keep `[paints]` to one color: more there makes the game refuse the car. Without `[chips]`, a car whose only paint is
+`#FFFFFF` and that has liveries gets the main colors of its own textures. GT3 Revisited, GT4 Revisited and older versions
+ignore `[chips]` and a livery's `chip`.
+
 #### Material settings
 
 `[material.<name>]` sets the lighting and reflection of every material whose name contains `<name>` (case ignored; the
@@ -480,6 +492,10 @@ paint = 0                ; the car's paint it goes over, from 0
 
 - Each picture is a PNG named by the texture it covers, `<any name>-<key>.png`: a disc car's textures are the ones *Save the
   game's textures* writes; a mod car with a body of its own, its `.glb`'s images.
+- `chip = #1E3A8A, #FFFFFF` (optional) sets the colors of its paint chip: one to four, the main color first. It changes only
+  the chip, never the car. Without it the game takes one to three main colors from the livery's pictures, passing over small
+  logos and the dark parts every livery of the car shares. It works them out once and keeps them in `livery-chips.txt` in the
+  data folder until the pictures change.
 - `color = #1E3A8A` in the same file, or in a file `liveries/<name>.ini` without pictures, is a paint color of that value with
   the finish of the paint `finish` (else the nearest in color).
 - **Where they are**: when you buy a new car in Gran Turismo mode, its color page lists its liveries after its own paints, by

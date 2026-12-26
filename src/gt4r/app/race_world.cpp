@@ -25,6 +25,7 @@
 #include "gt4r/sim/ai/pit_tire_change.h"
 #include "gt4r/formats/model/car_model.h"
 #include "gt4r/race/car_liveries.h"
+#include "gt4r/race/livery_chips.h"
 #include "gt4r/race/car_spec.h"
 #include "gt4r/race/course_ahead.h"
 #include "gt4r/race/exhaust_flames.h"
@@ -3028,10 +3029,10 @@ std::array<u32, 4> RaceWorld::paint_chip(size_t i) const {
     if (i >= setup_.entries.size() || !app_.db()) return {};
     const std::string& label = setup_.entries[i].label;
     const race::CarPaint cp = race::car_paint(*app_.db(), label, setup_.entries[i].paint);
-    // (a choice of the car's own paints as before; a livery's: its paint's chip, a mod's color: that color alone)
+    // (a choice of the car's own paints as before; a mod's color: that color alone; a livery's: its colors, else its paint's chip)
     std::array<u32, 4> chip = race::paint_chip(*app_.db(), label, cp.livery || cp.computed ? cp.paint : setup_.entries[i].paint);
     if (cp.computed) chip = {(chip[0] & 0xFF000000u) | cp.computed->rgb, 0, 0, 0};
-    return chip;
+    return race::colored_chip(chip, race::livery_chip(label, int(setup_.entries[i].paint)));
 }
 
 std::pair<float, float> RaceWorld::car_size(size_t i) const {

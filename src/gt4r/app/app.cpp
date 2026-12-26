@@ -13,6 +13,7 @@
 #include "gt4r/menu/game.h"
 #include "gt4r/menu/program_tables.h"
 #include "gt4r/race/car_liveries.h"
+#include "gt4r/race/livery_chips.h"
 
 #include "app/button_prompts.h"
 #include "app/online_lobby.h"
@@ -603,6 +604,7 @@ db::SpecDb* App::db() {
     if (!db_tried_ && vfs_) {
         db_tried_ = true;
         gt3r::Vfs* vfs = vfs_.get();
+        race::set_livery_chips(nullptr);
         gt3r::race::set_custom_paints(std::make_shared<gt3r::race::CustomPaints>());
         try {
             db_ = std::make_unique<db::SpecDb>([vfs](const std::string& path) { return vfs->read(path); },
@@ -615,7 +617,9 @@ db::SpecDb* App::db() {
                 } catch (const std::exception& e) {
                     LOG_WARN("Car makers: %s", e.what());
                 }
-            gt3r::race::set_custom_paints(race::load_car_liveries(*db_, *vfs)); // (the mods' liveries: by the cars' paints)
+            const std::shared_ptr<gt3r::race::CustomPaints> liveries = race::load_car_liveries(*db_, *vfs); // (the mods' liveries: by the cars' paints)
+            gt3r::race::set_custom_paints(liveries);
+            race::set_livery_chips(std::make_shared<race::LiveryChips>(*db_, *liveries, *vfs, data_dir_ + "livery-chips.txt"));
         } catch (const std::exception& e) {
             LOG_WARN("Car database: %s", e.what());
         }
@@ -1233,6 +1237,7 @@ void App::shutdown() {
     end_game_keyboard();
     sound_.reset();
     audio_.reset();
+    race::set_livery_chips(nullptr); // (its thread)
     db_.reset();
     gt3r::texture_pack::set_pack(nullptr);
     gt3r::ui_font::set_borrowed_font({});
